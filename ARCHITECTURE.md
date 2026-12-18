@@ -1,7 +1,7 @@
-# Triya PDF — Architecture & Product Specification (Rev 0.32)
+# Triya PDF — Architecture & Product Specification (Rev 0.33)
 
 **App:** Triya PDF (formerly PDFTools, D-41) · **URL:** `app.triyapdf.com` and `triya-pdf.openengtools.com` (D-28) · **Platform:** Open Engineering Tools (OET)
-**Status:** Approved for implementation · **Last updated:** 18-Dec-2026 (Rev 0.32)
+**Status:** Approved for implementation · **Last updated:** 18-Dec-2026 (Rev 0.33)
 **Companion file:** `CLAUDE.md` (standing rules for the coding agent — read it first)
 
 > This document is the single source of truth. Where code and this document disagree, this document wins until it is deliberately amended. Decisions are numbered (D-xx) so commits, issues and ADRs can reference them.
@@ -35,6 +35,8 @@
 > **Rev 0.31 amendment** — [ADR-036](docs/adr/036-m15-layers-links-pages.md) Amendment 4 (owner, 2026-12-01): **middle-button drag to scroll** — a third Middle button setting, "Drag to scroll, double-click to fit the page": held, the view scrolls towards the pointer, faster the further it is from the press point, until the button is let go; it is the Document preset's middle button (D-92; amends D-85) (§8).
 
 > **Rev 0.32 amendment** — [ADR-039](docs/adr/039-m16-stamps-print-forms.md) (owner, 2026-12-18): **M16 — stamps, print, form fields and review polish, version 1.3.0** — weekly scheduled CI and speed checks that warn on CI and fail only past three times the target (D-93); ticks, Fit Box by Text Content, Duplicate and Arrange on the comment menu (D-94); Hide all comments as a view (D-95); Signature, Date, Image and Button form fields, with two fixed marker scripts written and none ever run (D-96); one Print dialog with tiles, several pages per sheet, a comment summary, Print and Save as PDF (D-97); a stamp palette, a guided stamp maker, My stamps and collection files (D-98); every changed mark outlined in the overlay at Normal, nearby changes collated (D-99); release and acceptance (D-100) (§1.5, §2, §7.1, §7.3, §7.10, §7.11, §7.13, §7.16, §8.1, §11 – §14).
+
+> **Rev 0.33 amendment** — [ADR-039](docs/adr/039-m16-stamps-print-forms.md) Amendment 5 (owner, 2026-12-18): **ribbon tab order** — Measure moves before Form, so the tabs read File, Home, View, Comment, Measure, Form, Organize, Convert, Compare, Protect, Help (D-101) (§8).
 
 > **Rev 0.27 amendment** — [ADR-036](docs/adr/036-m15-layers-links-pages.md) (owner, 2026-11-30; plan approved): **M15 — layers, links, page tools and groundwork, folded into 1.2.0** — the drawing's own layers switched as a view, saved as default on request, printed as shown (D-80); markup layers as real optional content groups with auto Markups and Measurements layers, full commands and lock (D-81); Import as layer (D-82); a Links pane, auto-link and new targets (D-83); Combine Files (D-84); Document and CAD mouse presets, Previous tool, off-page markups (D-85); sheet names as page labels and page marks on their own layer (D-86); engineering templates in File › New (D-87); invisible groundwork for later collaboration (D-88); placement, release and acceptance (D-89); supersedes ADR-012 decision 5 (§7.1, §7.8, §7.13, §8, §13, §14).
 
@@ -201,6 +203,7 @@ Tablet/phone UI · Safari parity · PDF text/content editing · form design beyo
 | D-98 | **Stamps** (ADR-039): a stamp is a standard Stamp annotation with a vector appearance drawn by us and its design and values in Triya data; 85 built-in stamps in eight sets in one look drawn for Triya PDF, plus a Review status set from the active scheme (D-23); a guided maker (text, subtitle, shape, border, symbol, colour, font, values); stamps from a file, the clipboard or a page area; live values and blanks typed when placing, editable later in the Properties pane; a gallery on the Stamp button and a Stamps Palette window; Place on Pages with anchors; My stamps on the device and collection files |
 | D-99 | **Small changes in the overlay** (ADR-039): at Normal every changed mark on a drawing is outlined, down to a decimal point or a minus sign; changes closer than about one text height are collated into one outline and one entry; a Group nearby filter (Tight, Normal, Wide) applies live; the corpus gains small-change pairs and the §12 comparison targets stay |
 | D-100 | **M16 release and acceptance** (ADR-039): everything in D-93 … D-99 ships together as version 1.3.0; spikes S37 (form fields) and S38 (stamps) with one early owner pack, S39 (print sheets) and S40 (small marks); then one hand check in Acrobat Reader, a second desktop editor and the Chrome or Edge viewer; two lanes; nothing new on the left rail |
+| D-101 | **Ribbon tab order** (ADR-039 Amendment 5): File, Home, View, Comment, **Measure**, **Form**, Organize, Convert, Compare, Protect, Help; Measure sits beside Comment, Compare keeps its place between Convert and Protect, and the Form tab keeps its name |
 | D-34 | **OCR** (Rev 1 item 1, ADR-020): Tesseract WASM core in its own worker, five languages (English precached, the rest on first use), invisible text layer written by our object layer with a glyphless font, pages with text skipped unless asked; needs the modify permission |
 
 ---
@@ -517,7 +520,7 @@ Two comparison types (ADR-031, plan `docs/plan/M12.md`): **PDF Overlay** for dra
 
 ## 8. UI specification
 
-- Ribbon tabs (Rev 0) — this list is authoritative, and out-of-scope commands are omitted rather than shown disabled (ADR-001 B6): **File** (backstage: open, recent, save, save as, save optimized, print, properties, settings, about (version, open-source licenses, D-48)/privacy), **Home**, **View**, **Comment**, **Form** (ADR-021), **Measure**, **Organize**, **Convert**, **Compare** (PDF overlay, text comparison, ADR-031), **Protect** (redact, security info, signatures), **Help**.
+- Ribbon tabs (Rev 0) — this list is authoritative, and out-of-scope commands are omitted rather than shown disabled (ADR-001 B6): **File** (backstage: open, recent, save, save as, save optimized, print, properties, settings, about (version, open-source licenses, D-48)/privacy), **Home**, **View**, **Comment**, **Measure**, **Form** (ADR-021; after Measure since D-101), **Organize**, **Convert**, **Compare** (PDF overlay, text comparison, ADR-031), **Protect** (redact, security info, signatures), **Help**.
 - **Top bar** (D-35, ADR-021): **one row** (D-47) holding the product mark and "Triya PDF" at the left (D-41), Quick Access, File and the ribbon tabs; a **light/dark theme** toggle (D-42), **OpenEngTools** (standard Home icon), **Report an issue** (GitHub, new tab, version/browser/OS only) and **Full screen** (the whole app; Esc leaves) at the right.
 - Large (32 px) and small (16/20 px) buttons, groups with labels, split buttons and dropdowns, collapsible ribbon, keyboard access (Alt key tips — nice-to-have).
 - **Adaptive ribbon** (D-36, ADR-021): when a tab does not fit, groups step down by priority — full labels → icons with short labels → icon-only grid → one group button opening a dropdown — so every tab fits 1280 px and every command keeps its accessible name and keyboard path. With room to spare, groups step **up** to a Wide layout instead (D-90, ADR-037): every name shown and the main commands large, the same commands at every width. Home's rotate buttons rotate the **view**; Organize rotates pages.
@@ -668,7 +671,7 @@ Spike S34 (every measurement kind as one markup, checked in three viewers) first
 Spikes S35 (layers) and S36 (page content and page labels), each with an owner pack, first; then two lanes: drawing layers, markup layers, hidden layers in totals and lists, Combine Files, Import as layer and templates; collaboration groundwork, Links, mouse presets and tool polish, sheet names and Page Marks; Help, the owner's hand check and the `v1.2.0` tag (`docs/plan/M15.md`).
 
 ### M16 — Stamps, print, form fields and review polish, version 1.3.0 (ADR-039)
-CI and release fixes first; spikes S37 (form fields) and S38 (stamps) with one early owner pack, S39 (print sheets) and S40 (small marks in the overlay); then two lanes: the comment menu, Hide all comments, small changes in the overlay and the stamp system; the Print dialog with tiles, several pages per sheet and the comment summary, and the Signature, Date, Image and Button fields; Help, the owner's hand check and the `v1.3.0` tag (`docs/plan/M16.md`).
+CI and release fixes first; spikes S37 (form fields) and S38 (stamps) with one early owner pack, S39 (print sheets) and S40 (small marks in the overlay); then two lanes: the comment menu, Hide all comments, small changes in the overlay and the stamp system; the Print dialog with tiles, several pages per sheet and the comment summary, and the Signature, Date, Image and Button fields; the ribbon tab order with Measure before Form (M16-17, D-101); Help, the owner's hand check and the `v1.3.0` tag (`docs/plan/M16.md`).
 
 ---
 

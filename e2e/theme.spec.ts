@@ -308,7 +308,7 @@ for (const theme of ['light', 'dark'] as const) {
       await shot('start-screen');
       await openPdf(page, annotatedPdf(), 'review.pdf');
       await settle();
-      const tabs = ['Home', 'View', 'Comment', 'Form', 'Measure', 'Organize', 'Convert'];
+      const tabs = ['Home', 'View', 'Comment', 'Measure', 'Form', 'Organize', 'Convert'];
       for (const tab of [...tabs, 'Protect', 'Help']) {
         if (width === 1920 && !['Home', 'Comment'].includes(tab)) continue;
         await page.getByRole('tab', { name: tab, exact: true }).click();

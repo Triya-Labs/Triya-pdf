@@ -86,15 +86,18 @@ export const PREVIEWS_ON: boolean =
 /** Milestones whose commands are shown. Extend as milestones land. */
 export const AVAILABLE_MILESTONES: readonly Milestone[] = ['M1', 'M2', 'M3', 'M4', 'M5'];
 
-/** Ribbon tabs in order (§8, authoritative). */
+/**
+ * Ribbon tabs in order (§8, authoritative). Measure before Form since M16-17 (owner,
+ * 2026-12-18; ADR-039 Amendment 5, D-101).
+ */
 export const RIBBON_TABS = [
   'file',
   'home',
   'view',
   'comment',
+  'measure',
   // Form (M6-14, ADR-021 D-36): field creation.
   'form',
-  'measure',
   'organize',
   'convert',
   // Compare (M12-08, D-58): between Convert and Protect.

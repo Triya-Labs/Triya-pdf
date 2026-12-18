@@ -14,13 +14,13 @@ import {
 describe('ribbon layout from the command table (§8, ADR-001 B6, M1-Q2)', () => {
   const m1 = ribbonLayout();
 
-  it('shows only tabs with an available command: Home, View, Help, Protect (M2-03), Comment (M3-07/08), Form (M6-14), Measure (M3-15), Convert (M4-05 … M4-07, M4-13 … M4-15, M5 OCR), M4-08 in Comment', () => {
+  it('shows only tabs with an available command: Home, View, Help, Protect (M2-03), Comment (M3-07/08), Measure (M3-15), Form (M6-14; after Measure since M16-17, D-101), Convert (M4-05 … M4-07, M4-13 … M4-15, M5 OCR), M4-08 in Comment', () => {
     expect(m1.tabs.map((t) => t.tab)).toEqual([
       'home',
       'view',
       'comment',
-      'form',
       'measure',
+      'form',
       'organize',
       'convert',
       'compare', // M12-08 (D-58), behind the Compare build switch

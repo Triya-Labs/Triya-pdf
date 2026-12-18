@@ -160,3 +160,26 @@ What Triya PDF has today:
 - **Out of scope**, by the owner's answers: certificate signing, Submit buttons, running
   scripts, barcode fields, an icon on a Button, Booklet printing, print presets, a free stamp
   canvas, a second look for every built-in stamp.
+
+## Amendment 5 — Ribbon tab order (2026-12-18)
+
+Numbered after the four amendments that spikes S37 to S40 record.
+
+- **Status:** **Accepted** by the owner on 2026-12-18, added to the approved M16 plan as task
+  M16-17 ("Add one thing I missed earlier in the plan: re-order tabs to following order: home,
+  view, comment, measure, forms, organize, convert, protect, help"). Amends §8; recorded as D-101.
+- **Context:** since M6-14 the Form tab sat between Comment and Measure. Engineers mark up and
+  measure drawings far more often than they make form fields, so the owner wants the two
+  markup tabs side by side.
+
+**Decisions:**
+
+1. **The ribbon tabs read** File, Home, View, Comment, **Measure**, **Form**, Organize, Convert,
+   Compare, Protect, Help. Only Measure and Form change places.
+2. **Compare**, which the owner's list does not name, stays between Convert and Protect, where
+   it has been since M12-08 (D-58): it works on documents as a whole, like Convert, and Protect
+   stays the last working tab before Help.
+3. **File** stays first: it opens the backstage, not a ribbon panel.
+4. The tab label stays **Form** (the owner's "forms" names the same tab); every command, key and
+   Tell Me entry is unchanged. Arrow keys, Home and End in the tab row, Tell Me's ribbon order
+   and Help's tab list follow the new order.
