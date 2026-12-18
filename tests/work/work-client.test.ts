@@ -80,7 +80,7 @@ function fakeSpawn(world: FakeWorld) {
       printBand: () => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
       printRelease: () => null,
       formFacts: () => ({ tabs: [], annotated: [], defaults: {}, encrypted: false }),
-      ownFields: () => ({ fields: [] }),
+      ownFields: () => ({ fields: [], dates: [] }),
       ownFieldEdit: () => ({ objects: [], firstNew: 0, page: 0 }),
       checkSignatures: () => [],
       pageViewports: () => [],
