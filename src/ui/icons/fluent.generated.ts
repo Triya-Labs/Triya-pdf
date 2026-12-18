@@ -35,6 +35,7 @@ import { Bookmark20Filled, Bookmark20Regular } from '@fluentui/react-icons/svg/b
 import { BookmarkAdd20Regular } from '@fluentui/react-icons/svg/bookmark-add';
 import { BookmarkMultiple20Regular } from '@fluentui/react-icons/svg/bookmark-multiple';
 import { Bug20Regular, Bug24Regular } from '@fluentui/react-icons/svg/bug';
+import { CalendarLtr20Filled, CalendarLtr20Regular, CalendarLtr32Filled, CalendarLtr32Regular } from '@fluentui/react-icons/svg/calendar-ltr';
 import { CheckboxChecked20Filled, CheckboxChecked20Regular, CheckboxChecked24Filled, CheckboxChecked24Regular } from '@fluentui/react-icons/svg/checkbox-checked';
 import { CheckmarkCircle20Regular, CheckmarkCircle32Regular } from '@fluentui/react-icons/svg/checkmark-circle';
 import { CheckmarkSquare20Filled, CheckmarkSquare20Regular } from '@fluentui/react-icons/svg/checkmark-square';
@@ -85,6 +86,7 @@ import { DocumentSplitHint20Regular, DocumentSplitHint24Regular } from '@fluentu
 import { DocumentTableArrowRight20Regular } from '@fluentui/react-icons/svg/document-table-arrow-right';
 import { DocumentText20Regular, DocumentText32Regular } from '@fluentui/react-icons/svg/document-text';
 import { DrawText20Filled, DrawText20Regular } from '@fluentui/react-icons/svg/draw-text';
+import { Eraser20Regular } from '@fluentui/react-icons/svg/eraser';
 import { Filter20Regular } from '@fluentui/react-icons/svg/filter';
 import { FolderOpen20Regular, FolderOpen28Regular } from '@fluentui/react-icons/svg/folder-open';
 import { Form20Filled, Form20Regular, Form32Filled, Form32Regular } from '@fluentui/react-icons/svg/form';
@@ -159,7 +161,7 @@ import { SelectObject20Filled, SelectObject20Regular, SelectObject24Filled, Sele
 import { Settings20Regular, Settings32Regular } from '@fluentui/react-icons/svg/settings';
 import { ShieldCheckmark20Regular, ShieldCheckmark32Regular } from '@fluentui/react-icons/svg/shield-checkmark';
 import { ShieldDismiss20Regular, ShieldDismiss24Regular } from '@fluentui/react-icons/svg/shield-dismiss';
-import { Signature20Filled, Signature20Regular, Signature32Regular } from '@fluentui/react-icons/svg/signature';
+import { Signature20Filled, Signature20Regular, Signature32Filled, Signature32Regular } from '@fluentui/react-icons/svg/signature';
 import { SlideMultiple20Filled, SlideMultiple20Regular } from '@fluentui/react-icons/svg/slide-multiple';
 import { Square20Filled, Square20Regular } from '@fluentui/react-icons/svg/square';
 import { SquareHint20Filled, SquareHint20Regular } from '@fluentui/react-icons/svg/square-hint';
@@ -388,8 +390,12 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'form.dropdown': { regular: { small: TextboxMore20Regular, large: TextboxMore24Regular, largeNative: 24 }, filled: { small: TextboxMore20Filled, large: TextboxMore24Filled, largeNative: 24 } },
   'form.button': { regular: { small: ControlButton20Regular, large: ControlButton24Regular, largeNative: 24 }, filled: { small: ControlButton20Filled, large: ControlButton24Filled, largeNative: 24 } },
   'form.image': { regular: { small: Image20Regular, large: Image32Regular, largeNative: 32 }, filled: { small: Image20Filled, large: Image32Filled, largeNative: 32 } },
+  'form.signature': { regular: { small: Signature20Regular, large: Signature32Regular, largeNative: 32 }, filled: { small: Signature20Filled, large: Signature32Filled, largeNative: 32 } },
+  'form.date': { regular: { small: CalendarLtr20Regular, large: CalendarLtr32Regular, largeNative: 32 }, filled: { small: CalendarLtr20Filled, large: CalendarLtr32Filled, largeNative: 32 } },
   'form.chooseImage': { regular: { small: ImageAdd20Regular } },
   'form.clearImage': { regular: { small: ImageOff20Regular } },
+  'form.signField': { regular: { small: Signature20Regular } },
+  'form.clearSignature': { regular: { small: Eraser20Regular } },
   'form.highlightFields': { regular: { small: Highlight20Regular, large: Highlight24Regular, largeNative: 24 }, filled: { small: Highlight20Filled, large: Highlight24Filled, largeNative: 24 } },
   'help.help': { regular: { small: QuestionCircle20Regular, large: QuestionCircle32Regular, largeNative: 32 } },
   'help.shortcuts': { regular: { small: Keyboard20Regular, large: Keyboard24Regular, largeNative: 24 } },

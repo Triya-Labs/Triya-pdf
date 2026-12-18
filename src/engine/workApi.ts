@@ -4,7 +4,7 @@ import type { PdfAnnotationObject, PageTextSlice, PdfPageGeometry } from '@embed
 import type { DocDigest } from '../workers/render/save/digest';
 import type { AttachmentInfo, AttachmentRef } from '../workers/work/attachments';
 import type { FormFacts } from '../model/formFacts';
-import type { OwnFieldFacts, OwnFieldOp } from '../model/formFields/own';
+import type { DateFieldFacts, OwnFieldFacts, OwnFieldOp } from '../model/formFields/own';
 import type { CombineOptions, FieldRename } from '../model/combine';
 import type { SourceFacts } from '../workers/work/combineSources';
 import type { ImagePageSize } from '../model/imagePages';
@@ -635,13 +635,15 @@ export interface WorkApi {
   /**
    * Button, Image and Signature fields (M16-09, D-96, ADR-039 Amendment 1):
    * label, look, action and picture, which EmbedPDF doesn't read, from the
-   * current state (live section synced first).
+   * current state (live section synced first); and the text fields marked as
+   * dates, with their pattern (M16-10).
    */
-  ownFields: MethodSpec<{ docId: string }, { fields: OwnFieldFacts[] }>;
+  ownFields: MethodSpec<{ docId: string }, { fields: OwnFieldFacts[]; dates: DateFieldFacts[] }>;
   /**
-   * One change to a Button or Image field (make, change, picture, delete),
-   * written by our object layer for the Render worker's `pagesApply`
-   * (capability annotate; a picture needs fillForms). `page`: the page it is on.
+   * One change to a Button, Image, Signature or Date field (make, change,
+   * picture, visual signature, date format, delete), written by our object
+   * layer for the Render worker's `pagesApply` (capability annotate; a picture
+   * or a visual signature needs fillForms). `page`: the page it is on.
    */
   ownFieldEdit: MethodSpec<
     { docId: string; op: OwnFieldOp },

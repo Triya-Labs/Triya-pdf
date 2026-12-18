@@ -23,8 +23,9 @@ import {
 } from './fields';
 import { isDesignTool } from './fieldModel';
 import { designOf, fill, formFactsOf, useForms, widgetsOf } from './formStore';
-import { useOwnFields } from './ownFacts';
+import { useDateFields, useOwnFields } from './ownFacts';
 import { OwnFieldControl } from './OwnFieldControl';
+import { DateField } from './DateField';
 import { metaCan } from '../../app/store/capabilities';
 
 /** `FPDF_GetFormType`: 0 no AcroForm; 2 a dynamic XFA form, which is not filled (§7.10). */
@@ -86,6 +87,8 @@ export function FormLayer({
   const hasForm = formType !== NO_FORM && formType !== XFA_FULL;
   // Button, Image and Signature fields: what the Work worker reads of them (M16-09).
   const own = useOwnFields(documentId, hasForm && !designing);
+  // Date fields (M16-10): text fields with a date format Triya can read.
+  const dates = useDateFields(documentId, hasForm && !designing);
   useEffect(() => {
     // No AcroForm: no Render-worker call for any page (most documents).
     if (!hasForm) return;
@@ -169,6 +172,21 @@ export function FormLayer({
               widget={w}
               fact={own?.find((f) => f.id === w.id)}
               common={common}
+            />
+          );
+        const date = kindOf(w) === 'text' ? dates?.find((d) => d.id === w.id) : undefined;
+        if (date?.readable && !isMultiline(w) && !isPassword(w))
+          return (
+            <DateField
+              key={`${String(i)}|${w.field.name}`}
+              docId={documentId}
+              widget={w}
+              fact={date}
+              locked={locked}
+              common={common}
+              onCommit={(value) => {
+                commit(w, value);
+              }}
             />
           );
         return (

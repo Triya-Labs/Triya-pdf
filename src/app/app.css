@@ -4128,6 +4128,137 @@ textarea.form-field {
   user-select: none;
 }
 
+/*
+ * Date fields (M16-10): the calendar button at the field's right end, and
+ * Triya's own calendar (a popover over the page).
+ */
+.form-date-button {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  margin: var(--space-0);
+  padding: var(--space-0);
+  border: none;
+  background: transparent;
+  color: var(--color-form-text);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.form-date-button:hover {
+  background: color-mix(in srgb, var(--color-hover) 70%, transparent);
+}
+
+.form-date-button:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+}
+
+.form-date-button:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.form-date-icon {
+  width: 70%;
+  max-width: 16px;
+  height: 70%;
+  max-height: 16px;
+}
+
+.form-calendar {
+  z-index: var(--z-popover);
+  padding: var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface-raised);
+  box-shadow: var(--elevation-2);
+  color: var(--color-text);
+  font-size: var(--font-size-m);
+}
+
+.form-calendar-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.form-calendar-month {
+  margin: var(--space-0);
+  font-weight: var(--font-weight-semibold);
+}
+
+.form-calendar-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.form-calendar-row {
+  display: grid;
+  grid-template-columns: repeat(7, 32px);
+  gap: 2px;
+}
+
+.form-calendar-weekday {
+  padding: var(--space-1) var(--space-0);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+  text-align: center;
+}
+
+.form-calendar-day {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.form-calendar-day[data-outside] {
+  color: var(--color-text-muted);
+}
+
+.form-calendar-day:hover {
+  background: var(--color-hover);
+}
+
+.form-calendar-day[aria-current='date'] {
+  box-shadow: inset 0 0 0 1px var(--color-accent);
+}
+
+.form-calendar-day[aria-selected='true'] {
+  background: var(--color-selected);
+  color: var(--color-selected-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.form-calendar-day:focus-visible {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: -2px;
+}
+
+.form-calendar-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-2);
+}
+
+@media (forced-colors: active) {
+  .form-calendar {
+    border: var(--border-width) solid CanvasText;
+  }
+
+  .form-calendar-day[aria-selected='true'] {
+    background: Highlight;
+    color: HighlightText;
+  }
+}
+
 .form-reset-status {
   position: fixed;
   right: var(--space-4);

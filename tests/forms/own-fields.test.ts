@@ -4,6 +4,9 @@
 // incremental Ctrl+S): make a Button and an Image field, put a JPG in, change,
 // rename and delete them; a move and resize in the Render worker draws the
 // appearance again. Spike S37's pack files read back as they were written.
+// Signature and Date fields (M16-10): a visual signature drawn or typed into a
+// field's own appearance and cleared, a date field's format, copies of both,
+// and the signature count that leaves empty signature fields out.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -33,10 +36,16 @@ import {
 import { PdfReader, inflateStream } from '../../src/model/pdf/reader';
 import { exportAppearance } from '../../src/workers/render/freeTextColors';
 import { updateOwnWidget } from '../../src/workers/render/ownWidgets';
-import { acquirePage, annotWriter, rawCall } from '../../src/workers/render/pdfium';
+import {
+  acquirePage,
+  annotWriter,
+  docPtrOf,
+  rawCall,
+  signedCount,
+} from '../../src/workers/render/pdfium';
 import { concatBytes } from '../../src/workers/render/save/bytes';
 import { SaveTracker } from '../../src/workers/render/save/tracker';
-import { editOwnField, readOwnFields } from '../../src/workers/work/formFields';
+import { editOwnField, readFieldFacts, readOwnFields } from '../../src/workers/work/formFields';
 import { Edit } from '../../src/workers/work/pageContent/edit';
 
 const require = createRequire(import.meta.url);
@@ -405,5 +414,196 @@ describe('spike S37’s pack files read back', () => {
     ]);
     for (const file of ['S37_2_image_fields.pdf', 'S37_3_date_fields.pdf'])
       for (const js of await scripts(pack(file))) expect(allowed.has(js)).toBe(true);
+  });
+});
+
+// ------------------------------------------------------------------ Signature and Date (M16-10)
+
+/** The page's Triya data for visual signatures (/Signatures by id), as saved. */
+async function signatureData(bytes: Uint8Array, page: number): Promise<string[]> {
+  const r = await PdfReader.open(bytes, inflateStream);
+  const p = (await r.pages())[page];
+  const pi = p ? await r.resolve(p.dict.get('PieceInfo')) : undefined;
+  const tp = isDict(pi) ? await r.resolve(pi.get('TriyaPDF')) : undefined;
+  const priv = isDict(tp) ? await r.resolve(tp.get('Private')) : undefined;
+  const sigs = isDict(priv) ? await r.resolve(priv.get('Signatures')) : undefined;
+  return isDict(sigs) ? [...sigs.keys()] : [];
+}
+
+describe('Signature and Date fields (M16-10)', () => {
+  it('makes an empty signature field and a date field, then signs, clears and copies them', async () => {
+    const d = await new Doc(pageBytes('01_sheet_set_A3_6_sheets.pdf')).open();
+    await d.edit({
+      op: 'create',
+      kind: 'signature',
+      page: 0,
+      rect: [40, 40, 220, 88],
+      nm: 'sig-1',
+      name: 'Signature1',
+      props: {},
+    });
+    await d.edit({
+      op: 'create',
+      kind: 'date',
+      page: 0,
+      rect: [240, 40, 350, 64],
+      nm: 'date-1',
+      name: 'Date1',
+      props: {},
+      format: 'dmy',
+    });
+    let bytes = await d.save();
+    expect(qpdfOk(bytes)).toBe(true);
+    let facts = await readFieldFacts(await PdfReader.open(bytes, inflateStream));
+    expect(facts.fields.map((f) => [f.id, f.kind, f.signed, f.hasPicture])).toEqual([
+      ['sig-1', 'signature', false, false],
+    ]);
+    expect(facts.dates).toEqual([
+      {
+        id: 'date-1',
+        page: 0,
+        name: 'Date1',
+        pattern: 'dd/mm/yyyy',
+        format: 'dmy',
+        readable: true,
+      },
+    ]);
+    expect((await d.widgets(0)).map((w) => [w.id, w.field.type])).toEqual([
+      ['sig-1', PDF_FORM_FIELD_TYPE.SIGNATURE],
+      ['date-1', PDF_FORM_FIELD_TYPE.TEXTFIELD],
+    ]);
+    // Only the two fixed date scripts (D-96); an empty signature field is no signature.
+    expect(await scripts(bytes)).toEqual(Object.values(dateScripts('dmy')));
+    expect(signedCount(mod, docPtrOf(native, d.doc.id))).toBe(0);
+
+    // A drawn signature: the strokes are the face of the field's own appearance.
+    await d.edit({
+      op: 'sign',
+      id: 'sig-1',
+      page: 0,
+      mark: {
+        kind: 'ink',
+        strokes: [
+          [10, 40, 30, 10, 50, 40, 70, 12],
+          [90, 30, 140, 28],
+        ],
+        width: 3,
+        color: '#0B3D91',
+      },
+    });
+    bytes = await d.save();
+    facts = await readFieldFacts(await PdfReader.open(bytes, inflateStream));
+    expect(facts.fields[0]).toMatchObject({ hasPicture: true, signed: false });
+    expect(await signatureData(bytes, 0)).toEqual(['sig-1']);
+    expect(signedCount(mod, docPtrOf(native, d.doc.id))).toBe(0);
+    const ref = acquirePage(native, d.doc.id, 0);
+    try {
+      const a = annotWriter(native).byName(ref.pagePtr, 'sig-1');
+      const content = new TextDecoder('latin1').decode(exportAppearance(mod, a)?.ex.data);
+      rawCall(mod, 'FPDFPage_CloseAnnot', a);
+      expect(content).toContain('/Pic Do');
+    } finally {
+      ref.release();
+    }
+
+    // Resized in the Render worker: the signature stays, fitted to the new box.
+    const [w] = await d.widgets(0);
+    if (!w) throw new Error('no widget');
+    await updateOwnWidget(mod, native, [
+      d.doc,
+      d.doc.pages[0],
+      { ...w, rect: { origin: w.rect.origin, size: { width: 240, height: 60 } } },
+    ]);
+    bytes = await d.save();
+    expect((await readOwnFields(await PdfReader.open(bytes, inflateStream)))[0]?.hasPicture).toBe(
+      true,
+    );
+
+    // Clear Signature, then an image of a signature (a JPG goes in as it is; PNGs are
+    // decoded by the browser's worker, the e2e tests).
+    await d.edit({ op: 'clearSignature', id: 'sig-1', page: 0 });
+    bytes = await d.save();
+    expect((await readOwnFields(await PdfReader.open(bytes, inflateStream)))[0]?.hasPicture).toBe(
+      false,
+    );
+    expect(await signatureData(bytes, 0)).toEqual([]);
+    await d.edit({
+      op: 'sign',
+      id: 'sig-1',
+      page: 0,
+      mark: { kind: 'picture', bytes: PHOTO.slice().buffer },
+    });
+
+    // A date field's format changes; taken away, it is a plain text field.
+    await d.edit({ op: 'dateFormat', id: 'date-1', page: 0, format: 'dmony' });
+    bytes = await d.save();
+    facts = await readFieldFacts(await PdfReader.open(bytes, inflateStream));
+    expect(facts.fields[0]?.hasPicture).toBe(true);
+    expect(facts.dates.map((x) => [x.pattern, x.format])).toEqual([['dd mmm yyyy', 'dmony']]);
+
+    // Copies: an empty signature field, and a date field with the same format.
+    await d.edit({
+      op: 'duplicate',
+      items: [
+        { id: 'sig-1', page: 0, nm: 'sig-2', name: 'Signature2', rect: [50, 100, 230, 148] },
+        { id: 'date-1', page: 0, nm: 'date-2', name: 'Date2', rect: [250, 100, 360, 124] },
+      ],
+    });
+    bytes = await d.save();
+    facts = await readFieldFacts(await PdfReader.open(bytes, inflateStream));
+    expect(facts.fields.map((f) => [f.id, f.kind, f.hasPicture])).toEqual([
+      ['sig-1', 'signature', true],
+      ['sig-2', 'signature', false],
+    ]);
+    expect(facts.dates.map((x) => [x.id, x.name, x.format])).toEqual([
+      ['date-1', 'Date1', 'dmony'],
+      ['date-2', 'Date2', 'dmony'],
+    ]);
+    await d.edit({ op: 'dateFormat', id: 'date-2', page: 0, format: null });
+    // Deleted with its field, the visual signature leaves the page's Triya data.
+    await d.edit({ op: 'delete', items: [{ id: 'sig-1', page: 0 }] });
+    bytes = await d.save();
+    facts = await readFieldFacts(await PdfReader.open(bytes, inflateStream));
+    expect(facts.dates.map((x) => x.id)).toEqual(['date-1']);
+    expect(await signatureData(bytes, 0)).toEqual([]);
+    expect(qpdfOk(bytes)).toBe(true);
+    expect(await scripts(bytes)).toEqual(Object.values(dateScripts('dmony')));
+  });
+
+  it('counts only certificate signatures, and never changes a signed field (S37 pack)', async () => {
+    const empty = await new Doc(pack('S37_4_signature_fields.pdf')).open();
+    expect(rawCall(mod, 'FPDF_GetSignatureCount', docPtrOf(native, empty.doc.id))).toBe(3);
+    expect(signedCount(mod, docPtrOf(native, empty.doc.id))).toBe(0);
+    // Route (b) as the spike wrote it: Triya data names the visual signature.
+    const read = await readOwnFields(await PdfReader.open(empty.saved, inflateStream));
+    expect(read.map((f) => [f.name, f.hasPicture])).toEqual([
+      ['Signature1', false],
+      ['Signature2', false],
+      ['Signature3', true],
+    ]);
+    const signed = await new Doc(pack('S37_5_signed_elsewhere.pdf')).open();
+    expect(signedCount(mod, docPtrOf(native, signed.doc.id))).toBe(2);
+    const facts = await readOwnFields(await PdfReader.open(signed.saved, inflateStream));
+    const sig = facts.find((f) => f.signed);
+    if (!sig) throw new Error('no signed field');
+    expect(sig.hasPicture).toBe(false);
+    await expect(
+      signed.edit({ op: 'clearSignature', id: sig.id, page: sig.page }),
+    ).rejects.toMatchObject({ code: 'field-signed' });
+    await expect(
+      signed.edit({ op: 'update', id: sig.id, page: sig.page, props: { name: 'Moved' } }),
+    ).rejects.toMatchObject({ code: 'field-signed' });
+  });
+
+  it('reads the S37 date fields made elsewhere by their pattern', async () => {
+    const { dates } = await readFieldFacts(
+      await PdfReader.open(pack('S37_3_date_fields.pdf'), inflateStream),
+    );
+    expect(dates.map((x) => [x.name, x.format, x.readable])).toEqual([
+      ['Date1', 'iso', true],
+      ['Date2', 'dmy', true],
+      ['Date3', 'mdy', true],
+      ['Date4', 'dmony', true],
+    ]);
   });
 });

@@ -5,7 +5,9 @@
 // dropdown's items) and Appearance (font, size, colours). No field selected:
 // the current page's tab order and its fields in that order (select one to
 // edit it). Every control has a visible label (rule 12); read-only without
-// modify + annotate (rule 9).
+// modify + annotate (rule 9). A one-line text field has a Date format (M16-10,
+// owner Q7): one of the four makes it a Date field (Type "Date field"), None
+// makes it plain text again; a format set elsewhere shows as it is.
 import {
   PDF_FORM_FIELD_TYPE,
   PdfAnnotationSubtype,
@@ -19,6 +21,7 @@ import { documentStore, useDocuments } from '../../app/store/documentStore';
 import { metaCan } from '../../app/store/capabilities';
 import { msg, type MessageKey } from '../../i18n';
 import type { TabOrder } from '../../model/formFacts';
+import { DATE_FORMATS, type DateFormatId } from '../../model/formFields/markers';
 import { annotationCapability, useAnnotationState } from '../annotate/selection';
 import {
   CheckField,
@@ -54,7 +57,8 @@ import {
 } from './fieldModel';
 import { isOwnWidget, tabOrder } from './fields';
 import { formFactsOf, useForms } from './formStore';
-import { ownFactsStore } from './ownFacts';
+import { ownFactsStore, useDateFields } from './ownFacts';
+import { setDateFormat } from './ownFields';
 import { OwnFieldProperties } from './OwnFieldProperties';
 
 /** A check box's on-state when the widget has none (PDF 32000-1 §12.7.4.2.3). */
@@ -72,6 +76,17 @@ const KIND_KEYS = {
   list: msg('forms.props.kind.list'),
   combo: msg('forms.props.kind.combo'),
 } as const;
+
+const DATE_FORMAT_KEYS: Record<DateFormatId, MessageKey> = {
+  iso: msg('forms.props.dateFormat.iso'),
+  dmy: msg('forms.props.dateFormat.dmy'),
+  mdy: msg('forms.props.dateFormat.mdy'),
+  dmony: msg('forms.props.dateFormat.dmony'),
+};
+
+/** The Date format row's value for a field made elsewhere with another pattern. */
+const OTHER_FORMAT = 'other' as const; // i18n-ignore: an option value
+const NO_FORMAT = 'none' as const; // i18n-ignore: an option value
 
 const FONT_KEYS = {
   helvetica: msg('annotProps.font.helvetica'),
@@ -128,6 +143,8 @@ function FieldProperties({ docId, widget: w }: { docId: string; widget: PdfWidge
   const [pending, setPending] = useState<{ of: PdfWidgetAnnoObject; flags: number } | null>(null);
   // A radio group's export values (its buttons), for its default.
   const group = useGroup(docId, w);
+  const dates = useDateFields(docId);
+  const date = dates?.find((d) => d.id === w.id);
   const kind = kindOfType(w.field.type);
   if (!kind) return <p className="prop-empty">{t('forms.props.mixed')}</p>;
   const rows = rowsOf(kind);
@@ -162,7 +179,10 @@ function FieldProperties({ docId, widget: w }: { docId: string; widget: PdfWidge
         </p>
       ) : null}
       <GridSection id="field" title={t('forms.props.section.field')}>
-        <InfoField label={t('forms.props.type')} value={t(KIND_KEYS[kind])} />
+        <InfoField
+          label={t('forms.props.type')}
+          value={t(date ? msg('forms.props.kind.date') : KIND_KEYS[kind])}
+        />
         <TextProp
           label={kind === 'radio' ? t('forms.props.group') : t('forms.props.name')}
           value={w.field.name}
@@ -198,6 +218,35 @@ function FieldProperties({ docId, widget: w }: { docId: string; widget: PdfWidge
             value={hasFlag(flags, 'multiline')}
             disabled={disabled}
             onCommit={flag('multiline')}
+          />
+        ) : null}
+        {kind === 'text' && !hasFlag(flags, 'multiline') ? (
+          <SelectField<DateFormatId | typeof NO_FORMAT | typeof OTHER_FORMAT>
+            label={t('forms.props.dateFormat.label')}
+            value={date ? (date.format ?? OTHER_FORMAT) : NO_FORMAT}
+            options={[
+              { value: NO_FORMAT, label: t('forms.props.dateFormat.none') },
+              ...DATE_FORMATS.map((f) => ({
+                value: f.id,
+                label: t(DATE_FORMAT_KEYS[f.id]),
+              })),
+              // A pattern set elsewhere stays until another is chosen.
+              ...(date && !date.format
+                ? [
+                    {
+                      value: OTHER_FORMAT,
+                      label: t('forms.props.dateFormat.other', { pattern: date.pattern }),
+                    },
+                  ]
+                : []),
+            ]}
+            disabled={disabled || !dates}
+            onCommit={(v) => {
+              if (!live() || v === OTHER_FORMAT) return;
+              const format = v === NO_FORMAT ? null : v;
+              if (format === (date?.format ?? null) && (format || !date)) return;
+              void setDateFormat(docId, { id: w.id, page: w.pageIndex }, format);
+            }}
           />
         ) : null}
         {rows.maxLength && w.field.type === PDF_FORM_FIELD_TYPE.TEXTFIELD ? (

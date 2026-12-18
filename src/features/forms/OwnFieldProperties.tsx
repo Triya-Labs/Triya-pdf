@@ -3,8 +3,9 @@
 // click action (None, Reset the form, Go to a page, Open a web link, Print);
 // the look: font, size and text colour of the label, fill, border colour,
 // width and style (flat or raised). Each change is one undo step through the
-// Work worker's field writer. A signature field shows its type and name only
-// (M16-10 designs it). Every control has a visible label (rule 12); colours
+// Work worker's field writer. A Signature field (M16-10) has the same field
+// rows and look, without a label; one signed with a certificate shows its
+// type and name only, and says why. Every control has a visible label (rule 12); colours
 // use the standard swatch picker; read-only without modify + annotate (rule 9).
 import type { PdfWidgetAnnoObject } from '@embedpdf/models';
 import { useState } from 'react';
@@ -150,10 +151,11 @@ export function OwnFieldProperties({
     });
   };
   const kindRow = <InfoField label={t('forms.props.type')} value={t(KIND_KEYS[f.kind])} />;
-  if (f.kind === 'signature')
+  if (f.kind === 'signature' && f.signed)
     return (
       <div className="annot-props" data-testid="field-properties">
         <p className="prop-summary">{t('forms.props.title')}</p>
+        <p className="prop-readonly">{t('forms.signature.certified')}</p>
         <div className="prop-grid">
           {kindRow}
           <InfoField label={t('forms.props.name')} value={f.name} />

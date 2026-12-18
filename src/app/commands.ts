@@ -2081,6 +2081,26 @@ export const COMMANDS: readonly CommandDef[] = [
     shipped: true, // M16-09
     toggle: true,
   },
+  {
+    id: 'form.signature',
+    tab: 'form',
+    group: 'fields',
+    size: 'large',
+    fluent: 'Signature',
+    milestone: 'M6',
+    shipped: true, // M16-10
+    toggle: true,
+  },
+  {
+    id: 'form.date',
+    tab: 'form',
+    group: 'fields',
+    size: 'large',
+    fluent: 'CalendarLtr',
+    milestone: 'M6',
+    shipped: true, // M16-10
+    toggle: true,
+  },
   // An Image field's menu (M16-09): pick its picture, or clear it.
   {
     id: 'form.chooseImage',
@@ -2099,6 +2119,25 @@ export const COMMANDS: readonly CommandDef[] = [
     fluent: 'ImageOff',
     milestone: 'M6',
     shipped: true, // M16-09
+  },
+  // A Signature field's menu (M16-10): sign it, or clear the picture.
+  {
+    id: 'form.signField',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'Signature',
+    milestone: 'M6',
+    shipped: true, // M16-10
+  },
+  {
+    id: 'form.clearSignature',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'Eraser',
+    milestone: 'M6',
+    shipped: true, // M16-10
   },
   {
     id: 'form.highlightFields',

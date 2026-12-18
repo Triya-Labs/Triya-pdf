@@ -29,8 +29,8 @@ describe('field tools', () => {
   it('every Form tab field command turns on one of the field tools', () => {
     expect(Object.values(FIELD_COMMANDS).sort()).toEqual([...FIELD_TOOLS].sort());
     for (const t of PLUGIN_FIELD_TOOLS) expect(KIND_OF_TOOL[t]).toBeTruthy();
-    // Button and Image (M16-09) are ours, after Dropdown.
-    expect(FIELD_TOOLS.slice(-2)).toEqual([...OWN_FIELD_TOOLS]);
+    // Button and Image (M16-09), Signature and Date (M16-10) are ours, after Dropdown.
+    expect(FIELD_TOOLS.slice(-4)).toEqual([...OWN_FIELD_TOOLS]);
     expect(isOwnFieldTool('formButton')).toBe(true);
     expect(isOwnFieldTool('formTextField')).toBe(false);
   });

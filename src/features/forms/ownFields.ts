@@ -1,7 +1,13 @@
-// Button and Image fields on the main thread (M16-09, D-96, ADR-039
-// Amendment 1): making, changing, filling and deleting them through the Work
-// worker's field writer (one undo step each, keeping the view), and what a
-// click on one does outside the field design tools.
+// Button, Image, Signature and Date fields on the main thread (M16-09,
+// M16-10, D-96, ADR-039 Amendment 1): making, changing, filling and deleting
+// them through the Work worker's field writer (one undo step each, keeping
+// the view), and what a click on one does outside the field design tools.
+//
+// A click on an empty Signature field opens Sign Document for that field: the
+// chosen signature is fitted into the field's own appearance (route b) and
+// Clear Signature takes it away. A field signed with a certificate is shown,
+// never changed. A Date field's format is set here; it is filled as any text
+// field is (the Form layer's date control).
 //
 // A click never reaches PDFium (spike S37 finding 4: it would run a Reset
 // Form without asking). Triya reads the action and runs its own: Reset asks
@@ -16,16 +22,21 @@ import { runCommand } from '../../app/commands/dispatch';
 import { docCan } from '../../app/store/capabilities';
 import { documentStore } from '../../app/store/documentStore';
 import { msg, t, type MessageKey } from '../../i18n';
+import type { DateFormatId } from '../../model/formFields/markers';
 import {
   BUTTON_CAPTION,
   BUTTON_LOOK,
   IMAGE_LOOK,
+  SIGNATURE_LOOK,
+  type NewKind,
   type OwnFieldFacts,
   type OwnFieldOp,
   type OwnFieldProps,
   type UserRect,
+  type VisualMark,
 } from '../../model/formFields/own';
 import { pickImageFiles } from '../../storage/fileAccess';
+import { openSignDialog } from '../sign/signStore';
 import { annotationCapability } from '../annotate/selection';
 import { boxFromPoints } from '../measure/viewports';
 import { runTransfer, showPagesError } from '../pages/pageOps';
@@ -109,7 +120,11 @@ async function editNow(
   label: MessageKey,
   page: number,
 ): Promise<boolean> {
-  const filling = op.op === 'picture' || op.op === 'clearPicture';
+  const filling =
+    op.op === 'picture' ||
+    op.op === 'clearPicture' ||
+    op.op === 'sign' ||
+    op.op === 'clearSignature';
   // Designing needs modify + annotate, filling a picture fill-forms (rule 9).
   if (!filling && !docCan(docId, 'annotate')) {
     showPagesError(DESIGN_DENIED);
@@ -140,18 +155,45 @@ function takenNames(docId: string): Set<string> {
   return names;
 }
 
-const PREFIX: Record<'button' | 'image', MessageKey> = {
+const PREFIX: Record<NewKind, MessageKey> = {
   button: msg('forms.design.prefix.button'),
   image: msg('forms.design.prefix.image'),
+  signature: msg('forms.design.prefix.signature'),
+  date: msg('forms.design.prefix.date'),
 };
 
+const ADDING: Record<NewKind, MessageKey> = {
+  button: msg('forms.button.adding'),
+  image: msg('forms.image.adding'),
+  signature: msg('forms.signature.adding'),
+  date: msg('forms.date.adding'),
+};
+
+/** The first props of a new field of each kind. */
+function newProps(kind: NewKind): OwnFieldProps {
+  switch (kind) {
+    case 'button':
+      return { label: t('forms.button.defaultLabel'), look: BUTTON_LOOK, caption: BUTTON_CAPTION };
+    case 'image':
+      return { look: IMAGE_LOOK };
+    case 'signature':
+      return { look: SIGNATURE_LOOK };
+    case 'date':
+      return {};
+  }
+}
+
+/** The format a new Date field gets: the last one chosen in Field Properties this session. */
+let lastDateFormat: DateFormatId = 'iso';
+
 /**
- * A new Button or Image field at `rect` (EmbedPDF points on the page),
- * named "Button1", "Image2" …, then selected. Resolves its id (null: not made).
+ * A new Button, Image, Signature or Date field at `rect` (EmbedPDF points on
+ * the page), named "Button1", "Signature2" …, then selected. Resolves its id
+ * (null: not made).
  */
 export async function createOwnField(
   docId: string,
-  kind: 'button' | 'image',
+  kind: NewKind,
   page: number,
   rect: Rect,
 ): Promise<string | null> {
@@ -164,10 +206,7 @@ export async function createOwnField(
   const userRect: UserRect = [box[0], box[1], box[2], box[3]];
   const prefix = namePrefix(t(PREFIX[kind]));
   const taken = takenNames(docId);
-  const props: OwnFieldProps =
-    kind === 'button'
-      ? { label: t('forms.button.defaultLabel'), look: BUTTON_LOOK, caption: BUTTON_CAPTION }
-      : { look: IMAGE_LOOK };
+  const props = newProps(kind);
   // A name taken in the file but not yet in the viewer: the next number.
   for (let attempt = 0; attempt < 3; attempt++) {
     const name = nextName(prefix, taken);
@@ -175,8 +214,17 @@ export async function createOwnField(
     try {
       const ok = await edit(
         docId,
-        { op: 'create', kind, page, rect: userRect, nm, name, props },
-        kind === 'button' ? msg('forms.button.adding') : msg('forms.image.adding'),
+        {
+          op: 'create',
+          kind,
+          page,
+          rect: userRect,
+          nm,
+          name,
+          props,
+          ...(kind === 'date' ? { format: lastDateFormat } : {}),
+        },
+        ADDING[kind],
         page,
       );
       if (!ok) return null;
@@ -354,14 +402,105 @@ export async function clearPicture(docId: string, f: OwnFieldFacts): Promise<boo
   }
 }
 
-/** The Image field whose menu is open (the document menu's field menu). */
+// ------------------------------------------------------------------ signatures (M16-10)
+
+/** Why a signature field can't be signed or cleared now (null: it can). */
+export function signatureBlocked(docId: string, f: OwnFieldFacts): MessageKey | null {
+  if (f.signed) return msg('forms.signature.certified');
+  if (!docCan(docId, 'fillForms')) return msg('forms.fillDenied');
+  if (f.readOnly) return msg('forms.readOnly');
+  return null;
+}
+
+/** A click on an empty or visually signed field: Sign Document for that field. */
+export function openSignField(docId: string, f: OwnFieldFacts): void {
+  const blocked = signatureBlocked(docId, f);
+  if (blocked) {
+    showStatusToast(docId, t(blocked), false);
+    return;
+  }
+  openSignDialog(docId, { id: f.id, page: f.page, name: f.name });
+}
+
+/**
+ * Sign Document's choice fitted into the field (route b), one undo step.
+ * Resolves null when signed, else why not (Sign Document shows it).
+ */
+export async function signField(
+  docId: string,
+  f: { id: string; page: number },
+  mark: VisualMark,
+): Promise<MessageKey | null> {
+  try {
+    const ok = await edit(
+      docId,
+      { op: 'sign', id: f.id, page: f.page, mark },
+      msg('forms.signature.signing'),
+      f.page,
+    );
+    return ok ? null : msg('forms.ownFailed');
+  } catch (err) {
+    const code = (err as { code?: string }).code;
+    if (code === 'field-signed') return msg('forms.signature.certified');
+    if (code === 'picture-unsupported') return msg('forms.image.unsupported');
+    recordError('forms.sign', err);
+    return msg('forms.ownFailed');
+  }
+}
+
+/** Clear Signature (the field's menu): the empty box comes back. */
+export async function clearSignature(docId: string, f: OwnFieldFacts): Promise<boolean> {
+  if (signatureBlocked(docId, f) || !f.hasPicture) return false;
+  try {
+    return await edit(
+      docId,
+      { op: 'clearSignature', id: f.id, page: f.page },
+      msg('forms.signature.clearing'),
+      f.page,
+    );
+  } catch (err) {
+    recordError('forms.clearSignature', err);
+    showPagesError(msg('forms.ownFailed'));
+    return false;
+  }
+}
+
+// ------------------------------------------------------------------ dates (M16-10)
+
+/**
+ * A text field's date format from Field Properties (null: a plain text field
+ * again), one undo step. New Date fields take the last format chosen.
+ */
+export async function setDateFormat(
+  docId: string,
+  f: { id: string; page: number },
+  format: DateFormatId | null,
+): Promise<boolean> {
+  if (format) lastDateFormat = format;
+  try {
+    const ok = await edit(
+      docId,
+      { op: 'dateFormat', id: f.id, page: f.page, format },
+      msg('forms.props.changing'),
+      f.page,
+    );
+    if (ok) await reselect(docId, f.page, f.id);
+    return ok;
+  } catch (err) {
+    recordError('forms.dateFormat', err);
+    showPagesError(msg('forms.ownFailed'));
+    return false;
+  }
+}
+
+/** The Image or Signature field whose menu is open (the document menu's field menu). */
 let menuField: { docId: string; id: string } | null = null;
 
 export function setMenuField(docId: string, id: string | null): void {
   menuField = id ? { docId, id } : null;
 }
 
-/** The Image field the field menu acts on, as last read. */
+/** The Image or Signature field the field menu acts on, as last read. */
 export function menuFieldFacts(docId: string): OwnFieldFacts | undefined {
   if (menuField?.docId !== docId) return undefined;
   const id = menuField.id;

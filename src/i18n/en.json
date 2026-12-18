@@ -305,8 +305,12 @@
       "dropdown": "Dropdown",
       "button": "Button",
       "image": "Image",
+      "signature": "Signature",
+      "date": "Date",
       "chooseImage": "Choose Image…",
       "clearImage": "Clear Image",
+      "signField": "Sign Field…",
+      "clearSignature": "Clear Signature",
       "highlightFields": "Highlight Fields"
     },
     "text": {
@@ -1531,7 +1535,9 @@
         "list": "List Box",
         "combo": "Dropdown",
         "button": "Button",
-        "image": "Image"
+        "image": "Image",
+        "signature": "Signature",
+        "date": "Date"
       }
     },
     "props": {
@@ -1551,7 +1557,8 @@
         "combo": "Dropdown",
         "button": "Button",
         "image": "Image field",
-        "signature": "Signature field"
+        "signature": "Signature field",
+        "date": "Date field"
       },
       "name": "Name",
       "label": "Label",
@@ -1606,6 +1613,15 @@
         "label": "Border style",
         "flat": "Flat",
         "raised": "Raised"
+      },
+      "dateFormat": {
+        "label": "Date format",
+        "none": "None (plain text)",
+        "iso": "yyyy-mm-dd",
+        "dmy": "dd/mm/yyyy",
+        "mdy": "mm/dd/yyyy",
+        "dmony": "dd mmm yyyy",
+        "other": "{{pattern}} (set elsewhere)"
       }
     },
     "tabOrder": {
@@ -1632,6 +1648,24 @@
       "tooLarge": "The picture is larger than 25 MB.",
       "unsupported": "Only PNG and JPG pictures can go in an image field.",
       "noPicture": "The image field has no picture."
+    },
+    "signature": {
+      "adding": "Adding a signature field",
+      "signing": "Signing the field",
+      "clearing": "Clearing the signature",
+      "clickToSign": "Click to sign",
+      "clickToSignAgain": "Signed with a picture. Click to sign again.",
+      "certified": "This field has a certificate-based digital signature. It can't be changed or cleared.",
+      "noSignature": "The signature field has no signature."
+    },
+    "date": {
+      "adding": "Adding a date field",
+      "hint": "Type a date as {{format}}, or press Alt+Down for the calendar.",
+      "unreadable": "That is not a date in the format {{format}}.",
+      "calendar": "Calendar for {{name}}",
+      "previousMonth": "Previous month",
+      "nextMonth": "Next month",
+      "today": "Today"
     },
     "deleting": "Deleting form fields",
     "duplicating": "Duplicating form fields",
@@ -3965,6 +3999,12 @@
     "error": {
       "notReady": "Make or choose a signature first.",
       "place": "The signature could not be placed. This document may not allow comments."
+    },
+    "field": {
+      "title": "Sign Field",
+      "description": "Sign the field {{field}} in {{name}}: the signature is fitted into the field's box.",
+      "signature": "Sign Field",
+      "initials": "Sign with Initials"
     }
   },
   "notePopup": {

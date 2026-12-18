@@ -22,6 +22,7 @@ import {
   type BoxLook,
   type Face,
 } from '../../model/formFields/appearance';
+import { SIGNATURE_PAD } from '../../model/formFields/own';
 import { D, PdfRef, PdfStream, isDict, type PdfValue } from '../../model/pdf/objects';
 import { PdfReader, inflateStream } from '../../model/pdf/reader';
 import { exportAppearance, setAppearanceContent } from './freeTextColors';
@@ -137,7 +138,15 @@ async function redraw(
         resources: D({ XObject: D({ [found.face.name]: new PdfRef(found.num) }) }),
       },
     },
-    widgetContent(w, h, look, found.face),
+    widgetContent(
+      w,
+      h,
+      look,
+      // A visual signature keeps its room inside the border (M16-10).
+      object.field?.type === PDF_FORM_FIELD_TYPE.SIGNATURE
+        ? { ...found.face, pad: SIGNATURE_PAD }
+        : found.face,
+    ),
   );
 }
 

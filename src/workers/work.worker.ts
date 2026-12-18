@@ -33,7 +33,8 @@ import { Activity, indexDocument } from './work/indexer';
 import { SearchEngine } from './work/search';
 import { listAttachments, readAttachment } from './work/attachments';
 import { readFormFacts } from '../model/formFacts';
-import { editOwnField, readOwnFields } from './work/formFields';
+import { editOwnField, readFieldFacts } from './work/formFields';
+import type { OwnFieldOp } from '../model/formFields/own';
 import { MARKUP_HEADING, readLayers, readMarkupLayers } from '../model/ocg';
 import { readViewports } from './work/viewports';
 import { PrintSessions } from './work/printSession';
@@ -204,6 +205,14 @@ async function inflate(bytes: Uint8Array): Promise<Uint8Array> {
   const stream = new Blob([bytes.slice()]).stream().pipeThrough(new DecompressionStream('deflate'));
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
+/** Field writer changes that fill a form rather than design it (rule 9: fill-forms). */
+const FILLING_OPS: ReadonlySet<OwnFieldOp['op']> = new Set([
+  'picture',
+  'clearPicture',
+  'sign',
+  'clearSignature',
+]);
+
 /** The document's current state (original + tail + live section) read by our object layer. */
 async function liveReader(docId: string): Promise<PdfReader> {
   await docs.get(docId);
@@ -1441,19 +1450,18 @@ serve<WorkApi>(self, {
     scheduler.run('interactive', ctx.signal, () => readFormFacts(docs.bytes(docId), inflate)),
 
   ownFields: ({ docId }, ctx) =>
-    scheduler.run('interactive', ctx.signal, async () => ({
-      fields: await readOwnFields(await liveReader(docId)),
-    })),
+    scheduler.run('interactive', ctx.signal, async () => readFieldFacts(await liveReader(docId))),
 
-  // Push buttons, image and signature fields (M16-09, D-96): whole objects on
-  // the live file, applied as one undo step by the main thread. Designing
-  // needs modify + annotate, filling a picture needs fill-forms (rule 9).
+  // Push buttons, image, signature and date fields (M16-09, M16-10, D-96):
+  // whole objects on the live file, applied as one undo step by the main
+  // thread. Designing needs modify + annotate; filling a picture or a visual
+  // signature needs fill-forms (rule 9).
   ownFieldEdit: ({ docId, op }, ctx) =>
     scheduler.run('interactive', ctx.signal, async () => {
       if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
       const { doc } = await docs.get(docId);
       const security = securityOf(mod, docPtrOf(need(), doc.id));
-      if (op.op === 'picture' || op.op === 'clearPicture') requireCapability(security, 'fillForms');
+      if (FILLING_OPS.has(op.op)) requireCapability(security, 'fillForms');
       else {
         requireCapability(security, 'modify');
         requireCapability(security, 'annotate');
