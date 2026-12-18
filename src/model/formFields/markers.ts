@@ -134,6 +134,93 @@ export function formatDate(y: number, m: number, d: number, pattern: string): st
     .join('');
 }
 
+/** Which of the four formats a pattern is (null: another one, made elsewhere). */
+export function dateFormatOf(pattern: string): DateFormatId | null {
+  return DATE_FORMATS.find((f) => f.pattern === pattern)?.id ?? null;
+}
+
+/** A calendar date: year, month 1–12, day 1–31. */
+export interface YMD {
+  y: number;
+  m: number;
+  d: number;
+}
+
+/** The number of days in month `m` (1–12) of year `y`. */
+export const daysInMonth = (y: number, m: number): number =>
+  new Date(Date.UTC(y, m, 0)).getUTCDate();
+
+/** A month typed as a name, English short or long (the stored text is English, ADR-039 Am. 1). */
+function monthOfName(word: string): number | null {
+  const w = word.toLowerCase().replace(/\.$/u, '');
+  if (w.length < 3) return null;
+  const at = MONTHS_LONG.findIndex((name) => name.toLowerCase().startsWith(w.slice(0, 3)));
+  if (at < 0) return null;
+  // The rest must follow the long name ("Sept", "December"), not just start like it.
+  const long = (MONTHS_LONG[at] ?? '').toLowerCase();
+  return long.startsWith(w) || (w === 'sept' && at === 8) ? at + 1 : null;
+}
+
+/** Digits of a fixed width, for a date typed with no separators ("20261218"). */
+const WIDTH: Partial<Record<Token, number>> = { dd: 2, mm: 2, yy: 2, yyyy: 4 };
+
+/** A two-digit year in the window other readers use: 00–49 → 2000s, 50–99 → 1900s. */
+const fullYear = (n: number, digits: number): number | null => {
+  if (digits === 4) return n;
+  if (digits === 2) return n < 50 ? 2000 + n : 1900 + n;
+  return null;
+};
+
+/**
+ * A date typed into a date field, read in the field's format (null: it can't
+ * be read, or it is no real day). Leading zeros may be left out, any of the
+ * separators / - . , and space may stand for the format's own, a month may be
+ * a number or its English name, and a two-digit year is read in the usual
+ * window. The value stored is then `formatDate` of the result.
+ */
+export function parseDate(text: string, pattern: string): YMD | null {
+  const tokens = formatTokens(pattern)?.filter((t): t is Token => typeof t === 'string');
+  if (!tokens) return null;
+  let parts = [...text.trim().matchAll(/(\d+)|(\p{L}+\.?)|([^\s/.,-])/gu)].map((m) => m[0]);
+  if (parts.some((p) => !/^\d+$/u.test(p) && !/^\p{L}/u.test(p))) return null;
+  // One run of digits: split by the format's fixed widths.
+  const only = parts.length === 1 ? parts[0] : undefined;
+  if (only !== undefined && /^\d+$/u.test(only) && tokens.length > 1) {
+    const widths = tokens.map((t) => WIDTH[t]);
+    if (widths.some((w) => w === undefined)) return null;
+    const total = widths.reduce<number>((a, w) => a + (w ?? 0), 0);
+    if (only.length !== total) return null;
+    let at = 0;
+    parts = widths.map((w) => only.slice(at, (at += w ?? 0)));
+  }
+  if (parts.length !== tokens.length) return null;
+  let y: number | null = null;
+  let m: number | null = null;
+  let d: number | null = null;
+  for (const [i, t] of tokens.entries()) {
+    const part = parts[i] ?? '';
+    const digits = /^\d+$/u.test(part);
+    const n = digits ? Number(part) : NaN;
+    if (t === 'd' || t === 'dd') {
+      if (!digits || part.length > 2) return null;
+      d = n;
+    } else if (t === 'm' || t === 'mm' || t === 'mmm' || t === 'mmmm') {
+      if (digits) {
+        if (part.length > 2) return null;
+        m = n;
+      } else m = monthOfName(part);
+      if (m === null) return null;
+    } else {
+      if (!digits) return null;
+      y = fullYear(n, part.length);
+      if (y === null) return null;
+    }
+  }
+  if (y === null || m === null || d === null) return null;
+  if (m < 1 || m > 12 || d < 1 || d > daysInMonth(y, m) || y < 1) return null;
+  return { y, m, d };
+}
+
 export type ScriptKind = 'date-format' | 'date-keystroke' | 'image-pick' | 'other';
 
 /**

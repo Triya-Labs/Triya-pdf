@@ -36,16 +36,27 @@ const MENU_LABEL = {
   field: msg('contextMenu.field'),
 } as const satisfies Record<MenuKind, MessageKey>;
 
-/** An Image field's menu (M16-09). */
-const FIELD_MENU: readonly ContextMenuEntry[] = [
-  { kind: 'command', id: 'form.chooseImage' },
-  { kind: 'command', id: 'form.clearImage' },
-];
+/** An Image field's menu (M16-09) and a Signature field's (M16-10). */
+const FIELD_MENUS: Record<'image' | 'signature', readonly ContextMenuEntry[]> = {
+  image: [
+    { kind: 'command', id: 'form.chooseImage' },
+    { kind: 'command', id: 'form.clearImage' },
+  ],
+  signature: [
+    { kind: 'command', id: 'form.signField' },
+    { kind: 'command', id: 'form.clearSignature' },
+  ],
+};
 
-/** The Image field a right click (or the keys, from the focused field) is on. */
-function imageFieldOf(e: MouseEvent<HTMLDivElement>): string | null {
+/** The Image or Signature field a right click (or the keys, from the focused field) is on. */
+function ownFieldOf(
+  e: MouseEvent<HTMLDivElement>,
+): { id: string; kind: keyof typeof FIELD_MENUS } | null {
   const from = e.nativeEvent.isTrusted ? (e.target as Element | null) : document.activeElement;
-  return from?.closest<HTMLElement>('[data-own-kind="image"]')?.dataset['ownField'] ?? null;
+  const el = from?.closest<HTMLElement>('[data-own-kind="image"], [data-own-kind="signature"]');
+  const id = el?.dataset['ownField'];
+  const kind = el?.dataset['ownKind'];
+  return id && (kind === 'image' || kind === 'signature') ? { id, kind } : null;
 }
 
 /** A keyboard open can be followed by the browser's own `contextmenu`: ignored this long. */
@@ -65,6 +76,8 @@ export function DocumentMenu({
     kind: 'page',
     at: null,
   });
+  // Which field's menu (M16-10): an Image field's or a Signature field's.
+  const [fieldKind, setFieldKind] = useState<keyof typeof FIELD_MENUS>('image');
   // The page menu's open is on a picture of the page content (M11-08·O6), and which open it is.
   const [onImage, setOnImage] = useState(false);
   const probing = useRef(0);
@@ -118,10 +131,11 @@ export function DocumentMenu({
     }
     // A text comment being edited: the text menu (M7-05, B10).
     if (textMenuFromEvent(e.nativeEvent)) return;
-    // An Image field: its own menu (M16-09).
-    const field = imageFieldOf(e);
-    setMenuField(documentId, field);
+    // An Image or Signature field: its own menu (M16-09, M16-10).
+    const field = ownFieldOf(e);
+    setMenuField(documentId, field?.id ?? null);
     if (field) {
+      setFieldKind(field.kind);
       setTarget({ kind: 'field', at: pagePointAt(documentId, e.clientX, e.clientY) });
       return;
     }
@@ -178,7 +192,7 @@ export function DocumentMenu({
           target.kind === 'text'
             ? selectedTextMenu(snippet)
             : target.kind === 'field'
-              ? FIELD_MENU
+              ? FIELD_MENUS[fieldKind]
               : target.kind === 'comment'
                 ? commentMenu(documentId)
                 : onImage

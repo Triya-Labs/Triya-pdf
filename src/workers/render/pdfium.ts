@@ -70,6 +70,24 @@ export function rawCall(
   return fn(...args);
 }
 
+/**
+ * The document's certificate signatures: signature fields that hold a
+ * signature dictionary with its /Contents (M16-10, spike S37 finding 2).
+ * `FPDF_GetSignatureCount` counts every signature field, empty ones too, so
+ * a form with a box to sign read as signed (banner, Save Optimized,
+ * redaction, print, password, authors).
+ */
+export function signedCount(mod: WrappedPdfiumModule, doc: number): number {
+  const all = rawCall(mod, 'FPDF_GetSignatureCount', doc);
+  let signed = 0;
+  for (let i = 0; i < all; i++) {
+    const sig = rawCall(mod, 'FPDF_GetSignatureObject', doc, i);
+    // The length of /V /Contents (0: no /V, an empty field).
+    if (sig && rawCall(mod, 'FPDFSignatureObj_GetContents', sig, 0, 0) > 0) signed++;
+  }
+  return signed;
+}
+
 /** `WebAssembly.Memory` of the module, for memory probes (ADR-004 decision 4). */
 export function wasmMemory(mod: WrappedPdfiumModule): WebAssembly.Memory | undefined {
   return (mod.pdfium.wasmExports as unknown as { memory?: WebAssembly.Memory }).memory;

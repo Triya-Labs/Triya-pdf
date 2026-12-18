@@ -27,6 +27,8 @@ import {
 } from '../../model/visualSignature';
 import { Button, Dialog, IconButton, TextField } from '../../ui/components';
 import { useProfile } from '../settings/profile/profileStore';
+import type { VisualMark } from '../../model/formFields/own';
+import { signField } from '../forms/ownFields';
 import { canFlatten, placeAtCentre, startPlacement, type SignatureKind } from './signDocument';
 import { pngDataUrl, typedField, uploadedField } from './signImages';
 import { loadSignatureFonts } from './signImages';
@@ -39,6 +41,10 @@ import { dialogHelp } from '../help/openHelp';
 // radios, inputs and buttons throughout; Type and Upload need no pointer
 // (rule 12). The note says what this is: a picture, not a certificate-based
 // digital signature.
+//
+// Opened from a Signature field (M16-10, D-96, ADR-039 Amendment 1 route b):
+// the same choices, and the signature or initials go into that field, fitted
+// to its box (the Work worker's field writer), instead of onto the page.
 
 type Source = 'saved' | 'draw' | 'type' | 'upload';
 
@@ -72,6 +78,23 @@ const UPLOAD_PROBLEM: Record<UploadProblem, MessageKey> = {
   unsupported: msg('sign.upload.unsupported'),
   empty: msg('sign.upload.empty'),
 };
+
+/** A saved or made signature as the field writer takes it: strokes, or the PNG's bytes. */
+function markOf(field: StoredField): VisualMark {
+  if (field.creationType === 'draw') {
+    const { inkList, strokeWidth, strokeColor } = field.inkData;
+    return {
+      kind: 'ink',
+      strokes: inkList.map((s) => s.points.flatMap((p) => [p.x, p.y])),
+      width: strokeWidth,
+      color: strokeColor,
+    };
+  }
+  const bin = atob(field.imageData);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return { kind: 'picture', bytes: bytes.buffer };
+}
 
 /** A field's picture: the strokes as SVG, or the PNG. */
 export function FieldPreview({ field, className }: { field: StoredField; className?: string }) {
@@ -120,7 +143,9 @@ function Body({ docId }: { docId: string }) {
   const loaded = useSign((s) => s.loaded);
   const flattenAfter = useSign((s) => s.flattenAfter);
   const profile = useProfile((s) => s.profile);
-  const flattenAllowed = canFlatten(docId);
+  // Signing one Signature field (M16-10): no placing, no flattening.
+  const target = useSign((s) => s.field);
+  const flattenAllowed = !target && canFlatten(docId);
 
   const [source, setSource] = useState<Source | null>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
@@ -250,6 +275,19 @@ function Body({ docId }: { docId: string }) {
     const { entry, isNew } = built;
     const keep = isNew && saveNew;
     if (keep) await saveSignature(entry);
+    if (target) {
+      const field = kind === 'initials' ? entry.initials : entry.signature;
+      if (!field) return;
+      setBusy(true);
+      const why = await signField(docId, target, markOf(field));
+      setBusy(false);
+      if (why) {
+        setProblem(why);
+        return;
+      }
+      closeSignDialog();
+      return;
+    }
     const flatten = flattenAllowed && signStore.getState().flattenAfter;
     if (!startPlacement(docId, entry, kind, { transient: isNew && !keep, flatten })) {
       setProblem(msg('sign.error.place'));
@@ -352,12 +390,12 @@ function Body({ docId }: { docId: string }) {
   const footer = (
     <>
       <Button
-        label={t('sign.placeInitials')}
+        label={target ? t('sign.field.initials') : t('sign.placeInitials')}
         disabled={busy || !ready.initials}
         onClick={() => void place('initials')}
       />
       <Button
-        label={t('sign.placeSignature')}
+        label={target ? t('sign.field.signature') : t('sign.placeSignature')}
         variant="primary"
         disabled={busy || !ready.signature}
         onClick={() => void place('signature')}
@@ -372,8 +410,12 @@ function Body({ docId }: { docId: string }) {
       onOpenChange={(o) => {
         if (!o) closeSignDialog();
       }}
-      title={t('sign.title')}
-      description={t('sign.description', { name })}
+      title={target ? t('sign.field.title') : t('sign.title')}
+      description={
+        target
+          ? t('sign.field.description', { field: target.name, name })
+          : t('sign.description', { name })
+      }
       closeIcon={<Dismiss20Regular />}
       help={dialogHelp('signing')}
       footer={footer}
@@ -600,40 +642,46 @@ function Body({ docId }: { docId: string }) {
           </>
         ) : null}
 
-        <fieldset>
-          <legend>{t('sign.options.legend')}</legend>
-          {shown !== 'saved' ? (
-            <label className="scale-radio">
-              <input
-                type="checkbox"
-                checked={saveNew}
-                onChange={(e) => {
-                  setSaveNew(e.currentTarget.checked);
-                }}
-              />
-              {t('sign.options.save')}
-            </label>
-          ) : null}
-          <label className="scale-radio">
-            <input
-              type="checkbox"
-              checked={flattenAllowed && flattenAfter}
-              disabled={!flattenAllowed}
-              aria-describedby={`${ids}-flatten-note`}
-              onChange={(e) => {
-                signStore.setState({ flattenAfter: e.currentTarget.checked });
-              }}
-            />
-            {t('sign.options.flatten')}
-          </label>
-          <p id={`${ids}-flatten-note`} className="print-note">
-            {t(
-              flattenAllowed
-                ? msg('sign.options.flattenNote')
-                : msg('sign.options.flattenRestricted'),
+        {target && shown === 'saved' ? null : (
+          <fieldset>
+            <legend>{t('sign.options.legend')}</legend>
+            {shown !== 'saved' ? (
+              <label className="scale-radio">
+                <input
+                  type="checkbox"
+                  checked={saveNew}
+                  onChange={(e) => {
+                    setSaveNew(e.currentTarget.checked);
+                  }}
+                />
+                {t('sign.options.save')}
+              </label>
+            ) : null}
+            {target ? null : (
+              <>
+                <label className="scale-radio">
+                  <input
+                    type="checkbox"
+                    checked={flattenAllowed && flattenAfter}
+                    disabled={!flattenAllowed}
+                    aria-describedby={`${ids}-flatten-note`}
+                    onChange={(e) => {
+                      signStore.setState({ flattenAfter: e.currentTarget.checked });
+                    }}
+                  />
+                  {t('sign.options.flatten')}
+                </label>
+                <p id={`${ids}-flatten-note`} className="print-note">
+                  {t(
+                    flattenAllowed
+                      ? msg('sign.options.flattenNote')
+                      : msg('sign.options.flattenRestricted'),
+                  )}
+                </p>
+              </>
             )}
-          </p>
-        </fieldset>
+          </fieldset>
+        )}
         {problem ? (
           <p className="print-error" role="alert">
             {t(problem)}

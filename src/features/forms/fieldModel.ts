@@ -16,10 +16,11 @@ export const PLUGIN_FIELD_TOOLS = [
 export type PluginFieldTool = (typeof PLUGIN_FIELD_TOOLS)[number];
 
 /**
- * Button and Image (M16-09, D-96): tools of ours on the annotation plugin,
- * whose fields the Work worker writes (ownTools.ts), after Dropdown.
+ * Button and Image (M16-09), Signature and Date (M16-10), D-96: tools of ours
+ * on the annotation plugin, whose fields the Work worker writes (ownTools.ts),
+ * after Dropdown.
  */
-export const OWN_FIELD_TOOLS = ['formButton', 'formImage'] as const;
+export const OWN_FIELD_TOOLS = ['formButton', 'formImage', 'formSignature', 'formDate'] as const;
 export type OwnFieldTool = (typeof OWN_FIELD_TOOLS)[number];
 
 export const FIELD_TOOLS = [...PLUGIN_FIELD_TOOLS, ...OWN_FIELD_TOOLS] as const;
@@ -40,6 +41,8 @@ export const FIELD_COMMANDS: Record<string, FieldTool> = {
   'form.dropdown': 'formCombobox',
   'form.button': 'formButton',
   'form.image': 'formImage',
+  'form.signature': 'formSignature',
+  'form.date': 'formDate',
 };
 
 /** Tools in which fields are designed, not filled: the fill controls step aside. */

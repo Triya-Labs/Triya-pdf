@@ -3,7 +3,8 @@
 // Select Fields, the five field tools and Highlight Fields; designing fields
 // needs modify + annotate (ADR-022 d4), the Render worker refuses independently.
 // Button and Image (M16-09) are two more field tools; an Image field's menu
-// has Choose Image… and Clear Image.
+// has Choose Image… and Clear Image. Signature and Date (M16-10) are two more;
+// a Signature field's menu has Sign Field… and Clear Signature.
 import { notify, registerCommand, type CommandHandler } from '../../app/commands/dispatch';
 import { appStore } from '../../app/store/appStore';
 import { documentStore, selectActive } from '../../app/store/documentStore';
@@ -11,7 +12,15 @@ import type { Capability } from '../../model/permissions';
 import { msg } from '../../i18n';
 import { FIELD_COMMANDS } from './fieldModel';
 import { askReset, formStore } from './formStore';
-import { choosePicture, clearPicture, menuFieldFacts, pictureBlocked } from './ownFields';
+import {
+  choosePicture,
+  clearPicture,
+  clearSignature,
+  menuFieldFacts,
+  openSignField,
+  pictureBlocked,
+  signatureBlocked,
+} from './ownFields';
 
 const activeDoc = (): string | null => selectActive(documentStore.getState())?.meta.id ?? null;
 
@@ -95,6 +104,41 @@ export function registerFormCommands(): () => void {
         const id = activeDoc();
         const f = id ? menuFieldFacts(id) : undefined;
         if (id && f) void clearPicture(id, f);
+      },
+    }),
+    // A Signature field's menu (M16-10): Sign Field… and Clear Signature (fill-forms, rule 9).
+    registerCommand('form.signField', {
+      requiresDocument: true,
+      requires: 'fillForms',
+      disabledReason: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        return !id || f?.kind !== 'signature'
+          ? msg('forms.signature.noSignature')
+          : signatureBlocked(id, f);
+      },
+      run: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        if (id && f) openSignField(id, f);
+      },
+    }),
+    registerCommand('form.clearSignature', {
+      requiresDocument: true,
+      requires: 'fillForms',
+      disabledReason: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        if (!id || f?.kind !== 'signature') return msg('forms.signature.noSignature');
+        // A certificate signature is never cleared here; an empty field has nothing to clear.
+        if (f.signed) return msg('forms.signature.certified');
+        if (!f.hasPicture) return msg('forms.signature.noSignature');
+        return signatureBlocked(id, f);
+      },
+      run: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        if (id && f) void clearSignature(id, f);
       },
     }),
     registerCommand('form.highlightFields', {

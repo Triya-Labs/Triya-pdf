@@ -1,9 +1,17 @@
-// Button, Image and Signature fields in the Work worker (M16-09, D-96,
-// ADR-039 Amendment 1; spike S37's fields.ts, on the S36 route of
+// Button, Image, Signature and Date fields in the Work worker (M16-09, M16-10,
+// D-96, ADR-039 Amendment 1; spike S37's fields.ts, on the S36 route of
 // pageContent/edit.ts): @embedpdf/plugin-form makes only text, check box,
 // radio, list and dropdown fields, so these kinds are read and written here
 // as whole objects on the document's current state, and the Render worker
 // joins them with `pagesApply` (one undo step, one incremental Ctrl+S, rule 7).
+//
+// A Signature field is an empty /FT /Sig field (no /V) that another app can
+// sign with a certificate. Its visual signature is route (b): the picture (or
+// the drawn strokes) is the face of the field's own appearance, so a signer
+// elsewhere replaces it cleanly; Triya data on the page names the field and
+// the route. A field with a /V signature dictionary is signed: never changed
+// here. A Date field is a text field with the two fixed date scripts of its
+// format (markers.ts), filled as any text field is (PDFium, the Form layer).
 //
 // Each new field is one merged field-and-widget dictionary (no /Kids) with
 // /NM (the annotation plugin's id), listed in the page's /Annots and in
@@ -31,20 +39,37 @@ import {
   type Face,
   type RGB,
 } from '../../model/formFields/appearance';
-import { FONT_RESOURCE, fontOfResource, isWinAnsi } from '../../model/formFields/fonts';
-import { IMAGE_PICK, isImageMarker } from '../../model/formFields/markers';
+import { FONT_RESOURCE, fontOfResource, isWinAnsi, num } from '../../model/formFields/fonts';
+import {
+  DATE_FORMATS,
+  dateFormatOf,
+  dateScripts,
+  formatTokens,
+  IMAGE_PICK,
+  isImageMarker,
+  readDateMarker,
+  type DateFormatId,
+} from '../../model/formFields/markers';
 import {
   BUTTON_CAPTION,
   BUTTON_LOOK,
+  DATE_FONT_SIZE,
+  DATE_LOOK,
   IMAGE_LOOK,
+  SIGNATURE_LOOK,
+  SIGNATURE_PAD,
+  type DateFieldFacts,
   type OwnCaption,
   type OwnFieldFacts,
   type OwnFieldOp,
   type OwnFieldProps,
+  type OwnKind,
   type OwnLook,
   type UserRect,
+  type VisualMark,
   type Visibility,
 } from '../../model/formFields/own';
+import { pdfDate } from '../../model/sheetNames';
 import { readImageInfo } from '../../model/imageFile';
 import {
   D,
@@ -62,7 +87,7 @@ import {
 } from '../../model/pdf/objects';
 import type { PdfReader } from '../../model/pdf/reader';
 import { parseStableId, stableAnnotId } from '../shared/annotId';
-import { catalog, dictCopy, type Edit } from './pageContent/edit';
+import { catalog, dictCopy, privateOf, withPrivate, type Edit } from './pageContent/edit';
 import { hasScript } from './redact/sanitize';
 import { decodeImage, MAX_IMAGE_SIDE, writeImage } from './pageMarks';
 
@@ -78,6 +103,12 @@ const F_VISIBILITY = 1 | F_HIDDEN | F_PRINT | 32;
 /** The largest picture file taken (bytes). */
 export const MAX_PICTURE_BYTES = 25 * 1024 * 1024;
 
+/** A drawn signature: at most this many strokes and numbers per stroke (Sign Document's own limits). */
+const MAX_STROKES = 200;
+const MAX_STROKE_NUMBERS = 10_000;
+/** How deep the face of an appearance is looked for (PDFium wraps an appearance it sets). */
+const MAX_FACE_DEPTH = 6;
+
 const MAX_DEPTH = 32;
 const MAX_FIELDS = 100_000;
 
@@ -86,6 +117,10 @@ const flagsOf = (v: Visibility): number =>
 
 export const visibilityOf = (f: number): Visibility =>
   f & F_HIDDEN || f & 1 || f & 32 ? 'hidden' : f & F_PRINT ? 'shown' : 'noPrint';
+
+interface Resolver {
+  resolve(v: PdfValue | undefined): Promise<PdfValue | undefined>;
+}
 
 const rgbArray = (c: RGB): PdfValue[] => [c[0], c[1], c[2]];
 
@@ -261,6 +296,7 @@ async function faceOf(
   label: string,
   caption: OwnCaption,
   picture: PdfRef | null,
+  pad?: number,
 ): Promise<{ face?: Face; xobject?: PdfDict }> {
   if (picture) {
     const form = await e.get(picture);
@@ -271,7 +307,7 @@ async function faceOf(
         : null;
     if (!b) return {};
     return {
-      face: { name: PICTURE_FACE, kind: 'picture', bbox: b },
+      face: { name: PICTURE_FACE, kind: 'picture', bbox: b, ...(pad === undefined ? {} : { pad }) },
       xobject: D({ [PICTURE_FACE]: picture }),
     };
   }
@@ -311,8 +347,9 @@ async function appearance(
   label: string,
   caption: OwnCaption,
   picture: PdfRef | null,
+  pad?: number,
 ): Promise<PdfRef> {
-  const { face, xobject } = await faceOf(e, label, caption, picture);
+  const { face, xobject } = await faceOf(e, label, caption, picture, pad);
   const res = D({});
   if (xobject) res.set('XObject', xobject);
   return e.stream(
@@ -325,9 +362,9 @@ async function appearance(
 
 /** A widget's look, label and caption as written (defaults where a key is missing). */
 async function lookOf(
-  r: { resolve(v: PdfValue | undefined): Promise<PdfValue | undefined> },
+  r: Resolver,
   d: PdfDict,
-  image: boolean,
+  kind: OwnKind,
 ): Promise<{ look: OwnLook; caption: OwnCaption; label: string; picture: PdfRef | null }> {
   const mk = await r.resolve(d.get('MK'));
   const bs = await r.resolve(d.get('BS'));
@@ -338,7 +375,7 @@ async function lookOf(
   const style = isDict(bs) ? nameOf(await r.resolve(bs.get('S'))) : undefined;
   const da = text(await inherited(r, d, 'DA'));
   const parsed = readDefaultAppearance(da);
-  const base = image ? IMAGE_LOOK : BUTTON_LOOK;
+  const base = kind === 'image' ? IMAGE_LOOK : kind === 'signature' ? SIGNATURE_LOOK : BUTTON_LOOK;
   const icon = mkd.get('I');
   return {
     look: {
@@ -358,8 +395,45 @@ async function lookOf(
       color: parsed.color ? hexOfRgb(parsed.color) : BUTTON_CAPTION.color,
     },
     label: text(await r.resolve(mkd.get('CA'))),
-    picture: icon instanceof PdfRef ? icon : null,
+    // A signature's visual is the face of its own appearance (route b), not an icon.
+    picture:
+      kind === 'signature'
+        ? await faceIn(r, d, PICTURE_FACE)
+        : icon instanceof PdfRef
+          ? icon
+          : null,
   };
+}
+
+/**
+ * The form named `name` (/Pic or /Cap) among the resources of a widget's
+ * normal appearance, looked for through nested forms as the Render worker
+ * does (PDFium wraps an appearance it sets after a resize).
+ */
+async function faceIn(r: Resolver, d: PdfDict, name: string): Promise<PdfRef | null> {
+  const ap = await r.resolve(d.get('AP'));
+  const n = isDict(ap) ? await r.resolve(ap.get('N')) : undefined;
+  const queue: { v: PdfValue | undefined; depth: number }[] = [
+    { v: n instanceof PdfStream ? n.dict.get('Resources') : undefined, depth: 0 },
+  ];
+  const seen = new Set<number>();
+  while (queue.length > 0) {
+    const { v, depth } = queue.shift() ?? { v: undefined, depth: 0 };
+    if (depth > MAX_FACE_DEPTH) continue;
+    const res = await r.resolve(v);
+    const xobjects = isDict(res) ? await r.resolve(res.get('XObject')) : undefined;
+    if (!isDict(xobjects)) continue;
+    const hit = xobjects.get(name);
+    if (hit instanceof PdfRef) return hit;
+    for (const x of xobjects.values()) {
+      if (!(x instanceof PdfRef) || seen.has(x.num)) continue;
+      seen.add(x.num);
+      const form = await r.resolve(x);
+      if (form instanceof PdfStream)
+        queue.push({ v: form.dict.get('Resources'), depth: depth + 1 });
+    }
+  }
+  return null;
 }
 
 /** Named destinations: /Dests in the catalog, or the /Names /Dests name tree. */
@@ -401,16 +475,50 @@ function namedDests(r: PdfReader, root: PdfDict, pageIndex: (ref: PdfRef) => num
   };
 }
 
+/** The text of a script action (/S /JavaScript), or ''. */
+async function scriptOf(r: PdfReader | Edit, x: PdfValue | undefined): Promise<string> {
+  const a = await r.resolve(x);
+  if (!isDict(a) || nameOf(a.get('S')) !== 'JavaScript') return '';
+  const js = await r.resolve(a.get('JS'));
+  if (js instanceof PdfString) return js.text();
+  if (js instanceof PdfStream) {
+    const data = 'decode' in r ? await r.decode(js) : await r.r.decode(js);
+    return new TextDecoder('latin1').decode(data);
+  }
+  return '';
+}
+
+/** The date pattern a text field's format or keystroke script names (null: none). */
+async function datePatternOf(r: PdfReader | Edit, field: PdfDict): Promise<string | null> {
+  const aa = await r.resolve(field.get('AA'));
+  if (!isDict(aa)) return null;
+  for (const key of ['F', 'K']) {
+    const pattern = readDateMarker(await scriptOf(r, aa.get(key)));
+    if (pattern !== null) return pattern;
+  }
+  return null;
+}
+
+/** The dictionary holding a widget's field keys while reading (its /Parent when it has no /T). */
+async function fieldDictOf(r: Resolver, d: PdfDict): Promise<PdfDict> {
+  if (d.has('T')) return d;
+  const parent = await r.resolve(d.get('Parent'));
+  return isDict(parent) ? parent : d;
+}
+
 /**
- * Every Button, Image and Signature widget of the document, from the form's
- * field tree (pages without fields are never read).
+ * Every Button, Image and Signature widget of the document, and every text
+ * field marked as a date (M16-10), from the form's field tree (pages without
+ * fields are never read).
  */
-export async function readOwnFields(r: PdfReader): Promise<OwnFieldFacts[]> {
+export async function readFieldFacts(
+  r: PdfReader,
+): Promise<{ fields: OwnFieldFacts[]; dates: DateFieldFacts[] }> {
   const root = await r.resolve(r.trailer.get('Root'));
-  if (!isDict(root)) return [];
+  if (!isDict(root)) return { fields: [], dates: [] };
   const acro = await r.resolve(root.get('AcroForm'));
   const fields = isDict(acro) ? await r.resolve(acro.get('Fields')) : undefined;
-  if (!Array.isArray(fields) || fields.length === 0) return [];
+  if (!Array.isArray(fields) || fields.length === 0) return { fields: [], dates: [] };
   const pages = await r.pages();
   const byNum = new Map(pages.map((p, i) => [p.num, i]));
   const pageIndex = (ref: PdfRef): number => byNum.get(ref.num) ?? -1;
@@ -430,9 +538,33 @@ export async function readOwnFields(r: PdfReader): Promise<OwnFieldFacts[]> {
     return annotPage.get(ref.num) ?? -1;
   };
   const named = namedDests(r, root, pageIndex);
+  // The ids the pages' Triya data names as holding a visual signature (route b).
+  const visuals = new Map<number, Set<string>>();
+  const visualOn = async (page: number): Promise<Set<string>> => {
+    let ids = visuals.get(page);
+    if (ids) return ids;
+    ids = new Set();
+    visuals.set(page, ids);
+    const pg = pages[page];
+    const pi = pg ? await r.resolve(pg.dict.get('PieceInfo')) : undefined;
+    const tp = isDict(pi) ? await r.resolve(pi.get('TriyaPDF')) : undefined;
+    const priv = isDict(tp) ? await r.resolve(tp.get('Private')) : undefined;
+    const sigs = isDict(priv) ? await r.resolve(priv.get('Signatures')) : undefined;
+    if (isDict(sigs))
+      for (const [id, v] of sigs) {
+        const entry = await r.resolve(v);
+        if (isDict(entry) && nameOf(entry.get('Route')) === 'Widget') ids.add(id);
+      }
+    return ids;
+  };
   const out: OwnFieldFacts[] = [];
+  const dates: DateFieldFacts[] = [];
   const seen = new Set<number>();
   let count = 0;
+  const idOf = (v: PdfRef, d: PdfDict, page: number): string => {
+    const nm = d.get('NM');
+    return nm instanceof PdfString && nm.text() ? nm.text() : stableAnnotId(v.num, page, 0);
+  };
   const visit = async (v: PdfValue, depth: number): Promise<void> => {
     if (!(v instanceof PdfRef) || seen.has(v.num) || depth > MAX_DEPTH || count++ > MAX_FIELDS)
       return;
@@ -447,26 +579,39 @@ export async function readOwnFields(r: PdfReader): Promise<OwnFieldFacts[]> {
     if (nameOf(d.get('Subtype')) !== 'Widget' && !d.has('Rect')) return;
     const ft = nameOf(await inherited(r, d, 'FT'));
     const ff = numOf(await inherited(r, d, 'Ff')) ?? 0;
+    if (ft === 'Tx') {
+      const pattern = await datePatternOf(r, await fieldDictOf(r, d));
+      if (pattern === null) return;
+      const page = await pageOfWidget(v, d);
+      dates.push({
+        id: idOf(v, d, page),
+        page,
+        name: await fullName(r, d),
+        pattern,
+        format: dateFormatOf(pattern),
+        readable: formatTokens(pattern) !== null,
+      });
+      return;
+    }
     const push = ft === 'Btn' && (ff & FF_PUSH_BUTTON) !== 0 && (ff & FF_RADIO) === 0;
     if (!push && ft !== 'Sig') return;
     const act = await r.resolve(d.get('A'));
     const aa = await r.resolve(d.get('AA'));
     const up = isDict(aa) ? await r.resolve(aa.get('U')) : undefined;
-    const script = async (x: PdfValue | undefined): Promise<string> => {
-      if (!isDict(x) || nameOf(x.get('S')) !== 'JavaScript') return '';
-      const js = await r.resolve(x.get('JS'));
-      if (js instanceof PdfString) return js.text();
-      if (js instanceof PdfStream) return new TextDecoder('latin1').decode(await r.decode(js));
-      return '';
-    };
-    const image = push && (isImageMarker(await script(act)) || isImageMarker(await script(up)));
+    const image =
+      push && (isImageMarker(await scriptOf(r, act)) || isImageMarker(await scriptOf(r, up)));
     const kind = ft === 'Sig' ? 'signature' : image ? 'image' : 'button';
-    const l = await lookOf(r, d, image);
-    const nm = d.get('NM');
+    const l = await lookOf(r, d, kind);
     const page = await pageOfWidget(v, d);
-    const value = await inherited(r, d, 'V');
+    const signed = ft === 'Sig' && isDict(await inherited(r, d, 'V'));
+    const id = idOf(v, d, page);
+    // A visual signature: our face in its appearance, or the page's Triya data says so.
+    const visual =
+      kind === 'signature' && !signed && l.picture === null && page >= 0
+        ? (await visualOn(page)).has(id)
+        : false;
     out.push({
-      id: nm instanceof PdfString && nm.text() ? nm.text() : stableAnnotId(v.num, page, 0),
+      id,
       page,
       name: await fullName(r, d),
       kind,
@@ -480,12 +625,18 @@ export async function readOwnFields(r: PdfReader): Promise<OwnFieldFacts[]> {
         kind === 'button'
           ? (await readAction(d, (x) => r.resolve(x), pageIndex, named)).action
           : { kind: 'none' },
-      hasPicture: l.picture !== null,
-      signed: ft === 'Sig' && isDict(value),
+      // A certificate signature's look is the signer's: never Triya's visual signature.
+      hasPicture: (l.picture !== null || visual) && !signed,
+      signed,
     });
   };
   for (const f of fields) await visit(f, 0);
-  return out;
+  return { fields: out, dates };
+}
+
+/** Every Button, Image and Signature widget of the document. */
+export async function readOwnFields(r: PdfReader): Promise<OwnFieldFacts[]> {
+  return (await readFieldFacts(r)).fields;
 }
 
 // ------------------------------------------------------------------ writing
@@ -541,7 +692,11 @@ async function rectOf(e: Edit, d: PdfDict): Promise<UserRect> {
   return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
 }
 
-/** Writes /MK, /BS, /DA and /AP of a widget dictionary from its look. */
+/**
+ * Writes /MK, /BS, /DA and /AP of a widget dictionary from its look. A
+ * Button's face is its label, an Image field's its picture (/MK /I too), a
+ * Signature field's its visual signature (in the appearance only).
+ */
 async function drawWidget(
   e: Edit,
   d: PdfDict,
@@ -550,10 +705,11 @@ async function drawWidget(
   caption: OwnCaption,
   label: string,
   picture: PdfRef | null,
-  image: boolean,
+  kind: OwnKind,
 ): Promise<void> {
   const mk = await dictCopy(e, d.get('MK'));
   const box = boxOf(look);
+  const image = kind === 'image';
   if (box.fill) mk.set('BG', rgbArray(box.fill));
   else mk.delete('BG');
   if (box.border) mk.set('BC', rgbArray(box.border));
@@ -562,8 +718,8 @@ async function drawWidget(
     mk.set('TP', 1);
     mk.set('IF', D({ SW: N('A'), S: N('P'), A: [0.5, 0.5], FB: false }));
     mk.delete('CA');
-  } else mk.set('CA', S(label));
-  if (picture) mk.set('I', picture);
+  } else if (kind === 'button') mk.set('CA', S(label));
+  if (picture && image) mk.set('I', picture);
   else mk.delete('I');
   d.set('MK', mk);
   d.set(
@@ -575,9 +731,31 @@ async function drawWidget(
     }),
   );
   const color = rgbOfHex(caption.color) ?? [0, 0, 0];
-  d.set('DA', S(defaultAppearance({ font: caption.font, size: caption.size, color })));
+  // A signature field's /DA is the form's default, for a signer's own appearance text.
+  d.set(
+    'DA',
+    S(
+      kind === 'signature'
+        ? '/Helv 0 Tf 0 g'
+        : defaultAppearance({ font: caption.font, size: caption.size, color }),
+    ),
+  );
   const { w, h } = rectSize(rect);
-  d.set('AP', D({ N: await appearance(e, w, h, look, image ? '' : label, caption, picture) }));
+  d.set(
+    'AP',
+    D({
+      N: await appearance(
+        e,
+        w,
+        h,
+        look,
+        kind === 'button' ? label : '',
+        caption,
+        picture,
+        kind === 'signature' ? SIGNATURE_PAD : undefined,
+      ),
+    }),
+  );
 }
 
 /** Names already used by the form's fields (full names). */
@@ -605,41 +783,108 @@ async function takenNames(e: Edit): Promise<Set<string>> {
   return taken;
 }
 
-/** A new Button or Image field on `page` at `rect` (user space). */
+/** A new Button, Image, Signature or Date field on `page` at `rect` (user space). */
 async function create(e: Edit, op: Extract<OwnFieldOp, { op: 'create' }>): Promise<number> {
   const name = op.name.trim();
   if (!name || name.includes('.')) throw new RpcError('field-name', 'Not a field name');
   if ((await takenNames(e)).has(name)) throw new RpcError('field-name-taken', 'The name is taken');
-  const image = op.kind === 'image';
+  if (op.kind === 'date') return createDate(e, op, name);
+  const kind = op.kind;
   const p = await pageAt(e, op.page);
   const props = op.props;
-  const look = props.look ?? (image ? IMAGE_LOOK : BUTTON_LOOK);
+  const look =
+    props.look ??
+    (kind === 'image' ? IMAGE_LOOK : kind === 'signature' ? SIGNATURE_LOOK : BUTTON_LOOK);
   const caption = props.caption ?? BUTTON_CAPTION;
   const readOnly = props.readOnly ?? false;
   const d = D({
     Type: N('Annot'),
     Subtype: N('Widget'),
-    FT: N('Btn'),
-    Ff: FF_PUSH_BUTTON | (readOnly ? FF_READ_ONLY : 0),
+    FT: N(kind === 'signature' ? 'Sig' : 'Btn'),
+    Ff: (kind === 'signature' ? 0 : FF_PUSH_BUTTON) | (readOnly ? FF_READ_ONLY : 0),
     T: S(name),
     NM: S(op.nm),
     Rect: [...op.rect],
     F: flagsOf(props.visibility ?? 'shown'),
     P: p.ref,
   });
+  if (kind === 'signature' && !readOnly) d.delete('Ff');
   if (props.tooltip?.trim()) d.set('TU', S(props.tooltip.trim()));
-  if (image) d.set('A', D({ Type: N('Action'), S: N('JavaScript'), JS: S(IMAGE_PICK) }));
-  else {
+  if (kind === 'image') d.set('A', D({ Type: N('Action'), S: N('JavaScript'), JS: S(IMAGE_PICK) }));
+  else if (kind === 'button') {
     const a = await actionOf(e, props);
     if (a) d.set('A', a);
   }
-  await drawWidget(e, d, op.rect, look, caption, props.label ?? '', null, image);
+  await drawWidget(e, d, op.rect, look, caption, props.label ?? '', null, kind);
   const ref = e.add(d);
   await attach(e, op.page, ref, caption.font);
   return op.page;
 }
 
-/** Field Properties' changes on a Button or Image field (any made elsewhere too). */
+/** A date's /AA: the two fixed scripts of its format (markers.ts, never typed text). */
+const dateActions = (format: DateFormatId): PdfDict => {
+  const s = dateScripts(format);
+  return D({
+    F: D({ Type: N('Action'), S: N('JavaScript'), JS: S(s.format) }),
+    K: D({ Type: N('Action'), S: N('JavaScript'), JS: S(s.keystroke) }),
+  });
+};
+
+/**
+ * A new Date field: a text field drawn as a new Text Field is (white, a black
+ * border, 12 pt Helvetica) with the format's two fixed scripts, empty.
+ */
+async function createDate(
+  e: Edit,
+  op: Extract<OwnFieldOp, { op: 'create' }>,
+  name: string,
+): Promise<number> {
+  const p = await pageAt(e, op.page);
+  const props = op.props;
+  const look = props.look ?? DATE_LOOK;
+  const box = boxOf(look);
+  const d = D({
+    Type: N('Annot'),
+    Subtype: N('Widget'),
+    FT: N('Tx'),
+    T: S(name),
+    NM: S(op.nm),
+    Rect: [...op.rect],
+    F: flagsOf(props.visibility ?? 'shown'),
+    P: p.ref,
+    V: S(''),
+    DA: S(`/Helv ${num(DATE_FONT_SIZE)} Tf 0 g`),
+    AA: dateActions(op.format ?? DATE_FORMATS[0].id),
+  });
+  if (props.readOnly) d.set('Ff', FF_READ_ONLY);
+  if (props.tooltip?.trim()) d.set('TU', S(props.tooltip.trim()));
+  const mk = D({});
+  if (box.fill) mk.set('BG', rgbArray(box.fill));
+  if (box.border) mk.set('BC', rgbArray(box.border));
+  d.set('MK', mk);
+  d.set('BS', D({ Type: N('Border'), W: box.border ? box.width : 0, S: N('S') }));
+  const { w, h } = rectSize(op.rect);
+  d.set('AP', D({ N: await appearance(e, w, h, look, '', BUTTON_CAPTION, null) }));
+  await attach(e, op.page, e.add(d), 'helvetica');
+  return op.page;
+}
+
+/** The kind of a Button, Image or Signature widget (null: none of them). */
+async function ownKindOf(e: Edit, d: PdfDict): Promise<OwnKind | null> {
+  const res: Resolver = { resolve: (v) => e.resolve(v) };
+  const ft = nameOf(await inherited(res, d, 'FT'));
+  if (ft === 'Sig') return 'signature';
+  const ff = numOf(await inherited(res, d, 'Ff')) ?? 0;
+  if (ft !== 'Btn' || !(ff & FF_PUSH_BUTTON) || ff & FF_RADIO) return null;
+  return isImageMarker(await scriptOf(e, d.get('A'))) ? 'image' : 'button';
+}
+
+/** A signature field holding a certificate signature (/V): never changed here. */
+async function isSigned(e: Edit, d: PdfDict): Promise<boolean> {
+  return isDict(await inherited({ resolve: (v) => e.resolve(v) }, d, 'V'));
+}
+
+/** Field Properties' changes on a Button, Image or Signature field (any made elsewhere too). */
 async function update(e: Edit, op: Extract<OwnFieldOp, { op: 'update' }>): Promise<number> {
   const w = await widgetAt(e, op.page, op.id);
   const f = await fieldOf(e, w);
@@ -647,13 +892,10 @@ async function update(e: Edit, op: Extract<OwnFieldOp, { op: 'update' }>): Promi
   const props = op.props;
   const res = { resolve: (v: PdfValue | undefined) => e.resolve(v) };
   const ff = numOf(await inherited(res, w.dict, 'Ff')) ?? 0;
-  if (nameOf(await inherited(res, w.dict, 'FT')) !== 'Btn' || !(ff & FF_PUSH_BUTTON))
-    throw new RpcError('field-kind', 'Not a button');
-  const act = await e.resolve(w.dict.get('A'));
-  const image =
-    isDict(act) &&
-    nameOf(act.get('S')) === 'JavaScript' &&
-    isImageMarker(text(await e.resolve(act.get('JS'))));
+  const kind = await ownKindOf(e, w.dict);
+  if (!kind) throw new RpcError('field-kind', 'Not a button or signature field');
+  if (kind === 'signature' && (await isSigned(e, w.dict)))
+    throw new RpcError('field-signed', 'The field is signed with a certificate');
   if (props.name !== undefined) {
     const name = props.name.trim();
     if (!name || name.includes('.')) throw new RpcError('field-name', 'Not a field name');
@@ -675,7 +917,7 @@ async function update(e: Edit, op: Extract<OwnFieldOp, { op: 'update' }>): Promi
     const own = numOf(w.dict.get('F')) ?? 0;
     w.dict.set('F', (own & ~F_VISIBILITY) | flagsOf(props.visibility));
   }
-  if (props.action !== undefined && !image) {
+  if (props.action !== undefined && kind === 'button') {
     const a = await actionOf(e, props);
     if (a) w.dict.set('A', a);
     else w.dict.delete('A');
@@ -687,7 +929,7 @@ async function update(e: Edit, op: Extract<OwnFieldOp, { op: 'update' }>): Promi
     }
   }
   if (props.label !== undefined || props.look !== undefined || props.caption !== undefined) {
-    const now = await lookOf(res, w.dict, image);
+    const now = await lookOf(res, w.dict, kind);
     await drawWidget(
       e,
       w.dict,
@@ -695,8 +937,8 @@ async function update(e: Edit, op: Extract<OwnFieldOp, { op: 'update' }>): Promi
       props.look ?? now.look,
       props.caption ?? now.caption,
       props.label ?? now.label,
-      image ? now.picture : null,
-      image,
+      kind === 'button' ? null : now.picture,
+      kind,
     );
   }
   // A merged field and widget is one dictionary (`f` is `w`).
@@ -789,11 +1031,164 @@ async function picture(
   bytes: ArrayBuffer | null,
 ): Promise<number> {
   const w = await widgetAt(e, page, id);
-  const look = await lookOf({ resolve: (v) => e.resolve(v) }, w.dict, true);
+  if ((await ownKindOf(e, w.dict)) !== 'image')
+    throw new RpcError('field-kind', 'Not an image field');
+  const look = await lookOf({ resolve: (v) => e.resolve(v) }, w.dict, 'image');
   const form = bytes ? await pictureForm(e, bytes) : null;
-  await drawWidget(e, w.dict, await rectOf(e, w.dict), look.look, look.caption, '', form, true);
+  await drawWidget(e, w.dict, await rectOf(e, w.dict), look.look, look.caption, '', form, 'image');
   e.put(w.ref.num, w.dict);
   return page;
+}
+
+// ------------------------------------------------------------------ signatures (M16-10)
+
+/** A drawn signature as a form of its own: the strokes, cropped to the ink, y up. */
+function inkForm(e: Edit, mark: Extract<VisualMark, { kind: 'ink' }>): PdfRef {
+  const width = Number.isFinite(mark.width) ? Math.min(40, Math.max(0.1, mark.width)) : 3;
+  const color = rgbOfHex(mark.color) ?? [0, 0, 0];
+  const strokes = mark.strokes
+    .slice(0, MAX_STROKES)
+    .filter(
+      (s) =>
+        s.length >= 2 &&
+        s.length <= MAX_STROKE_NUMBERS &&
+        s.length % 2 === 0 &&
+        s.every((n) => Number.isFinite(n)),
+    );
+  if (strokes.length === 0) throw new RpcError('signature-empty', 'Nothing to sign with');
+  let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
+  for (const s of strokes)
+    for (let i = 0; i + 1 < s.length; i += 2) {
+      const x = s[i] ?? 0;
+      const y = s[i + 1] ?? 0;
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      y0 = Math.min(y0, y);
+      y1 = Math.max(y1, y);
+    }
+  const half = width / 2;
+  const w = x1 - x0 + width;
+  const h = y1 - y0 + width;
+  const X = (x: number): string => num(x - x0 + half);
+  const Y = (y: number): string => num(h - (y - y0 + half));
+  const ops = [
+    'q',
+    '1 J',
+    '1 j',
+    `${num(width)} w`,
+    `${num(color[0])} ${num(color[1])} ${num(color[2])} RG`,
+  ];
+  for (const s of strokes) {
+    const path: string[] = [];
+    for (let i = 0; i + 1 < s.length; i += 2)
+      path.push(`${X(s[i] ?? 0)} ${Y(s[i + 1] ?? 0)} ${i === 0 ? 'm' : 'l'}`);
+    // A single point is a dot: a zero-length line with round caps.
+    if (s.length === 2) path.push(`${X(s[0] ?? 0)} ${Y(s[1] ?? 0)} l`);
+    ops.push(...path, 'S');
+  }
+  ops.push('Q');
+  return e.stream(
+    D({ Type: N('XObject'), Subtype: N('Form'), BBox: [0, 0, w, h], Resources: D({}) }),
+    ops.join('\n'),
+  );
+}
+
+/** The page's Triya data for its signature fields' visual signatures (/Signatures by id). */
+async function signatureData(
+  e: Edit,
+  page: number,
+  id: string,
+  entry: PdfDict | null,
+): Promise<void> {
+  const p = await pageAt(e, page);
+  if (!entry) {
+    // Nothing to take away: the page stays as it is.
+    const had = await e.resolve((await privateOf(e, p.dict))?.get('Signatures'));
+    if (!isDict(had) || !had.has(id)) return;
+  }
+  const now = pdfDate(new Date());
+  await withPrivate(
+    e,
+    p.dict,
+    (priv) => {
+      const sigs = new Map(
+        isDict(priv.get('Signatures')) ? (priv.get('Signatures') as PdfDict) : [],
+      );
+      if (entry) sigs.set(id, entry);
+      else sigs.delete(id);
+      if (sigs.size) priv.set('Signatures', sigs);
+      else priv.delete('Signatures');
+      // Our /Private's version: the measurement writer keeps keys it doesn't write only then.
+      if (priv.size && !priv.has('V')) priv.set('V', 1);
+    },
+    now,
+  );
+  p.dict.set('LastModified', S(now));
+  e.put(p.ref.num, p.dict);
+}
+
+/**
+ * A visual signature fitted into an empty signature field, its proportions
+ * kept (route b): the face of the field's own appearance. The field stays
+ * unsigned (no /V), so another app can still sign it with a certificate.
+ */
+async function sign(
+  e: Edit,
+  op: Extract<OwnFieldOp, { op: 'sign' }> | Extract<OwnFieldOp, { op: 'clearSignature' }>,
+): Promise<number> {
+  const w = await widgetAt(e, op.page, op.id);
+  if ((await ownKindOf(e, w.dict)) !== 'signature')
+    throw new RpcError('field-kind', 'Not a signature field');
+  if (await isSigned(e, w.dict))
+    throw new RpcError('field-signed', 'The field is signed with a certificate');
+  const res: Resolver = { resolve: (v) => e.resolve(v) };
+  const look = await lookOf(res, w.dict, 'signature');
+  let form: PdfRef | null = null;
+  if (op.op === 'sign')
+    form = op.mark.kind === 'ink' ? inkForm(e, op.mark) : await pictureForm(e, op.mark.bytes);
+  await drawWidget(
+    e,
+    w.dict,
+    await rectOf(e, w.dict),
+    look.look,
+    look.caption,
+    '',
+    form,
+    'signature',
+  );
+  e.put(w.ref.num, w.dict);
+  const key = text(w.dict.get('NM')) || op.id;
+  await signatureData(
+    e,
+    op.page,
+    key,
+    form ? D({ Field: S(await fullName(res, w.dict)), Route: N('Widget') }) : null,
+  );
+  return op.page;
+}
+
+// ------------------------------------------------------------------ dates (M16-10)
+
+/**
+ * A text field's date format: its format (/AA /F) and keystroke (/AA /K)
+ * scripts set to the fixed pair of `format`, or (null) taken away when they
+ * are date scripts. The field's other actions are kept.
+ */
+async function dateFormat(e: Edit, op: Extract<OwnFieldOp, { op: 'dateFormat' }>): Promise<number> {
+  const w = await widgetAt(e, op.page, op.id);
+  const f = await fieldOf(e, w);
+  const res: Resolver = { resolve: (v) => e.resolve(v) };
+  if (nameOf(await inherited(res, w.dict, 'FT')) !== 'Tx')
+    throw new RpcError('field-kind', 'Not a text field');
+  const aa = await dictCopy(e, f.dict.get('AA'));
+  if (op.format) for (const [k, v] of dateActions(op.format)) aa.set(k, v);
+  else
+    for (const k of ['F', 'K'])
+      if (readDateMarker(await scriptOf(e, aa.get(k))) !== null) aa.delete(k);
+  if (aa.size) f.dict.set('AA', aa);
+  else f.dict.delete('AA');
+  e.put(f.ref.num, f.dict);
+  return op.page;
 }
 
 /** Removes widgets: from their page's /Annots, and their fields from the form. */
@@ -802,6 +1197,9 @@ async function remove(e: Edit, items: { id: string; page: number }[]): Promise<n
   for (const item of items) {
     const w = await widgetAt(e, item.page, item.id);
     page = item.page;
+    // A signature field's visual signature leaves the page's Triya data with it.
+    if ((await ownKindOf(e, w.dict)) === 'signature')
+      await signatureData(e, item.page, text(w.dict.get('NM')) || item.id, null);
     const p = await pageAt(e, item.page);
     const annotsV = p.dict.get('Annots');
     const annots = await e.resolve(annotsV);
@@ -854,10 +1252,12 @@ async function remove(e: Edit, items: { id: string; page: number }[]): Promise<n
 }
 
 /**
- * Duplicate (M16-05, D-94) of Buttons and Image fields: each copy is a new
- * field drawn with the original's look, label, picture, tooltip, flags and
- * action. A script is never copied (rule 4): an Image field's copy gets the
- * fixed picture marker, and a button's script action is left out.
+ * Duplicate (M16-05, D-94) of Buttons, Image, Signature and Date fields: each
+ * copy is a new field drawn with the original's look, label, picture,
+ * tooltip, flags and action. A script is never copied (rule 4): an Image
+ * field's copy gets the fixed picture marker, a Date field's the fixed date
+ * scripts of its format, and a button's script action is left out. A
+ * Signature field's copy is empty (a visual signature is the signer's own).
  */
 async function duplicate(
   e: Edit,
@@ -873,35 +1273,38 @@ async function duplicate(
     taken.add(name);
     const w = await widgetAt(e, item.page, item.id);
     const ff = numOf(await inherited(res, w.dict, 'Ff')) ?? 0;
-    if (nameOf(await inherited(res, w.dict, 'FT')) !== 'Btn' || !(ff & FF_PUSH_BUTTON))
-      throw new RpcError('field-kind', 'Not a button');
+    const p = await pageAt(e, item.page);
+    const tooltip = text(await inherited(res, w.dict, 'TU'));
+    if (nameOf(await inherited(res, w.dict, 'FT')) === 'Tx') {
+      await duplicateDate(e, w.dict, item, name, p.ref);
+      page = item.page;
+      continue;
+    }
+    const kind = await ownKindOf(e, w.dict);
+    if (!kind) throw new RpcError('field-kind', 'Not a button or signature field');
     let action = w.dict.get('A');
-    const act = await e.resolve(action);
-    const image =
-      isDict(act) &&
-      nameOf(act.get('S')) === 'JavaScript' &&
-      isImageMarker(text(await e.resolve(act.get('JS'))));
     if (action === undefined) {
       const aa = await e.resolve(w.dict.get('AA'));
       if (isDict(aa)) action = aa.get('U');
     }
-    const p = await pageAt(e, item.page);
-    const tooltip = text(await inherited(res, w.dict, 'TU'));
     const d = D({
       Type: N('Annot'),
       Subtype: N('Widget'),
-      FT: N('Btn'),
-      Ff: ff & (FF_PUSH_BUTTON | FF_READ_ONLY),
+      FT: N(kind === 'signature' ? 'Sig' : 'Btn'),
+      Ff: ff & ((kind === 'signature' ? 0 : FF_PUSH_BUTTON) | FF_READ_ONLY),
       T: S(name),
       NM: S(item.nm),
       Rect: [...item.rect],
       F: numOf(await e.resolve(w.dict.get('F'))) ?? flagsOf('shown'),
       P: p.ref,
     });
+    if (d.get('Ff') === 0) d.delete('Ff');
     if (tooltip) d.set('TU', S(tooltip));
-    if (image) d.set('A', D({ Type: N('Action'), S: N('JavaScript'), JS: S(IMAGE_PICK) }));
-    else if (action !== undefined && !(await hasScript(e, action))) d.set('A', action);
-    const now = await lookOf(res, w.dict, image);
+    if (kind === 'image')
+      d.set('A', D({ Type: N('Action'), S: N('JavaScript'), JS: S(IMAGE_PICK) }));
+    else if (kind === 'button' && action !== undefined && !(await hasScript(e, action)))
+      d.set('A', action);
+    const now = await lookOf(res, w.dict, kind);
     await drawWidget(
       e,
       d,
@@ -909,13 +1312,62 @@ async function duplicate(
       now.look,
       now.caption,
       now.label,
-      image ? now.picture : null,
-      image,
+      kind === 'image' ? now.picture : null,
+      kind,
     );
     await attach(e, item.page, e.add(d), now.caption.font);
     page = item.page;
   }
   return page;
+}
+
+/**
+ * A Date field's copy: the text field's own keys (flags, length, alignment,
+ * look, font and value) on a new merged field, its scripts the fixed pair of
+ * its format, its appearance a copy of the original's (moved, not resized).
+ */
+async function duplicateDate(
+  e: Edit,
+  w: PdfDict,
+  item: Extract<OwnFieldOp, { op: 'duplicate' }>['items'][number],
+  name: string,
+  pageRef: PdfRef,
+): Promise<void> {
+  const res: Resolver = { resolve: (v) => e.resolve(v) };
+  const format = dateFormatOf((await datePatternOf(e, await fieldDictOf(res, w))) ?? '');
+  if (!format) throw new RpcError('field-kind', 'Not a date field');
+  const d = D({
+    Type: N('Annot'),
+    Subtype: N('Widget'),
+    FT: N('Tx'),
+    T: S(name),
+    NM: S(item.nm),
+    Rect: [...item.rect],
+    F: numOf(await e.resolve(w.get('F'))) ?? flagsOf('shown'),
+    P: pageRef,
+    AA: dateActions(format),
+  });
+  for (const key of ['Ff', 'MaxLen', 'Q', 'DA', 'V', 'DV', 'TU']) {
+    const v = await inherited(res, w, key);
+    if (v !== undefined && !isDict(v)) d.set(key, v);
+  }
+  for (const key of ['MK', 'BS']) {
+    const v = await e.resolve(w.get(key));
+    if (isDict(v)) d.set(key, new Map(v));
+  }
+  const ap = await e.resolve(w.get('AP'));
+  const n = isDict(ap) ? ap.get('N') : undefined;
+  const stream = n instanceof PdfRef ? await e.get(n) : undefined;
+  const data = n instanceof PdfRef ? await e.data(n) : null;
+  if (stream instanceof PdfStream && data) {
+    const dict = new Map(stream.dict);
+    dict.delete('Length');
+    d.set('AP', D({ N: e.stream(dict, data) }));
+  } else {
+    const { w: width, h } = rectSize(item.rect);
+    d.set('AP', D({ N: await appearance(e, width, h, DATE_LOOK, '', BUTTON_CAPTION, null) }));
+  }
+  await attach(e, item.page, e.add(d), 'helvetica');
 }
 
 /** One change of Field Properties, the tools or the field menu. Returns the page it is on. */
@@ -933,5 +1385,10 @@ export async function editOwnField(e: Edit, op: OwnFieldOp): Promise<number> {
       return remove(e, op.items);
     case 'duplicate':
       return duplicate(e, op.items);
+    case 'dateFormat':
+      return dateFormat(e, op);
+    case 'sign':
+    case 'clearSignature':
+      return sign(e, op);
   }
 }

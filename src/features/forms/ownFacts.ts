@@ -5,18 +5,23 @@
 // Form layer, Field Properties and the design tools ask here. Read from the
 // Work worker's copy brought up to date first; marked stale when fields or
 // pages change (formStore's caches) and read again by whoever shows them, the
-// stale facts showing meanwhile so Field Properties stays put.
+// stale facts showing meanwhile so Field Properties stays put. The same read
+// brings the document's Date fields (M16-10): text fields whose two marker
+// scripts give a date format, for the Form layer's date control and Field
+// Properties.
 import type { PdfWidgetAnnoObject } from '@embedpdf/models';
 import { useEffect } from 'react';
 import { createStore, useStore } from 'zustand';
 import { documentStore } from '../../app/store/documentStore';
-import type { OwnFieldFacts } from '../../model/formFields/own';
+import type { DateFieldFacts, OwnFieldFacts } from '../../model/formFields/own';
 import { syncLive } from '../pages/pageOps';
 import { workClient } from '../view/host';
 
 interface OwnFactsState {
   /** By document, as last read (stale once `version` moves past `readAt`). */
   facts: Record<string, OwnFieldFacts[]>;
+  /** The Date fields read with them (M16-10). */
+  dates: Record<string, DateFieldFacts[]>;
   /** Bumped when a document's fields may have changed. */
   version: Record<string, number>;
   /** The version each document's facts were read at. */
@@ -31,6 +36,7 @@ interface OwnFactsState {
 
 export const ownFactsStore = createStore<OwnFactsState>()(() => ({
   facts: {},
+  dates: {},
   version: {},
   readAt: {},
   held: null,
@@ -55,10 +61,11 @@ export function ownFieldsOf(docId: string): Promise<OwnFieldFacts[]> {
     .whenAdded(docId, WORK_COPY_WAIT_MS)
     .then(() => syncLive(docId).catch(() => undefined))
     .then(() => workClient().run('ownFields', { docId }).promise)
-    .then(({ fields }) => {
+    .then(({ fields, dates }) => {
       if (documentStore.getState().docs[docId] && versionOf(docId) === version)
         ownFactsStore.setState((s) => ({
           facts: { ...s.facts, [docId]: fields },
+          dates: { ...s.dates, [docId]: dates },
           readAt: { ...s.readAt, [docId]: version },
         }));
       return fields;
@@ -104,6 +111,10 @@ export const ownFactsNow = (docId: string): OwnFieldFacts[] | undefined =>
 export const ownFactOf = (docId: string, id: string): OwnFieldFacts | undefined =>
   ownFactsNow(docId)?.find((f) => f.id === id);
 
+/** Whether a text field is a Date field, as last read (M16-10). */
+export const isDateField = (docId: string, id: string): boolean =>
+  ownFactsStore.getState().dates[docId]?.some((d) => d.id === id) ?? false;
+
 /** Whether an annotation id is an Image field in any open document's facts. */
 export function isImageField(id: string): boolean {
   for (const list of Object.values(ownFactsStore.getState().facts))
@@ -125,6 +136,12 @@ export function useOwnFields(docId: string, enabled = true): OwnFieldFacts[] | n
   return facts;
 }
 
+/** The document's Date fields, read with the others (null until first read). */
+export function useDateFields(docId: string, enabled = true): DateFieldFacts[] | null {
+  useOwnFields(docId, enabled);
+  return useStore(ownFactsStore, (s) => s.dates[docId] ?? null);
+}
+
 documentStore.subscribe((s, prev) => {
   if (s.docs === prev.docs) return;
   for (const id of Object.keys(prev.docs))
@@ -132,6 +149,7 @@ documentStore.subscribe((s, prev) => {
       loads.delete(id);
       ownFactsStore.setState((st) => ({
         facts: without(st.facts, id),
+        dates: without(st.dates, id),
         readAt: without(st.readAt, id),
         held: st.held?.docId === id ? null : st.held,
       }));
