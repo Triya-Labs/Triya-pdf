@@ -45,6 +45,13 @@ import {
 } from '../fixtures/generate.ts';
 import { scannedFixture, scannedPagesFixture } from '../fixtures/scanned.ts';
 
+/** The guard's name for main-thread tasks past the limit a perf test fails on (D-93). */
+export function longTaskProblem(factor: number): string {
+  return factor > 1
+    ? `main-thread tasks > ${String(LONG_TASK_MS * factor)} ms after boot (rule 1; the CI ceiling, D-93)`
+    : `main-thread tasks > ${String(LONG_TASK_MS)} ms after boot (rule 1)`;
+}
+
 export class Guard {
   readonly thirdPartyRequests: string[] = [];
 
@@ -126,13 +133,7 @@ export class Guard {
     );
     if (perf) {
       if (!(await this.measuring())) add('perf test never called guard.startMeasuring()', [true]);
-      const factor = speedFactor();
-      add(
-        factor > 1
-          ? `main-thread tasks > ${String(LONG_TASK_MS * factor)} ms after boot (rule 1; the CI ceiling, D-93)`
-          : `main-thread tasks > ${String(LONG_TASK_MS)} ms after boot (rule 1)`,
-        await this.failingLongTasks(),
-      );
+      add(longTaskProblem(speedFactor()), await this.failingLongTasks());
     }
     return out;
   }
