@@ -17,7 +17,7 @@ import { PDF_FORM_FIELD_TYPE, type PdfWidgetAnnoObject } from '@embedpdf/models'
 import { D, N, PdfRef, S, isDict, nameOf, type PdfValue } from '../../src/model/pdf/objects.ts';
 import { PdfReader, inflateStream } from '../../src/model/pdf/reader.ts';
 import { docPtrOf, rawCall, withWideString } from '../../src/workers/render/pdfium.ts';
-import { flattenCopy } from '../../src/workers/work/flatten.ts';
+import { flattenForSheets } from '../../src/workers/work/printSheets.ts';
 import { renderBand } from '../../src/workers/work/print.ts';
 import { combine, type CombinePart } from '../../src/workers/work/combine.ts';
 import { COMBINE_DEFAULTS } from '../../src/model/combine.ts';
@@ -281,15 +281,13 @@ export async function drawn(
 
 /** Export Print-Ready (and M16-08's sheets): every printable widget burned into the page. */
 export async function printReady(e: Engine, bytes: Uint8Array): Promise<Uint8Array> {
-  return opened(e, bytes, (id) =>
-    flattenCopy(
-      e.mod,
-      docPtrOf(e.native, id),
-      { pages: null, markups: 'on' },
-      slice,
-      () => undefined,
-    ),
-  );
+  return opened(e, bytes, (id) => {
+    // The print copy M16-08 builds its sheets from (src/workers/work/printSheets.ts).
+    const doc = docPtrOf(e.native, id);
+    const count = rawCall(e.mod, 'FPDF_GetPageCount', doc);
+    const pages = Array.from({ length: count }, (_, i) => i);
+    return flattenForSheets(e.mod, doc, pages, 'on', slice, () => undefined);
+  });
 }
 
 /** Today's print path (renderBand): accent-blue pixels with markups on and off. */

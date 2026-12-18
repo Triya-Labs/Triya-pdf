@@ -1,70 +1,132 @@
+// File › Print (D-25, D-97, §7.13; one dialog since M16-08, ADR-039 Amendment
+// 3): options on the left in short groups, the sheet preview on the right.
+// Pages (ranges, odd or even, reverse), Size, Paper (size, units, margins,
+// orientation, auto-rotate, auto-centre), Output (grayscale, Print as image
+// with its quality), Print what and the layers. Print and Save as PDF use the
+// same sheets. Printer, copies and two-sided printing stay in the system's
+// print dialog, which one line says (Q11). Export Print-Ready PDF opens this
+// dialog set to Match page size and actual size.
 import { Dismiss20Regular } from '@fluentui/react-icons/svg/dismiss';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDocuments } from '../../app/store/documentStore';
+import { metaCan } from '../../app/store/capabilities';
 import { format, msg, type MessageKey } from '../../i18n';
+import { PAPERS, type PaperId, type Sheet } from '../../model/print/layout';
 import { Button, Dialog, ProgressBar, TextField } from '../../ui/components';
+import { dialogHelp } from '../help/openHelp';
 import {
   DPI,
+  MARGIN_MAX,
+  PAPER_GROUPS,
+  PAPER_MAX,
+  PAPER_MIN,
   PERCENT_MAX,
   PERCENT_MIN,
+  POINTS_PER,
+  isMarginValid,
+  isPaperSideValid,
   isPercentValid,
+  lengthToPoints,
+  paperOf,
+  pointsToText,
+  type LengthUnit,
   type Markups,
-  type Method,
+  type Orientation,
+  type PaperChoice,
   type Quality,
   type RangeKind,
-  type ScaleMode,
+  type SizeMode,
+  type Subset,
 } from './options';
-import { targetsOf } from './printJob';
 import { PrintLayers } from './PrintLayers';
 import {
   cancelPrint,
   closePrint,
+  ensurePrepared,
+  pagesOf,
+  planOf,
+  routeOf,
   setOptions,
+  setSheet,
   startPrint,
+  startSave,
   usePrint,
-  viewerBlockFor,
+  type Phase,
 } from './printStore';
-import { dialogHelp } from '../help/openHelp';
-import { metaCan } from '../../app/store/capabilities';
+import { SheetPreview } from './SheetPreview';
+
+const MATCH: PaperChoice = 'match';
+const CUSTOM: PaperChoice = 'custom';
 
 const RANGES: [RangeKind, MessageKey][] = [
   ['all', msg('print.range.all')],
-  ['current', msg('print.range.current')],
+  ['current', msg('print.range.currentPage')],
   ['view', msg('print.range.view')],
   ['area', msg('print.range.area')],
   ['custom', msg('print.range.custom')],
 ];
-const SCALES: [ScaleMode, MessageKey][] = [
-  ['fit', msg('print.scale.fit')],
-  ['actual', msg('print.scale.actual')],
-  ['custom', msg('print.scale.custom')],
-];
-const MARKUPS: [Markups, MessageKey][] = [
-  ['on', msg('print.markups.on')],
-  ['off', msg('print.markups.off')],
-  ['only', msg('print.markups.only')],
-];
-const METHODS: [Method, MessageKey][] = [
-  ['raster', msg('print.method.raster')],
-  ['viewer', msg('print.method.viewer')],
-];
-const VIEWER_BLOCKED: Record<string, MessageKey> = {
-  noViewer: msg('print.method.blocked.noViewer'),
-  range: msg('print.method.blocked.range'),
-  markups: msg('print.method.blocked.markups'),
-  quality: msg('print.method.blocked.quality'),
+const SUBSETS: Record<Subset, MessageKey> = {
+  all: msg('print.subset.all'),
+  odd: msg('print.subset.odd'),
+  even: msg('print.subset.even'),
 };
-const QUALITIES: Quality[] = ['standard', 'high'];
+const SIZES: Record<SizeMode, MessageKey> = {
+  fit: msg('print.size.fit'),
+  actual: msg('print.size.actual'),
+  shrink: msg('print.size.shrink'),
+  custom: msg('print.size.custom'),
+};
+const MARKUPS: Record<Markups, MessageKey> = {
+  on: msg('print.markups.on'),
+  off: msg('print.markups.off'),
+  only: msg('print.markups.only'),
+};
+const ORIENTATIONS: Record<Orientation, MessageKey> = {
+  auto: msg('print.orientation.auto'),
+  portrait: msg('print.orientation.portrait'),
+  landscape: msg('print.orientation.landscape'),
+};
+const UNITS: Record<LengthUnit, MessageKey> = {
+  mm: msg('print.unit.mm'),
+  in: msg('print.unit.in'),
+};
+const UNIT_SHORT: Record<LengthUnit, MessageKey> = {
+  mm: msg('print.unit.mmShort'),
+  in: msg('print.unit.inShort'),
+};
 const QUALITY_LABEL: Record<Quality, MessageKey> = {
   standard: msg('print.quality.standard'),
   high: msg('print.quality.high'),
 };
-const NAME = {
-  range: 'print-range',
-  scale: 'print-scale',
-  markups: 'print-markups',
-  quality: 'print-quality',
-  method: 'print-method',
+const GROUP_LABEL: Record<(typeof PAPER_GROUPS)[number]['id'], MessageKey> = {
+  iso: msg('print.paper.group.iso'),
+  us: msg('print.paper.group.us'),
+  arch: msg('print.paper.group.arch'),
+};
+const PAPER_NAME: Record<PaperId, MessageKey> = {
+  A0: msg('print.paper.name.A0'),
+  A1: msg('print.paper.name.A1'),
+  A2: msg('print.paper.name.A2'),
+  A3: msg('print.paper.name.A3'),
+  A4: msg('print.paper.name.A4'),
+  A5: msg('print.paper.name.A5'),
+  Letter: msg('print.paper.name.Letter'),
+  Legal: msg('print.paper.name.Legal'),
+  Tabloid: msg('print.paper.name.Tabloid'),
+  AnsiC: msg('print.paper.name.AnsiC'),
+  AnsiD: msg('print.paper.name.AnsiD'),
+  AnsiE: msg('print.paper.name.AnsiE'),
+  ArchA: msg('print.paper.name.ArchA'),
+  ArchB: msg('print.paper.name.ArchB'),
+  ArchC: msg('print.paper.name.ArchC'),
+  ArchD: msg('print.paper.name.ArchD'),
+  ArchE: msg('print.paper.name.ArchE'),
+};
+const PHASE: Record<Phase, MessageKey> = {
+  prepare: msg('print.phase.prepare'),
+  build: msg('print.phase.build'),
+  draw: msg('print.phase.draw'),
 };
 const ERRORS: Record<string, MessageKey> = {
   empty: msg('print.error.empty'),
@@ -73,41 +135,218 @@ const ERRORS: Record<string, MessageKey> = {
   noView: msg('print.error.noView'),
   noSelection: msg('print.error.noSelection'),
   noDocument: msg('print.error.noDocument'),
+  noPages: msg('print.error.noPages'),
 };
+/** Imperial papers are named in inches, ISO ones in millimetres, whatever the units chosen. */
+const INCH_PAPERS = new Set<PaperId>(['Letter', 'Legal', 'Tabloid', 'AnsiC', 'AnsiD', 'AnsiE']);
+const isInchPaper = (id: PaperId): boolean => INCH_PAPERS.has(id) || id.startsWith('Arch');
 
-/**
- * File → Print (D-25, §7.13, M2-15): range, scale, markups and quality, then
- * the pages render in the Work worker with progress and Cancel, and print
- * from a hidden frame. Orientation follows each page.
- */
 export function PrintDialog() {
-  const { t } = useTranslation();
   const docId = usePrint((s) => s.docId);
-  const o = usePrint((s) => s.options);
-  const running = usePrint((s) => s.running);
-  const failed = usePrint((s) => s.error === 'failed');
   const doc = useDocuments((s) => (docId ? s.docs[docId] : undefined));
   if (!docId || !doc) return null;
-  const highAllowed = metaCan(doc.meta, 'printHighQuality');
-  const targets = targetsOf(docId, o);
-  const percentOk = o.scale !== 'custom' || isPercentValid(o.percent);
-  const rangeError = targets.ok ? null : t(ERRORS[targets.error] ?? msg('print.error.syntax'));
-  const pages = targets.ok ? targets.targets.length : 0;
-  const busy = running !== null;
-  const blocked = viewerBlockFor(docId, o);
-  const method: Method = blocked ? 'raster' : o.method;
-  const viewer = method === 'viewer';
+  return <PrintDialogBody docId={docId} />;
+}
 
+function PrintDialogBody({ docId }: { docId: string }) {
+  const { t } = useTranslation();
+  const ids = useId();
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const o = usePrint((s) => s.options);
+  const intent = usePrint((s) => s.intent);
+  const running = usePrint((s) => s.running);
+  const failed = usePrint((s) => s.error === 'failed');
+  const session = usePrint((s) => s.session);
+  const preparing = usePrint((s) => s.preparing);
+  const prepareFailed = usePrint((s) => s.prepareFailed);
+  const sheetIndex = usePrint((s) => s.sheet);
+  const meta = useDocuments((s) => s.docs[docId]?.meta);
+  const viewPage = useDocuments((s) => s.docs[docId]?.view.page ?? 0);
+  const highAllowed = !!meta && metaCan(meta, 'printHighQuality');
+  const busy = running !== null;
+
+  const plan = planOf(docId, o);
+  const pages = plan.ok ? pagesOf(plan) : [];
+  const pagesKey = pages.join(',');
+  const prepKey = `${o.markups}|${String(o.fileLayers)}|${pagesKey}`;
+  // The print copy follows the pages and Print what, a short pause after each change.
+  useEffect(() => {
+    if (!pagesKey) return;
+    const timer = setTimeout(() => {
+      ensurePrepared(pagesKey.split(',').map(Number)).catch(() => undefined);
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [prepKey, pagesKey]);
+
+  const sheets: Sheet[] = plan.ok ? plan.sheets : [];
+  const shown = Math.min(sheetIndex, Math.max(0, sheets.length - 1));
+  const sheet = sheets[shown];
+  const ready = session !== null && pages.every((p) => session.pages.includes(p));
+  const route = routeOf(docId, o);
+  const pictures = route.route === 'pictures';
+  const canGo = plan.ok && !busy;
+  const unit = o.unit;
+  const unitShort = t(UNIT_SHORT[unit]);
+  const len = (pt: number, decimals?: number) =>
+    format.number(pt / POINTS_PER[unit], decimals ?? (unit === 'mm' ? 0 : 2));
+
+  const paperName = (w: number, h: number): string => {
+    const id = paperOf(w, h);
+    if (id) return t(PAPER_NAME[id]);
+    return t('print.paper.size', { w: len(w), h: len(h), unit: unitShort });
+  };
+  const paperOption = (id: PaperId): string => {
+    const p = PAPERS[id];
+    const u: LengthUnit = isInchPaper(id) ? 'in' : 'mm';
+    const show = (pt: number) => format.number(pt / POINTS_PER[u], u === 'mm' ? 0 : 1);
+    return t('print.paper.option', {
+      name: t(PAPER_NAME[id]),
+      w: show(p.width),
+      h: show(p.height),
+      unit: t(UNIT_SHORT[u]),
+    });
+  };
+
+  // The paper to choose in the system dialog: one size, or a note that sizes differ.
+  const sizes = new Map<string, Sheet>();
+  for (const s of sheets) {
+    const [a, b] = s.width <= s.height ? [s.width, s.height] : [s.height, s.width];
+    sizes.set(`${String(Math.round(a))}x${String(Math.round(b))}`, s);
+  }
+  const one = sizes.size === 1 ? [...sizes.values()][0] : undefined;
+  const paperNote = one
+    ? t('print.paperNote.one', { paper: paperName(one.width, one.height) })
+    : sizes.size > 1
+      ? t('print.paperNote.mixed')
+      : '';
+
+  const rangeKey = plan.ok ? undefined : ERRORS[plan.error];
+  const rangeError = rangeKey ? t(rangeKey) : null;
+  const pageCount = plan.ok ? plan.pages.length : 0;
+  const go = intent === 'save' ? startSave : startPrint;
+
+  const select = <T extends string>(
+    name: string,
+    label: string,
+    value: T,
+    options: readonly T[],
+    labelOf: (v: T) => string,
+    onChange: (v: T) => void,
+    disabled = false,
+  ) => (
+    <div className="ui-field">
+      <label className="ui-field-label" htmlFor={`${ids}-${name}`}>
+        {label}
+      </label>
+      <select
+        id={`${ids}-${name}`}
+        className="ui-field-input"
+        value={value}
+        disabled={busy || disabled}
+        onChange={(e) => {
+          onChange(e.currentTarget.value as T);
+        }}
+      >
+        {options.map((v) => (
+          <option key={v} value={v}>
+            {labelOf(v)}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+  const check = (label: string, checked: boolean, onChange: (v: boolean) => void, off = false) => (
+    <label className="print-option">
+      <input
+        type="checkbox"
+        checked={checked}
+        disabled={busy || off}
+        onChange={(e) => {
+          onChange(e.currentTarget.checked);
+        }}
+      />
+      {label}
+    </label>
+  );
+
+  const match = o.paper === 'match';
+  const subsetSelect = select(
+    'subset',
+    t('print.subset.label'),
+    o.subset,
+    ['all', 'odd', 'even'] as const,
+    (v) => t(SUBSETS[v]),
+    (subset) => {
+      setOptions({ subset });
+      setSheet(0);
+    },
+  );
+  const sizeSelect = select(
+    'size',
+    t('print.size.label'),
+    o.size,
+    ['fit', 'actual', 'shrink', 'custom'] as const,
+    (v) => t(SIZES[v]),
+    (size) => {
+      setOptions({ size });
+    },
+  );
+  const markupsSelect = select(
+    'markups',
+    t('print.markups.label'),
+    o.markups,
+    ['on', 'off', 'only'] as const,
+    (v) => t(MARKUPS[v]),
+    (markups) => {
+      setOptions({ markups });
+    },
+  );
+  const orientationSelect = select(
+    'orientation',
+    t('print.orientation.label'),
+    o.orientation,
+    ['auto', 'portrait', 'landscape'] as const,
+    (v) => t(ORIENTATIONS[v]),
+    (orientation) => {
+      setOptions({ orientation });
+    },
+    match,
+  );
+  const unitSelect = select(
+    'unit',
+    t('print.unit.label'),
+    unit,
+    ['mm', 'in'] as const,
+    (v) => t(UNITS[v]),
+    (u) => {
+      setOptions({ unit: u });
+    },
+  );
+  const qualitySelect = select(
+    'quality',
+    t('print.quality.label'),
+    highAllowed ? o.quality : 'standard',
+    ['standard', 'high'] as const,
+    (v) => t(QUALITY_LABEL[v], { dpi: format.number(DPI[v], 0) }),
+    (quality) => {
+      setOptions({ quality });
+    },
+    !pictures || !highAllowed,
+  );
   return (
     <Dialog
       open
       onOpenChange={(open) => {
         if (!open) closePrint();
       }}
+      className="print-dialog"
       title={t('print.title')}
-      description={t('print.description', { name: doc.meta.name })}
+      description={t('print.description', { name: meta?.name ?? '' })}
       closeIcon={<Dismiss20Regular />}
       help={dialogHelp('printing')}
+      {...(intent === 'save' ? { initialFocus: saveRef } : {})}
       footer={
         busy ? (
           <Button label={t('print.cancel')} onClick={cancelPrint} />
@@ -115,10 +354,19 @@ export function PrintDialog() {
           <>
             <Button
               label={t('print.print')}
-              variant="primary"
-              disabled={!targets.ok || (!viewer && !percentOk)}
+              variant={intent === 'print' ? 'primary' : 'default'}
+              disabled={!canGo}
               onClick={() => {
                 void startPrint();
+              }}
+            />
+            <Button
+              ref={saveRef}
+              label={t('print.save')}
+              variant={intent === 'save' ? 'primary' : 'default'}
+              disabled={!canGo}
+              onClick={() => {
+                void startSave();
               }}
             />
             <Button label={t('print.close')} onClick={closePrint} />
@@ -127,205 +375,326 @@ export function PrintDialog() {
       }
     >
       <form
-        className="print-dialog-form"
+        className="print-form"
         onSubmit={(e) => {
           e.preventDefault();
-          if (targets.ok && (viewer || percentOk)) void startPrint();
+          if (canGo) void go();
         }}
       >
-        <fieldset>
-          <legend>{t('print.range.legend')}</legend>
-          {RANGES.map(([k, label]) => (
-            <Choice
-              key={k}
-              name={NAME.range}
-              value={k}
-              current={o.range}
-              label={t(label)}
-              disabled={busy}
-              onPick={(range) => {
-                setOptions({ range });
-              }}
-            />
-          ))}
-          {o.range === 'custom' ? (
-            <TextField
-              label={t('print.range.customLabel')}
-              placeholder={t('print.range.customHint')}
-              value={o.custom}
-              disabled={busy}
-              error={rangeError ?? undefined}
-              onChange={(e) => {
-                setOptions({ custom: e.target.value });
-              }}
-            />
-          ) : rangeError ? (
-            <p className="print-error" role="alert">
-              {rangeError}
-            </p>
-          ) : null}
-          <p className="print-note" data-testid="print-count">
-            {t('print.pageCount', { count: pages, n: format.number(pages, 0) })}
-          </p>
-        </fieldset>
+        <div className="print-options">
+          <div className="print-column">
+            <fieldset>
+              <legend>{t('print.range.legend')}</legend>
+              {RANGES.map(([k, label]) => (
+                <label key={k} className="print-option">
+                  <input
+                    type="radio"
+                    name={`${ids}-range`}
+                    value={k}
+                    checked={o.range === k}
+                    disabled={busy}
+                    onChange={() => {
+                      setOptions({ range: k });
+                      setSheet(0);
+                    }}
+                  />
+                  {t(label, { n: format.number(viewPage + 1, 0) })}
+                </label>
+              ))}
+              {o.range === 'custom' ? (
+                <TextField
+                  label={t('print.range.customLabel')}
+                  placeholder={t('print.range.customHint')}
+                  value={o.custom}
+                  disabled={busy}
+                  error={rangeError ?? undefined}
+                  onChange={(e) => {
+                    setOptions({ custom: e.target.value });
+                  }}
+                />
+              ) : rangeError ? (
+                <p className="print-error" role="alert">
+                  {rangeError}
+                </p>
+              ) : null}
+              <div className="print-row">
+                {subsetSelect}
+                {check(t('print.reverse'), o.reverse, (reverse) => {
+                  setOptions({ reverse });
+                })}
+              </div>
+              <p className="print-note" data-testid="print-count">
+                {t('print.pageCount', {
+                  count: pageCount,
+                  n: format.number(pageCount, 0),
+                  sheets: t('print.sheets', {
+                    count: sheets.length,
+                    n: format.number(sheets.length, 0),
+                  }),
+                })}
+              </p>
+            </fieldset>
 
-        <fieldset>
-          <legend>{t('print.scale.legend')}</legend>
-          {SCALES.map(([k, label]) => (
-            <Choice
-              key={k}
-              name={NAME.scale}
-              value={k}
-              current={o.scale}
-              label={t(label)}
-              disabled={busy || viewer}
-              onPick={(scale) => {
-                setOptions({ scale });
-              }}
-            />
-          ))}
-          {o.scale === 'custom' ? (
-            <TextField
-              label={t('print.scale.percent')}
-              type="number"
-              min={PERCENT_MIN}
-              max={PERCENT_MAX}
-              value={Number.isFinite(o.percent) ? String(o.percent) : ''}
-              disabled={busy || viewer}
-              error={
-                percentOk
-                  ? undefined
-                  : t('print.error.percent', {
-                      min: format.number(PERCENT_MIN, 0),
-                      max: format.number(PERCENT_MAX, 0),
-                    })
-              }
-              onChange={(e) => {
-                setOptions({ percent: e.target.valueAsNumber });
-              }}
-            />
-          ) : null}
-        </fieldset>
+            <fieldset>
+              <legend>{t('print.size.legend')}</legend>
+              <div className="print-row">
+                {sizeSelect}
+                {o.size === 'custom' ? (
+                  <TextField
+                    className="print-short"
+                    label={t('print.size.percent')}
+                    type="number"
+                    min={PERCENT_MIN}
+                    max={PERCENT_MAX}
+                    value={Number.isFinite(o.percent) ? String(o.percent) : ''}
+                    disabled={busy}
+                    error={
+                      isPercentValid(o.percent)
+                        ? undefined
+                        : t('print.error.percent', {
+                            min: format.number(PERCENT_MIN, 0),
+                            max: format.number(PERCENT_MAX, 0),
+                          })
+                    }
+                    onChange={(e) => {
+                      setOptions({ percent: e.target.valueAsNumber });
+                    }}
+                  />
+                ) : null}
+              </div>
+            </fieldset>
 
-        <fieldset>
-          <legend>{t('print.markups.legend')}</legend>
-          {MARKUPS.map(([k, label]) => (
-            <Choice
-              key={k}
-              name={NAME.markups}
-              value={k}
-              current={o.markups}
-              label={t(label)}
-              disabled={busy}
-              onPick={(markups) => {
-                setOptions({ markups });
-              }}
-            />
-          ))}
-        </fieldset>
+            <fieldset>
+              <legend>{t('print.markups.legend')}</legend>
+              {markupsSelect}
+              <PrintLayers
+                docId={docId}
+                fileDefault={o.fileLayers}
+                disabled={busy}
+                onChange={(fileLayers) => {
+                  setOptions({ fileLayers });
+                }}
+              />
+            </fieldset>
+          </div>
 
-        <PrintLayers
-          docId={docId}
-          fileDefault={o.fileLayers}
+          <div className="print-column">
+            <fieldset>
+              <legend>{t('print.paper.legend')}</legend>
+              <div className="ui-field">
+                <label className="ui-field-label" htmlFor={`${ids}-paper`}>
+                  {t('print.paper.label')}
+                </label>
+                <select
+                  id={`${ids}-paper`}
+                  className="ui-field-input"
+                  value={o.paper}
+                  disabled={busy}
+                  onChange={(e) => {
+                    setOptions({ paper: e.currentTarget.value as PaperChoice });
+                    setSheet(0);
+                  }}
+                >
+                  <option value={MATCH}>{t('print.paper.match')}</option>
+                  {PAPER_GROUPS.map((g) => (
+                    <optgroup key={g.id} label={t(GROUP_LABEL[g.id])}>
+                      {g.papers.map((id) => (
+                        <option key={id} value={id}>
+                          {paperOption(id)}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ))}
+                  <option value={CUSTOM}>{t('print.paper.custom')}</option>
+                </select>
+              </div>
+              {o.paper === 'custom' ? (
+                <div className="print-row">
+                  <LengthField
+                    label={t('print.paper.width', { unit: unitShort })}
+                    pt={o.customWidth}
+                    unit={unit}
+                    disabled={busy}
+                    valid={isPaperSideValid}
+                    error={t('print.error.paper', {
+                      min: len(PAPER_MIN, 1),
+                      max: len(PAPER_MAX, 0),
+                      unit: unitShort,
+                    })}
+                    onChange={(customWidth) => {
+                      setOptions({ customWidth });
+                    }}
+                  />
+                  <LengthField
+                    label={t('print.paper.height', { unit: unitShort })}
+                    pt={o.customHeight}
+                    unit={unit}
+                    disabled={busy}
+                    valid={isPaperSideValid}
+                    error={t('print.error.paper', {
+                      min: len(PAPER_MIN, 1),
+                      max: len(PAPER_MAX, 0),
+                      unit: unitShort,
+                    })}
+                    onChange={(customHeight) => {
+                      setOptions({ customHeight });
+                    }}
+                  />
+                </div>
+              ) : null}
+              {orientationSelect}
+              <div className="print-row">
+                <LengthField
+                  label={t('print.margins', { unit: unitShort })}
+                  pt={o.margin}
+                  unit={unit}
+                  disabled={busy || match}
+                  valid={isMarginValid}
+                  error={t('print.error.margin', { max: len(MARGIN_MAX, 1), unit: unitShort })}
+                  onChange={(margin) => {
+                    setOptions({ margin });
+                  }}
+                />
+                {unitSelect}
+              </div>
+              {check(
+                t('print.autoRotate'),
+                o.autoRotate,
+                (autoRotate) => {
+                  setOptions({ autoRotate });
+                },
+                match || o.orientation === 'auto',
+              )}
+              {check(
+                t('print.autoCentre'),
+                o.autoCentre,
+                (autoCentre) => {
+                  setOptions({ autoCentre });
+                },
+                match,
+              )}
+            </fieldset>
+
+            <fieldset>
+              <legend>{t('print.output.legend')}</legend>
+              {check(t('print.output.gray'), o.gray, (gray) => {
+                setOptions({ gray });
+              })}
+              {check(
+                t('print.output.asImage'),
+                o.asImage || route.why === 'quality',
+                (asImage) => {
+                  setOptions({ asImage });
+                },
+                route.why === 'quality',
+              )}
+              <div className="print-indent">{qualitySelect}</div>
+              <OutputNote why={route.why} />
+            </fieldset>
+          </div>
+        </div>
+
+        <SheetPreview
+          printId={ready ? session.printId : null}
+          sheet={sheet}
+          index={shown}
+          total={sheets.length}
+          gray={o.gray}
+          paper={sheet ? paperName(sheet.width, sheet.height) : ''}
+          preparing={
+            !plan.ok || prepareFailed || ready ? null : (preparing ?? { done: 0, total: 0 })
+          }
+          failed={prepareFailed}
           disabled={busy}
-          onChange={(fileLayers) => {
-            setOptions({ fileLayers });
-          }}
+          onSheet={setSheet}
         />
 
-        <fieldset>
-          <legend>{t('print.quality.legend')}</legend>
-          {QUALITIES.map((k) => (
-            <Choice
-              key={k}
-              name={NAME.quality}
-              value={k}
-              current={highAllowed ? o.quality : 'standard'}
-              label={t(QUALITY_LABEL[k], { dpi: format.number(DPI[k], 0) })}
-              disabled={busy || viewer || (k === 'high' && !highAllowed)}
-              onPick={(quality) => {
-                setOptions({ quality });
-              }}
-            />
-          ))}
-          {highAllowed ? null : <p className="print-note">{t('print.quality.denied')}</p>}
-          <p className="print-note">{t('print.orientation')}</p>
-        </fieldset>
-
-        <fieldset>
-          <legend>{t('print.method.legend')}</legend>
-          {METHODS.map(([k, label]) => (
-            <Choice
-              key={k}
-              name={NAME.method}
-              value={k}
-              current={method}
-              label={t(label)}
-              disabled={busy || (k === 'viewer' && blocked !== null)}
-              onPick={(m) => {
-                setOptions({ method: m });
-              }}
-            />
-          ))}
-          <p className="print-note">
-            {blocked
-              ? t(VIEWER_BLOCKED[blocked] ?? msg('print.method.blocked.range'))
-              : t(viewer ? msg('print.method.viewerNote') : msg('print.method.rasterNote'))}
+        <div className="print-footnotes">
+          <p className="print-note" data-testid="print-system-note">
+            {t('print.system')} {paperNote}
           </p>
-        </fieldset>
-
-        {running ? (
-          <>
-            <ProgressBar
-              label={t('print.progressName')}
-              value={running.total > 0 ? running.done / running.total : null}
-            />
-            <p className="print-note" role="status">
-              {t('print.progress', {
-                done: format.number(running.done, 0),
-                total: format.number(running.total, 0),
-              })}
+          {meta && meta.signatureCount > 0 ? (
+            <p className="print-warning" role="note" data-testid="print-signed">
+              {t('print.signed')}
             </p>
-          </>
-        ) : null}
-        {failed ? (
-          <p className="print-error" role="alert">
-            {t('print.failed')}
-          </p>
-        ) : null}
+          ) : null}
+          {running ? (
+            <div className="print-progress">
+              <ProgressBar
+                label={t('print.progressName')}
+                value={running.total > 0 ? running.done / running.total : null}
+              />
+              <p className="print-note" role="status">
+                {t(PHASE[running.phase], {
+                  done: format.number(running.done, 0),
+                  total: format.number(running.total, 0),
+                })}
+              </p>
+            </div>
+          ) : null}
+          {failed ? (
+            <p className="print-error" role="alert">
+              {t('print.failed')}
+            </p>
+          ) : null}
+        </div>
       </form>
     </Dialog>
   );
 }
 
-function Choice<K extends string>({
-  name,
-  value,
-  current,
+function OutputNote({ why }: { why: 'asImage' | 'quality' | 'browser' | null }): ReactNode {
+  const { t } = useTranslation();
+  if (why === 'browser') return <p className="print-note">{t('print.output.browser')}</p>;
+  if (why === 'quality') return <p className="print-note">{t('print.output.quality')}</p>;
+  if (why === 'asImage') return <p className="print-note">{t('print.output.saveVector')}</p>;
+  return null;
+}
+
+/**
+ * A length typed in the units chosen: kept as typed while it is edited, in
+ * points once it reads as a number; shown again when the units change.
+ */
+function LengthField({
   label,
+  pt,
+  unit,
   disabled,
-  onPick,
+  valid,
+  error,
+  onChange,
 }: {
-  name: string;
-  value: K;
-  current: K;
   label: string;
+  pt: number;
+  unit: LengthUnit;
   disabled: boolean;
-  onPick: (v: K) => void;
+  valid: (pt: number) => boolean;
+  error: string;
+  onChange: (pt: number) => void;
 }) {
+  const [text, setText] = useState(() => pointsToText(pt, unit));
+  const [shownUnit, setShownUnit] = useState(unit);
+  if (shownUnit !== unit) {
+    // A change of units shows the same length in the new ones.
+    setShownUnit(unit);
+    setText(pointsToText(pt, unit));
+  }
+  const typed = lengthToPoints(text, unit);
+  const ok = typed !== null && valid(typed);
   return (
-    <label className="print-option">
-      <input
-        type="radio"
-        name={name}
-        value={value}
-        checked={current === value}
-        disabled={disabled}
-        onChange={() => {
-          onPick(value);
-        }}
-      />
-      {label}
-    </label>
+    <TextField
+      className="print-short"
+      label={label}
+      inputMode="decimal"
+      value={text}
+      disabled={disabled}
+      error={ok || disabled ? undefined : error}
+      onChange={(e) => {
+        const v = e.currentTarget.value;
+        setText(v);
+        const p = lengthToPoints(v, unit);
+        onChange(p ?? Number.NaN);
+      }}
+    />
   );
 }

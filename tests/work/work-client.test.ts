@@ -72,11 +72,13 @@ function fakeSpawn(world: FakeWorld) {
       searchExtras: () => [],
       listAttachments: () => [],
       listLayers: () => ({ encrypted: false, layers: [] }),
-      printOpen: () => ({ printId: 'p' }),
-      printPages: () => [],
+      printPrepare: () => ({ printId: 'p' }),
+      printPreview: () => {
+        throw new Error('not used');
+      },
+      printBuild: () => ({ bytes: null }),
       printBand: () => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
-      printClose: () => null,
-      printReady: () => ({ bytes: new ArrayBuffer(0) }),
+      printRelease: () => null,
       formFacts: () => ({ tabs: [], annotated: [], defaults: {}, encrypted: false }),
       checkSignatures: () => [],
       pageViewports: () => [],
