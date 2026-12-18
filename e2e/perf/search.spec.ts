@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { NEEDLE } from '../fixtures/generate.ts';
 import { cap, drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // §12 / ADR-006 (M2-05): search the 2,000-page stand-in in the Work worker —
 // first hits < 1 s, complete < 15 s, no main-thread task > 100 ms (perf guard),
@@ -54,15 +55,15 @@ test('2,000-page stand-in: cold and warm searches, cap and supersede', async ({
 
   // §12 (typical files; the owner's machine is authoritative, ADR-002).
   expect(common.firstHitMs).not.toBeNull();
-  expect(common.firstHitMs ?? Infinity).toBeLessThan(1000);
-  expect(common.totalMs).toBeLessThan(15_000);
+  expectWithinTarget('common word first hits', common.firstHitMs ?? Infinity, 1000);
+  expectWithinTarget('common word complete', common.totalMs, 15_000);
   expect(common.summary.totalHits).toBeGreaterThan(2000);
   expect(rareFar.summary.totalHits).toBe(3);
-  expect(rareFar.firstHitMs ?? Infinity).toBeLessThan(1000);
+  expectWithinTarget('rare term far away, first hit', rareFar.firstHitMs ?? Infinity, 1000);
   // ADR-006 decision 2: 5,000 with context, the rest as counts, the total exact.
   expect(regex.hits).toBe(5000);
   expect(regex.hits + regex.counted).toBe(regex.summary.totalHits);
   expect(supersede.outcome).toBe('cancelled');
   expect(supersede.staleAfterNew).toBe(0);
-  expect(supersede.stopMs).toBeLessThan(100);
+  expectWithinTarget('superseded search stops', supersede.stopMs, 100);
 });

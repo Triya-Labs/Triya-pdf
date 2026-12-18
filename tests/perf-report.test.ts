@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { perfRows, renderPerfMarkdown, type PwReport } from '../scripts/perf-report.ts';
+import {
+  perfRows,
+  perfWarnings,
+  renderPerfMarkdown,
+  type PwReport,
+} from '../scripts/perf-report.ts';
 
 const REPORT: PwReport = {
   suites: [
@@ -11,7 +16,19 @@ const REPORT: PwReport = {
           tests: [
             {
               annotations: [{ type: 'open-ready-ms', description: '350' }],
-              results: [{ status: 'passed', duration: 4200 }],
+              results: [
+                {
+                  status: 'passed',
+                  duration: 4200,
+                  annotations: [
+                    {
+                      type: 'speed-warning',
+                      description:
+                        'main-thread task of 123 ms at 1999 ms (limit 100 ms, CI ceiling 300 ms)',
+                    },
+                  ],
+                },
+              ],
             },
           ],
         },
@@ -54,6 +71,7 @@ describe('perf report (M1-27)', () => {
         status: 'passed',
         durationMs: 4200,
         metrics: { 'open-ready-ms': '350' },
+        warnings: ['main-thread task of 123 ms at 1999 ms (limit 100 ms, CI ceiling 300 ms)'],
       },
       {
         file: 'perf/save.spec.ts',
@@ -71,5 +89,16 @@ describe('perf report (M1-27)', () => {
     expect(md).toContain('❌ failed');
     expect(md).toContain('❌ 1 scenario(s) failed.');
     expect(renderPerfMarkdown(perfRows(REPORT).slice(0, 1))).toContain('✅ All scenarios passed.');
+  });
+
+  it('lists speed warnings (D-93) in the table and as one run annotation per scenario', () => {
+    const rows = perfRows(REPORT);
+    const md = renderPerfMarkdown(rows, 3);
+    expect(md).toContain('⚠️ passed, 1 speed warning(s)');
+    expect(md).toContain('⚠️ 1 scenario(s) passed with speed warnings (D-93).');
+    expect(md).toContain('within 3× it passes');
+    expect(perfWarnings(rows)).toEqual([
+      '::warning title=Speed warning (D-93)::perf/open.spec.ts: open three files: main-thread task of 123 ms at 1999 ms (limit 100 ms, CI ceiling 300 ms)',
+    ]);
   });
 });

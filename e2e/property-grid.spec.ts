@@ -82,8 +82,26 @@ async function commit(input: Locator, value: string) {
 }
 
 /** Screen point of a page point (top-left origin) on page 1. */
+/**
+ * The on-screen position of a page point, once the view has re-fitted to the
+ * Properties pane: Fit Width re-zooms 150 ms after the view narrows (a
+ * debounce), later on a slow machine, so two reads 400 ms apart must agree.
+ */
 async function at(page: Page, x: number, y: number) {
-  const r = await page.locator('[data-page="0"] .page-content').boundingBox();
+  const content = page.locator('[data-page="0"] .page-content');
+  let last = '';
+  await expect
+    .poll(
+      async () => {
+        const now = JSON.stringify(await content.boundingBox());
+        const same = now === last;
+        last = now;
+        return same;
+      },
+      { intervals: [400] },
+    )
+    .toBe(true);
+  const r = await content.boundingBox();
   if (!r) throw new Error('page not laid out');
   const k = r.width / 595;
   return { x: r.x + x * k, y: r.y + y * k };

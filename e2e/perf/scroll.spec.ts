@@ -2,6 +2,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { cap, dropStaged, firstPreviewAt, stage, watchFirstPreview } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // §12 / M1-14: scroll the 2,000-page stand-in at 900 px/s (the S5/S9 method)
 // with the perf gate on. Numbers go to test-results/m1-scroll.json; the owner's
@@ -45,10 +46,10 @@ test('2,000-page stand-in: first preview, then 900 px/s with no blank page frame
   writeFileSync('test-results/m1-scroll.json', JSON.stringify(result, null, 2));
   test.info().annotations.push({ type: 'm1-scroll', description: JSON.stringify(result) });
 
-  // §12 target is 1.5 s on the owner's machine (authoritative, ADR-002). Shared
-  // CI runners measure 1.50–1.54 s for the same build, so CI gets a 2 s margin;
-  // the value is still recorded above. Final gating is set in M1-27.
-  expect(firstPreviewMs).toBeLessThan(process.env.CI ? 2000 : 1500);
+  // §12 target is 1.5 s on the owner's machine (authoritative, ADR-002). Shared CI runners
+  // measure 1.50–1.54 s and more for the same build: there it is a warning up to the CI
+  // ceiling (D-93); the value is recorded above.
+  expectWithinTarget('first page visible', firstPreviewMs, 1500);
   expect((scroll900 as { blankFrames: number }).blankFrames).toBe(0);
 });
 

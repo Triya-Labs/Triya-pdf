@@ -1,5 +1,6 @@
 import { drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M2-09 / §12: Advanced Search for a common term on the 2,000-page stand-in —
 // first results under 1 s, complete under 15 s, the list scrolled through —
@@ -36,6 +37,6 @@ test('Advanced Search: common term, first rows < 1 s, complete < 15 s', async ({
     type: 'm2-advanced-search',
     description: JSON.stringify({ firstMs, completeMs }),
   });
-  expect(firstMs).toBeLessThan(1000);
-  expect(completeMs).toBeLessThan(15_000);
+  expectWithinTarget('advanced search first hits', firstMs, 1000);
+  expectWithinTarget('advanced search complete', completeMs, 15_000);
 });

@@ -6,9 +6,17 @@ name: CI
 #   two more, all side by side. A PR whose files are all Markdown or under docs/
 #   skips e2e. Add the `full-e2e` label to a PR to run the full suite on it instead
 #   (removing it runs the smoke set again).
-# - Push to main, nightly, and Run workflow (workflow_dispatch): the checks job,
-#   the full e2e suite in 3 shards, the accessibility gate, and the offline flow,
-#   perf gate and acceptance table, each set in its own job.
+# - Push to main, the weekly run (Monday 02:23 UTC, D-93), and Run workflow
+#   (workflow_dispatch): the checks job, the full e2e suite in 3 shards, the
+#   accessibility gate, and the offline flow, perf gate and acceptance table, each
+#   set in its own job.
+# - Speed checks (D-93): GitHub's runners are slower than the reference machine,
+#   so here a time over its target, or a main-thread task over 100 ms, but within
+#   CI_SPEED_FACTOR times it passes with a speed warning (a run annotation and a
+#   job summary row); only past that ceiling does a check fail. Off CI the targets
+#   stay as they are (scripts/speed.ts).
+# - The checks job runs the steps Release runs too, from one shared action
+#   (.github/actions/checks), so the two cannot drift apart.
 # - "CI result" always runs last and fails if any job above failed or was
 #   cancelled: one check to read before merging.
 # The offline flow and the accessibility gate run as their own Playwright runs,
@@ -30,11 +38,16 @@ on:
   pull_request:
     types: [opened, synchronize, reopened, labeled, unlabeled]
   schedule:
-    - cron: '23 2 * * *'
+    # Weekly, early on Monday (D-93; it was nightly until 1.3.0).
+    - cron: '23 2 * * 1'
   workflow_dispatch:
 
 permissions:
   contents: read
+
+env:
+  # The one named factor of D-93 (scripts/speed.ts): on CI only.
+  CI_SPEED_FACTOR: '3'
 
 concurrency:
   group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
@@ -45,39 +58,15 @@ jobs:
     name: Typecheck · Lint · Unit tests · Licenses · Build · Bundle budget
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-      - run: npm ci
-      - name: Install qpdf (the save matrix checks every saved file; not a dependency)
-        run: sudo apt-get install -y qpdf
-      - name: Typecheck
-        run: npm run typecheck
-      - name: Lint
-        # Typed linting of the whole tree needs more than Node's default heap on the
-        # runner (about 2 GB): it ran out of memory there from 2026-11-19.
-        env:
-          NODE_OPTIONS: --max-old-space-size=4096
-        run: npm run lint
-      - name: Format
-        run: npm run format:check
-      - name: Unit tests
-        run: npm run test
-      - name: License gate (D-12)
-        run: npm run licenses
-      - name: Build
-        run: npm run build
-      - name: No test hook or other forbidden strings in the build (M1-02)
-        run: npm run check:dist
-      - name: Cloudflare Pages limits and root files (D-11)
-        run: npm run check:pages
+      - uses: actions/checkout@v7
+      # Typecheck, lint, format, unit tests, licenses, build, built-file checks: the same
+      # steps as Release (M16-01).
+      - uses: ./.github/actions/checks
       - name: Bundle report and install budget (M1-27, §9)
         run: |
           mkdir -p reports
           npm run bundle-report -- --json reports/bundle.json --markdown reports/bundle.md
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: bundle-report
@@ -90,11 +79,11 @@ jobs:
     outputs:
       suite: ${{ steps.pick.outputs.suite }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
           fetch-depth: 2
-      - name: full (main, nightly, manual, `full-e2e` label) · none (docs-only PR) · smoke (other PRs)
+      - name: full (main, weekly, manual, `full-e2e` label) · none (docs-only PR) · smoke (other PRs)
         id: pick
         env:
           EVENT: ${{ github.event_name }}
@@ -122,16 +111,21 @@ jobs:
     if: needs.changes.outputs.suite == 'smoke'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-e2e
       - name: Smoke flows (built app under the production _headers)
         run: npm run e2e -- --grep @smoke --grep-invert "@offline|@a11y"
-      - name: Perf gate, @smoke scenarios (no main-thread task > 100 ms after boot)
+      - name: Perf gate, @smoke scenarios (no main-thread task > 100 ms after boot; D-93 ceiling)
+        id: perf
         if: success() || failure()
-        run: npm run perf -- --grep @smoke
+        run: npm run perf -- --grep @smoke --reporter=github,json
         env:
           E2E_SKIP_BUILD: '1'
-      - uses: actions/upload-artifact@v4
+          PLAYWRIGHT_JSON_OUTPUT_NAME: reports/perf-smoke.json
+      - name: Perf report and speed warnings (D-93)
+        if: always() && steps.perf.outcome != 'skipped'
+        run: npm run perf-report -- reports/perf-smoke.json
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-smoke
@@ -150,7 +144,7 @@ jobs:
       matrix:
         part: [1, 2]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-e2e
       - name: Offline and update flow (§9, D-17, D-18)
         if: matrix.part == 2
@@ -160,7 +154,7 @@ jobs:
         run: npm run e2e:a11y -- --shard=${{ matrix.part }}/2
         env:
           E2E_SKIP_BUILD: '1'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-a11y-${{ matrix.part }}
@@ -177,11 +171,11 @@ jobs:
       matrix:
         shard: [1, 2, 3]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-e2e
       - name: E2E tests (built app under the production _headers)
         run: npm run e2e -- --grep-invert "@offline|@a11y" --shard=${{ matrix.shard }}/3
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-shard-${{ matrix.shard }}
@@ -194,11 +188,11 @@ jobs:
     if: needs.changes.outputs.suite == 'full'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-e2e
       - name: Accessibility gate (axe, rule 12)
         run: npm run e2e:a11y
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-a11y
@@ -211,7 +205,7 @@ jobs:
     if: needs.changes.outputs.suite == 'full'
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-e2e
       - name: Offline and update flow (§9, D-17, D-18)
         # Its own output folder: the perf run below starts by clearing test-results/, which
@@ -219,25 +213,25 @@ jobs:
         run: npm run e2e:offline -- --reporter=github,json --output=offline-results
         env:
           PLAYWRIGHT_JSON_OUTPUT_NAME: reports/offline.json
-      - name: Perf gate (no main-thread task > 100 ms after boot)
+      - name: Perf gate (no main-thread task > 100 ms after boot; D-93 ceiling on CI)
         if: success() || failure()
         run: npm run perf -- --reporter=github,json
         env:
           E2E_SKIP_BUILD: '1'
           PLAYWRIGHT_JSON_OUTPUT_NAME: reports/perf.json
-      - name: Perf report (numbers are report-only, ADR-002)
+      - name: Perf report (numbers are report-only, ADR-002) and speed warnings (D-93)
         if: always()
         run: npm run perf-report -- reports/perf.json --json reports/perf-rows.json
       - name: M1 … M4 and M12 acceptance table (§12 and D-66 targets on typical files, M1-28 … M4-22, M12-23)
         if: always()
         run: npm run acceptance -- reports/perf.json reports/offline.json --json reports/acceptance.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: perf-report
           path: reports/
           retention-days: 30
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-report-gates

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { cap } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M3-20 / §12: Ctrl+S with 100 markups of mixed M3 types — shapes, distance,
 // perimeter and area measurements (with their labels and staged /Measure),
@@ -77,5 +78,5 @@ test('Ctrl+S with 100 mixed M3 markups (measurements, stamps): < 1 s, no long ta
   await expect(tab(page)).toHaveAccessibleName('m3.pdf');
   const ms = Math.round((await page.evaluate(() => performance.now())) - t0);
   test.info().annotations.push({ type: 'save-100-m3-markups-ms', description: String(ms) });
-  expect(ms).toBeLessThan(1000);
+  expectWithinTarget('save of 100 M3 markups', ms, 1000);
 });

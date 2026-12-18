@@ -27,7 +27,7 @@ import {
 import { pagesVersion, runTransfer, syncLive, transferBlocked } from '../pages/pageOps';
 import { workClient } from '../view/host';
 import { allBranchIds } from './outline';
-import { takeDropped } from './outlineCache';
+import { isDropped, takeDropped } from './outlineCache';
 import { remapPath } from './outlineEdit';
 
 export type Loaded =
@@ -173,6 +173,36 @@ export const activeDoc = (): string | null =>
 export function itemsOf(docId: string): OutlineItem[] | null {
   const o = bookmarksStore.getState().outlines[docId];
   return o?.state === 'ready' ? o.items : null;
+}
+
+/**
+ * The outline as of the document's current pages. After a page operation the outline on screen
+ * is read again in the Work worker, and until that read lands its destinations still point at
+ * the old page indexes (a deleted page's bookmark would lead to the page that took its place).
+ * Resolves at once when the outline is current, else when the new read lands; null when it
+ * cannot be read or the document closed.
+ */
+export function currentOutline(docId: string): Promise<readonly OutlineItem[] | null> {
+  const now = (): readonly OutlineItem[] | null | undefined => {
+    const st = bookmarksStore.getState();
+    const o = st.outlines[docId];
+    if (!o || o.state === 'failed' || !documentStore.getState().docs[docId]) return null;
+    if (o.state !== 'ready') return undefined;
+    // While the outline is edited, each edit stores its items as current (runEdit).
+    if (st.editing === docId) return o.items;
+    return o.version === pagesVersion(docId) && !isDropped(docId) ? o.items : undefined;
+  };
+  const first = now();
+  if (first !== undefined) return Promise.resolve(first);
+  loadOutline(docId);
+  return new Promise((resolve) => {
+    const unsubscribe = bookmarksStore.subscribe(() => {
+      const items = now();
+      if (items === undefined) return;
+      unsubscribe();
+      resolve(items);
+    });
+  });
 }
 
 /** The focused bookmark of the active document (null: none, or not read yet). */
