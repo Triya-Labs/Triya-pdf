@@ -28,6 +28,7 @@ import { resetCountNumbers } from '../measure/countNumbers';
 import { resetCrsTemplates } from '../crs/templates/crsTemplateStore';
 import { resetThinLines } from '../view/thinLines';
 import { resetLayerViews } from '../layers/layerViewStore';
+import { resetPrintOptions } from '../print/printStore';
 import type { ClearDeps } from './clearAll';
 
 const hasCaches = (): boolean => typeof caches !== 'undefined';
@@ -89,5 +90,7 @@ export const appClearDeps: ClearDeps = {
     resetAutoLayers();
     // The measurements export's choices back to their defaults (M14-10).
     resetExportSettings();
+    // The Print dialog's choices used last (M16-08).
+    resetPrintOptions();
   },
 };

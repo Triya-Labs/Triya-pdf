@@ -179,7 +179,7 @@ async function printed(page: Page): Promise<string[]> {
     // The frame's own realm: not an instance of this window's HTMLImageElement.
     const img = document
       .querySelector<HTMLIFrameElement>('iframe.print-frame')
-      ?.contentDocument?.querySelector<HTMLImageElement>('.page img');
+      ?.contentDocument?.querySelector<HTMLImageElement>('.sheet img');
     if (!img) return '';
     const c = document.createElement('canvas');
     // The band is the page's top 1,024 rows; the legend sits in it. Draw it onto a
@@ -207,6 +207,8 @@ test('print prints the layers as shown, or the file’s default when ticked', as
   await page.keyboard.press('Control+P');
   await expect(dialog).toBeVisible();
   await expect(dialog.getByTestId('print-layers')).toHaveCount(0);
+  // Each sheet the page's own size (kept for the next prints), so the probes' fractions apply.
+  await dialog.getByRole('combobox', { name: 'Paper size' }).selectOption('match');
   await dialog.getByRole('button', { name: 'Print', exact: true }).click();
   await expect.poll(() => printCalls(page)).toBe(1);
   expect(await printed(page)).toEqual(without(['vports']));

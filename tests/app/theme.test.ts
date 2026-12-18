@@ -319,6 +319,8 @@ describe('where the theme is reached', () => {
       'pdftools.measureExport',
       // Automatic markup layers on or off (M15-05).
       'pdftools.autoLayers',
+      // The Print dialog's choices used last (M16-08).
+      'pdftools.printOptions',
     ]);
     expect(items.every((d) => d.cleared)).toBe(true);
   });

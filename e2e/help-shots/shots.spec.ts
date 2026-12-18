@@ -1871,6 +1871,7 @@ test('printing-1: the Print dialog', async ({ page }) => {
   const d = dialog(page, 'Print');
   await expect(d).toBeVisible();
   await expect(d.getByTestId('print-count')).toHaveText(/will print/);
+  await expect(d.locator('[data-sheet="0"]')).toBeVisible(); // the sheet preview, drawn
   await shoot(page, 'printing-1', { clip: d, pad: 8 });
 });
 

@@ -1,39 +1,24 @@
-// The print job (D-25, §7.13, M2-15): which pages and regions, then banded
-// renders in the Work worker (on a copy of the current revision, unsaved
-// edits included) and PNG encoding in the encoder worker. The main thread
-// only passes transferred buffers along (rule 1); each band is a checkpoint
-// for Cancel (rule 2).
+// The print job's pages (D-25, D-97, §7.13; M2-15, M16-08): which pages and
+// regions the range picks, their displayed sizes, and Print as image: each
+// built sheet drawn in bands in the Work worker and encoded as PNG in the
+// encoder worker. The main thread only passes transferred buffers along
+// (rule 1); each band is a checkpoint for Cancel (rule 2).
 import type { SelectionCapability } from '@embedpdf/plugin-selection';
 import { documentStore } from '../../app/store/documentStore';
-import { editsSettled } from '../save/pendingEdits';
+import type { Sheet } from '../../model/print/layout';
 import { capability, hostStore, renderEngine, workClient } from '../view/host';
+import { cropPages } from '../pages/crop';
 import {
-  DPI,
   bands,
-  isLandscape,
   parseRange,
   rasterSize,
+  type PageBox,
   type PrintOptions,
   type RangeResult,
-  type Region,
+  type Target,
 } from './options';
-import { metaCan } from '../../app/store/capabilities';
+import type { PictureSheet } from './printFrame';
 import { printLayersFor } from '../view/viewLayers';
-
-export interface PrintedPage {
-  /** PNG bands, top to bottom. */
-  bands: Blob[];
-  /** Size of what is printed, in points (the page or its region). */
-  width: number;
-  height: number;
-  landscape: boolean;
-  dpi: number;
-}
-
-export interface Target {
-  pageIndex: number;
-  region: Region | null;
-}
 
 export class PrintCancelled extends Error {
   constructor() {
@@ -113,11 +98,9 @@ export function targetsOf(
 
 const whole = (pageIndex: number): Target => ({ pageIndex, region: null });
 
-/** The resolution the document allows: high-quality print denied → standard (rule 9). */
-export function dpiFor(docId: string, opts: PrintOptions): number {
-  const meta = documentStore.getState().docs[docId]?.meta;
-  const high = opts.quality === 'high' && meta && metaCan(meta, 'printHighQuality');
-  return high ? DPI.high : DPI.standard;
+/** Each page's displayed size and turns, as the viewer has them (unsaved page edits included). */
+export function boxesOf(docId: string): PageBox[] {
+  return cropPages(docId).map((p) => ({ width: p.width, height: p.height, rotation: p.rotation }));
 }
 
 /** The layers a print copy draws: as the view shows them, or undefined for the file's own. */
@@ -129,103 +112,45 @@ export function printLayersOf(
 }
 
 /**
- * Renders the targets. Progress counts bands; the signal stops it between
- * bands. The Work worker's print copy is always closed.
+ * Print as image: every built sheet (printBuild with target `pictures`) drawn
+ * at `dpi` in bands. Progress counts bands; the signal stops it between bands.
  */
-export async function renderTargets(
-  docId: string,
-  targets: readonly Target[],
-  opts: PrintOptions,
+export async function drawSheets(
+  printId: string,
+  sheets: readonly Sheet[],
+  dpi: number,
   signal: AbortSignal,
   onProgress: (p: { done: number; total: number }) => void,
-): Promise<PrintedPage[]> {
-  const check = (): void => {
-    if (signal.aborted) throw new PrintCancelled();
-  };
-  const dpi = dpiFor(docId, opts);
-  await editsSettled();
-  // Unsaved edits: the Render worker's narrow tail, appended to the print copy.
-  const { tail } = await renderEngine().rpc.call('snapshotTail', { docId }).promise;
-  check();
+): Promise<PictureSheet[]> {
   const work = workClient();
-  // No respawn while the print copy is open (it lives in the worker).
-  const release = work.hold();
-  const piece = tail.byteLength > 0 ? tail : undefined;
-  // The drawing and markup layers as shown (M15-03, M15-05), unless the file's default was asked for.
-  const layers = printLayersOf(docId, opts);
-  let printId: string;
-  try {
-    ({ printId } = await work.run(
-      'printOpen',
-      { docId, ...(piece ? { piece } : {}), ...(layers ? { layers } : {}) },
-      piece ? { transfer: [piece] } : {},
-    ).promise);
-  } catch (err) {
-    release();
-    throw err;
-  }
-  try {
-    check();
-    const boxes = await work.run('printPages', {
-      printId,
-      pages: targets.map((t) => t.pageIndex),
-    }).promise;
-    const plan = targets.map((t, i) => {
-      const box = boxes[i] ?? { width: 1, height: 1, rotation: 0 };
-      // Regions are in the unrotated page space; a rotated page prints whole.
-      const region = t.region && box.rotation === 0 ? t.region : null;
-      const size = region ?? { width: box.width, height: box.height };
-      const raster = rasterSize(size, dpi);
-      return { target: t, region, size, raster, bands: bands(raster.height) };
-    });
-    const total = plan.reduce((n, p) => n + p.bands.length, 0);
-    let done = 0;
-    onProgress({ done, total });
-    const out: PrintedPage[] = [];
-    for (const p of plan) {
-      const encoded: Promise<Blob>[] = [];
-      for (const b of p.bands) {
-        check();
-        const band = await work.run(
-          'printBand',
-          {
-            printId,
-            pageIndex: p.target.pageIndex,
-            scale: p.raster.scale,
-            region: p.region,
-            top: b.top,
-            rows: b.rows,
-            markups: opts.markups,
-          },
-          { signal },
-        ).promise;
-        // Encoding overlaps the next band's render.
-        encoded.push(
-          renderEngine().encoder.call(
-            'encode',
-            { data: band.data, width: band.width, height: band.height, type: 'image/png' },
-            { transfer: [band.data.buffer] },
-          ).promise,
-        );
-        onProgress({ done: ++done, total });
-      }
-      const blobs = await Promise.all(encoded);
-      out.push({
-        bands: blobs,
-        width: p.size.width,
-        height: p.size.height,
-        landscape: isLandscape(p.size),
-        dpi: p.raster.dpi,
-      });
+  const plan = sheets.map((sh) => {
+    const raster = rasterSize(sh, dpi);
+    return { sh, raster, bands: bands(raster.height) };
+  });
+  const total = plan.reduce((n, p) => n + p.bands.length, 0);
+  let done = 0;
+  onProgress({ done, total });
+  const out: PictureSheet[] = [];
+  for (const [i, p] of plan.entries()) {
+    const encoded: Promise<Blob>[] = [];
+    for (const b of p.bands) {
+      if (signal.aborted) throw new PrintCancelled();
+      const band = await work.run(
+        'printBand',
+        { printId, sheet: i, scale: p.raster.scale, top: b.top, rows: b.rows },
+        { signal },
+      ).promise;
+      // Encoding overlaps the next band's render.
+      encoded.push(
+        renderEngine().encoder.call(
+          'encode',
+          { data: band.data, width: band.width, height: band.height, type: 'image/png' },
+          { transfer: [band.data.buffer] },
+        ).promise,
+      );
+      onProgress({ done: ++done, total });
     }
-    return out;
-  } catch (err) {
-    if (signal.aborted) throw new PrintCancelled();
-    throw err;
-  } finally {
-    void work
-      .run('printClose', { printId })
-      .promise.catch(() => undefined)
-      .finally(release);
+    out.push({ bands: await Promise.all(encoded), width: p.sh.width, height: p.sh.height });
   }
+  return out;
 }
