@@ -11,6 +11,8 @@ export interface MenuChoice {
   key: string;
   label: MessageKey;
   onSelect: () => void;
+  /** A command whose icon the choice shows (M16-05: Arrange's four orders). */
+  icon?: string;
 }
 
 export type ContextMenuEntry =
@@ -51,6 +53,8 @@ export type MenuItemView =
       /** One of a group of toggles (its name): a radio item. */
       radio: string | null;
       pressed: boolean;
+      /** A toggle whose selection disagrees (M16-05): a dash instead of a tick. */
+      mixed: boolean;
       /** Why it is disabled (rule 9 and the command's own reason), null when enabled. */
       reason: MessageKey | null;
       choices: readonly MenuChoice[];
@@ -87,6 +91,7 @@ export function menuItems(
       toggle: e.kind === 'command' && !e.once && TOGGLES.has(e.id),
       radio: (e.kind === 'command' ? e.radio : undefined) ?? null,
       pressed: st.pressed,
+      mixed: st.mixed === true,
       reason: st.enabled ? null : st.reason,
       choices: e.kind === 'submenu' ? e.choices : [],
     });
@@ -94,6 +99,16 @@ export function menuItems(
   while (out.at(-1)?.kind === 'separator') out.pop();
   return out;
 }
+
+/**
+ * Whether an item is a checkbox (a toggle outside a radio group): it shows a
+ * tick when on and a dash when mixed, its icon unchanged (M16-05, D-94). Pure.
+ */
+export const isCheckbox = (item: MenuItemView): boolean =>
+  item.kind === 'command' && item.toggle && item.radio === null;
+
+/** The tick column a menu shows when any of its items is a checkbox. Pure. */
+export const hasTicks = (items: readonly MenuItemView[]): boolean => items.some(isCheckbox);
 
 /** A run of items: one item, or the consecutive items of one radio group. */
 export type MenuRun =

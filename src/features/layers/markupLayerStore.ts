@@ -773,18 +773,40 @@ function hasUnsent(docId: string): boolean {
 
 // ---- new items -----------------------------------------------------------------
 
+/** Duplicates waiting for their create (M16-05): `${docId}/${copy id}` → the original's id. */
+const copiedFrom = new Map<string, string>();
+
+/**
+ * A duplicate about to be created goes on its original's layer (D-81, D-88),
+ * whatever layer is active; one whose original is on none stays on none.
+ */
+export function placeLikeOriginal(docId: string, copyId: string, originalId: string): void {
+  copiedFrom.set(`${docId}/${copyId}`, originalId);
+}
+
 /**
  * Where a new item goes: the active layer; else, with automatic layers on,
  * "Markups" for a comment and "Measurements" for a measurement (made on first
  * use); else none.
  */
 function placeNew(docId: string, a: PdfAnnotationObject): void {
+  const from = copiedFrom.get(`${docId}/${a.id}`);
+  copiedFrom.delete(`${docId}/${a.id}`);
   const d = docMarkup(docId);
   if (d.status !== 'ready' || a.id in d.assign) return;
   if (!isLayerable(a)) return;
   let tree = d.tree;
-  let key: string | null = d.active && layerOf(tree, d.active) ? d.active : null;
-  if (key === null && autoLayersStore.getState().on) {
+  // A duplicate goes on its original's layer, or on none with it (M16-05, D-94).
+  const own = from === undefined ? null : (d.assign[from] ?? null);
+  let key: string | null =
+    from !== undefined
+      ? own && layerOf(tree, own)
+        ? own
+        : null
+      : d.active && layerOf(tree, d.active)
+        ? d.active
+        : null;
+  if (key === null && from === undefined && autoLayersStore.getState().on) {
     const name = kindOf(docId, a) || isSummary(a) ? AUTO_MEASUREMENTS : AUTO_MARKUPS;
     const found = topLayerNamed(tree, name);
     if (found) key = found.key;

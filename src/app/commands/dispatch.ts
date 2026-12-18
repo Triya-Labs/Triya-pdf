@@ -63,10 +63,17 @@ export interface CommandHandler {
   disabledReason?(ctx: CommandContext, args?: CommandArgs): MessageKey | null;
   /** Pressed state for toggles (panes, tools, view modes). */
   isPressed?(): boolean;
+  /**
+   * A toggle over a selection that disagrees (M16-05, D-94: some selected
+   * comments Locked, some not): its menu item shows a dash, not a tick.
+   */
+  isMixed?(): boolean;
 }
 
+/** `mixed` is there only when true (a menu's dash, M16-05). */
 export type CommandState =
-  { enabled: true; pressed: boolean } | { enabled: false; pressed: boolean; reason: MessageKey };
+  | { enabled: true; pressed: boolean; mixed?: true }
+  | { enabled: false; pressed: boolean; mixed?: true; reason: MessageKey };
 
 const handlers = new Map<string, CommandHandler>();
 const listeners = new Set<() => void>();
@@ -137,21 +144,22 @@ export function commandState(
 ): CommandState {
   const h = handlers.get(id);
   const pressed = h?.isPressed?.() ?? false;
-  if (!h) return { enabled: false, pressed, reason: msg('ribbon.notReady') };
+  const shown = h?.isMixed?.() ? { pressed, mixed: true as const } : { pressed };
+  if (!h) return { enabled: false, ...shown, reason: msg('ribbon.notReady') };
   if ((h.requiresDocument || h.requires) && !ctx.hasDocument)
-    return { enabled: false, pressed, reason: msg('ribbon.needsDocument') };
+    return { enabled: false, ...shown, reason: msg('ribbon.needsDocument') };
   const needs: readonly Need[] =
     h.requires === undefined ? [] : typeof h.requires === 'string' ? [h.requires] : h.requires;
   const sw = ctx.switches;
   if (sw && needs.some((n) => !can(sw, n)))
-    return { enabled: false, pressed, reason: msg('protect.restricted') };
+    return { enabled: false, ...shown, reason: msg('protect.restricted') };
   const reason = h.disabledReason?.(ctx, args) ?? null;
-  if (reason) return { enabled: false, pressed, reason };
+  if (reason) return { enabled: false, ...shown, reason };
   for (const guard of guards) {
     const r = guard(id);
-    if (r) return { enabled: false, pressed, reason: r };
+    if (r) return { enabled: false, ...shown, reason: r };
   }
-  return { enabled: true, pressed };
+  return { enabled: true, ...shown };
 }
 
 /** A rule a feature adds over every command (null: no objection). */

@@ -48,6 +48,7 @@ import { CloudCheckmark20Regular } from '@fluentui/react-icons/svg/cloud-checkma
 import { Color20Regular } from '@fluentui/react-icons/svg/color';
 import { CommentMultiple20Filled, CommentMultiple20Regular } from '@fluentui/react-icons/svg/comment-multiple';
 import { Copy20Regular } from '@fluentui/react-icons/svg/copy';
+import { CopyAdd20Regular } from '@fluentui/react-icons/svg/copy-add';
 import { Crop20Regular, Crop32Regular } from '@fluentui/react-icons/svg/crop';
 import { CropInterim20Filled, CropInterim20Regular, CropInterim24Filled, CropInterim24Regular } from '@fluentui/react-icons/svg/crop-interim';
 import { Cube20Filled, Cube20Regular, Cube32Filled, Cube32Regular } from '@fluentui/react-icons/svg/cube';
@@ -125,6 +126,10 @@ import { Password20Regular, Password32Regular } from '@fluentui/react-icons/svg/
 import { Pen20Filled, Pen20Regular } from '@fluentui/react-icons/svg/pen';
 import { Pentagon20Filled, Pentagon20Regular, Pentagon32Filled, Pentagon32Regular } from '@fluentui/react-icons/svg/pentagon';
 import { PersonEdit20Regular } from '@fluentui/react-icons/svg/person-edit';
+import { PositionBackward20Regular } from '@fluentui/react-icons/svg/position-backward';
+import { PositionForward20Regular } from '@fluentui/react-icons/svg/position-forward';
+import { PositionToBack20Regular } from '@fluentui/react-icons/svg/position-to-back';
+import { PositionToFront20Regular } from '@fluentui/react-icons/svg/position-to-front';
 import { Print20Filled, Print20Regular, Print32Regular } from '@fluentui/react-icons/svg/print';
 import { QuestionCircle20Regular, QuestionCircle32Regular } from '@fluentui/react-icons/svg/question-circle';
 import { RadioButton20Filled, RadioButton20Regular, RadioButton24Filled, RadioButton24Regular } from '@fluentui/react-icons/svg/radio-button';
@@ -132,6 +137,7 @@ import { RatioOneToOne20Filled, RatioOneToOne20Regular, RatioOneToOne24Filled, R
 import { ReOrder20Regular, ReOrder24Regular } from '@fluentui/react-icons/svg/re-order';
 import { RectangleLandscape20Filled, RectangleLandscape20Regular, RectangleLandscape32Filled, RectangleLandscape32Regular } from '@fluentui/react-icons/svg/rectangle-landscape';
 import { Rename20Regular } from '@fluentui/react-icons/svg/rename';
+import { ResizeSmall20Regular } from '@fluentui/react-icons/svg/resize-small';
 import { RotateLeft20Regular, RotateLeft24Regular } from '@fluentui/react-icons/svg/rotate-left';
 import { RotateRight20Regular, RotateRight24Regular } from '@fluentui/react-icons/svg/rotate-right';
 import { Ruler20Filled, Ruler20Regular, Ruler32Filled, Ruler32Regular } from '@fluentui/react-icons/svg/ruler';
@@ -153,6 +159,7 @@ import { SlideMultiple20Filled, SlideMultiple20Regular } from '@fluentui/react-i
 import { Square20Filled, Square20Regular } from '@fluentui/react-icons/svg/square';
 import { SquareHint20Filled, SquareHint20Regular } from '@fluentui/react-icons/svg/square-hint';
 import { SquareMultiple20Regular, SquareMultiple32Regular } from '@fluentui/react-icons/svg/square-multiple';
+import { Stack20Regular } from '@fluentui/react-icons/svg/stack';
 import { StackVertical20Filled, StackVertical20Regular } from '@fluentui/react-icons/svg/stack-vertical';
 import { Status20Regular } from '@fluentui/react-icons/svg/status';
 import { TabDesktopArrowClockwise20Regular } from '@fluentui/react-icons/svg/tab-desktop-arrow-clockwise';
@@ -394,6 +401,7 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'edit.cut': { regular: { small: Cut20Regular } },
   'edit.copy': { regular: { small: Copy20Regular } },
   'edit.paste': { regular: { small: ClipboardPaste20Regular } },
+  'edit.duplicate': { regular: { small: CopyAdd20Regular } },
   'edit.selectAll': { regular: { small: SelectAllOn20Regular } },
   'edit.searchSelection': { regular: { small: Search20Regular } },
   'edit.copyImage': { regular: { small: ImageCopy20Regular } },
@@ -411,6 +419,12 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'comment.togglePrintable': { regular: { small: Print20Regular }, filled: { small: Print20Filled } },
   'comment.toggleMarked': { regular: { small: CheckmarkSquare20Regular }, filled: { small: CheckmarkSquare20Filled } },
   'comment.makeDefault': { regular: { small: PaintBrushArrowDown20Regular } },
+  'comment.fitToText': { regular: { small: ResizeSmall20Regular } },
+  'comment.arrange': { regular: { small: Stack20Regular } },
+  'comment.bringToFront': { regular: { small: PositionToFront20Regular } },
+  'comment.bringForward': { regular: { small: PositionForward20Regular } },
+  'comment.sendBackward': { regular: { small: PositionBackward20Regular } },
+  'comment.sendToBack': { regular: { small: PositionToBack20Regular } },
   'bookmark.goTo': { regular: { small: ArrowEnter20Regular } },
   'bookmark.new': { regular: { small: BookmarkAdd20Regular } },
   'bookmark.newChild': { regular: { small: BookmarkMultiple20Regular } },

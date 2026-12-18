@@ -184,7 +184,7 @@
   color: var(--color-text-disabled);
 }
 
-/* Context menus (M6-02): icon, label, shortcut at the end; checked toggles get the Filled icon. */
+/* Context menus (M6-02): icon, label, shortcut at the end; a checked toggle has a tick (M16-05). */
 .ui-context-menu .ui-menu-item {
   gap: var(--space-3);
   padding-inline-end: var(--space-4);
@@ -221,6 +221,19 @@
 
 .ui-menu-label {
   flex: 1 1 auto;
+}
+
+/* The tick column (M16-05, D-94): a checkbox item's tick when on, a dash when a selection
+   disagrees, in the item's own text colour. Every item of such a menu keeps the space so
+   icons and labels line up. */
+.ui-menu-check {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--icon-size-s);
+  height: var(--icon-size-s);
+  margin-inline-end: calc(-1 * var(--space-1));
 }
 
 /* Icon accents (M10-08·O1): the same hue as on the ribbon (a folded group's menu), never

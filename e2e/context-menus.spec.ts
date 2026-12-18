@@ -114,11 +114,13 @@ test('the comment menu: right click selects the comment; Copy, then Paste from t
   await expect(m.getByRole('menuitem')).toHaveText([
     /^Cut\s*Ctrl\+X$/,
     /^Copy\s*Ctrl\+C$/,
+    /^Duplicate\s*Ctrl\+D$/, // M16-05
     /^Paste\s*Ctrl\+V$/,
     /^Paste to Original Pages\s*Ctrl\+Shift\+V$/, // M6-08: out of the ribbon
     /^Delete Selected Comments\s*Delete$/,
     /^Reply$/,
     /^Set Status$/,
+    /^Arrange$/, // M16-05
     /^Copy Style$/,
     /^Apply Style$/,
     /^Make Current Properties Default$/,
@@ -225,7 +227,7 @@ test('from the keyboard: Shift+F10 and the Menu key open the menus; Esc closes t
   // The menu focuses its first item once it is open; arrows pressed before
   // that are lost (the flake seen on main, M6-15).
   await expect(menu(page).getByRole('menuitem', { name: 'Cut', exact: true })).toBeFocused();
-  await menuKey(page, 'ArrowDown', 6);
+  await menuKey(page, 'ArrowDown', 7); // + Duplicate (M16-05)
   await expect(setStatus).toBeFocused();
   await page.keyboard.press('ArrowRight');
   await expect(page.getByRole('menuitem', { name: 'No status' })).toBeFocused();
@@ -254,7 +256,7 @@ test('from the keyboard: Shift+F10 and the Menu key open the menus; Esc closes t
   await expect(view).toBeFocused();
   await page.keyboard.press('Shift+F10');
   await expect(menu(page).getByRole('menuitem', { name: 'Cut', exact: true })).toBeFocused();
-  await menuKey(page, 'ArrowDown', 2);
+  await menuKey(page, 'ArrowDown', 3); // past Copy and Duplicate (M16-05)
   await expect(menu(page).getByRole('menuitem', { name: 'Paste', exact: true })).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(status(page, '1 comment pasted.')).toBeVisible();

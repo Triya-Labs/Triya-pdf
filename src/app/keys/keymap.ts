@@ -113,6 +113,8 @@ export const KEYMAP: readonly Binding[] = [
   // Comments (M4-21): Ctrl+V pastes copied comments; Ctrl+Shift+V onto their own pages.
   { ...b('edit.paste', ['Ctrl+V'], 'document'), browserEvent: true },
   { ...b('comment.pasteToOriginal', ['Ctrl+Shift+V'], 'document'), preventWhenDisabled: false },
+  // Duplicate (M16-05, D-94, Q2): the selected comments, measurements, fields or links.
+  b('edit.duplicate', ['Ctrl+D'], 'document'),
   b('edit.selectAll', ['Ctrl+A'], 'document'),
   { ...b('tool.cancel', ['Escape']), preventWhenDisabled: false },
   // The document's context menu from the keyboard (M6-02, D-38): on the selected
