@@ -25,7 +25,12 @@ const objects = async (page: Page, id: string) =>
   ((await cap(page, 'annotate', 'objects', id)) as Obj[] | null) ?? [];
 
 async function open(page: Page, bytes: Uint8Array, name: string): Promise<string> {
+  // The tab open before stays on screen until the new one takes over: wait for the new
+  // document, not for a page picture the old one already shows (a slow runner read tab A's
+  // id here, and its comments as the pasted ones).
+  const before = await cap(page, 'view', 'activeDocId');
   await drop(page, [{ name, b64: b64(bytes) }]);
+  await expect.poll(() => cap(page, 'view', 'activeDocId')).not.toBe(before);
   await expect(page.locator('[data-page="0"] img.page-preview').first()).toBeVisible();
   return (await cap(page, 'view', 'activeDocId')) as string;
 }

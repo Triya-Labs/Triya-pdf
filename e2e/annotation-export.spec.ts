@@ -8,8 +8,8 @@ import { savedFiles, stubSavePicker } from './support/savePicker.ts';
 
 // M4-08 (§7.6, M4-Q7, ADR-018): Comment → Export Annotations writes every
 // comment as CSV (BOM, CRLF), an Excel workbook built in the Work worker, or
-// the import-ready JSON v1 (docs/formats/pdftools-annotations-v1.md);
-// disabled without the copy permission (rule 9).
+// the import-ready JSON, version 3 since M15-15 (docs/formats/pdftools-annotations-v3.md,
+// D-88); disabled without the copy permission (rule 9).
 
 const b64 = (b: Uint8Array) => Buffer.from(b).toString('base64');
 
@@ -45,7 +45,7 @@ async function exportAs(page: Page, format: string): Promise<{ name: string; byt
   return { name: f.name, bytes: Buffer.from(f.b64, 'base64') };
 }
 
-test('50 comments exported as XLSX, CSV and JSON v2, and read back', async ({ page }) => {
+test('50 comments exported as XLSX, CSV and JSON v3, and read back', async ({ page }) => {
   await open(page, markedContractPdf(10, 5));
 
   const xlsx = await exportAs(page, 'Excel workbook (.xlsx)');
@@ -90,7 +90,8 @@ test('50 comments exported as XLSX, CSV and JSON v2, and read back', async ({ pa
     }[];
   };
   expect(doc.format).toBe('pdftools-annotations');
-  expect(doc.version).toBe(2);
+  // Version 3 since M15-15 (D-88): version 2 plus the Triya data, layers and scales.
+  expect(doc.version).toBe(3);
   expect(doc.annotations).toHaveLength(50);
   // The comments' own PDF objects (ADR-025): every page that has comments.
   expect(doc.pdfPages).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);

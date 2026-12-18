@@ -7,11 +7,15 @@
 //
 // Usage: node scripts/acceptance.ts <report.json>... [--json <file>] [--markdown <file>]
 // Missing numbers are "not measured" and fail the table, like a missed target.
+// On CI (D-93, scripts/speed.ts) a time over its target but within CI_SPEED_FACTOR times it,
+// and a scenario that passed with speed warnings, is a "warning": listed, annotated on the
+// run, and not a failure. Only "missed" and "not measured" fail the table.
 
 import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 import { perfRows, type PerfRow, type PwReport } from './perf-report.ts';
+import { githubWarning, isLongTaskWarning, speedFactor, speedVerdict } from './speed.ts';
 
-export type Verdict = 'met' | 'missed' | 'not measured';
+export type Verdict = 'met' | 'warning' | 'missed' | 'not measured';
 
 export interface TargetResult {
   area: string;
@@ -45,22 +49,19 @@ function json(m: Metrics, key: string): unknown {
   }
 }
 
-function under(
-  area: string,
-  target: string,
-  value: number | undefined,
-  limit: number,
-  source: string,
-): TargetResult {
-  if (value === undefined) return { area, target, measured: '—', verdict: 'not measured', source };
-  return {
-    area,
-    target,
-    measured: `${String(Math.round(value))} ms`,
-    verdict: value < limit ? 'met' : 'missed',
-    source,
-  };
+/** A scenario that passed with a main-thread task over 100 ms within the CI ceiling (D-93). */
+const longTaskWarned = (r: PerfRow): boolean => (r.warnings ?? []).some(isLongTaskWarning);
+
+/** Responsiveness over a set of no-long-task scenarios: any failed misses, any warned warns. */
+function responsive(rows: readonly PerfRow[]): Verdict {
+  if (!rows.every((r) => r.status === 'passed' || r.status === 'skipped')) return 'missed';
+  return rows.some(longTaskWarned) ? 'warning' : 'met';
 }
+
+const warnedNote = (rows: readonly PerfRow[]): string => {
+  const n = rows.filter(longTaskWarned).length;
+  return n ? `, ${String(n)} with speed warnings` : '';
+};
 
 interface SearchRun {
   firstHitMs: number | null;
@@ -107,7 +108,24 @@ interface OverlayTimes {
   perSheetMs: number;
 }
 
-export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
+export function evaluate(rows: readonly PerfRow[], factor = 1): TargetResult[] {
+  const under = (
+    area: string,
+    target: string,
+    value: number | undefined,
+    limit: number,
+    source: string,
+  ): TargetResult => {
+    if (value === undefined)
+      return { area, target, measured: '—', verdict: 'not measured', source };
+    return {
+      area,
+      target,
+      measured: `${String(Math.round(value))} ms`,
+      verdict: speedVerdict(value, limit, factor),
+      source,
+    };
+  };
   const m = metric(rows);
   const scroll = json(m, 'm1-scroll') as ScrollResult | undefined;
   const sharp = json(m, 'sharp-after-zoom-ms') as Record<string, number> | undefined;
@@ -133,14 +151,13 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
   const offlineM4 = rows.filter((r) => M4_OFFLINE.test(r.title));
   const perfM4 = rows.filter((r) => M4_PERF.some((f) => r.file.endsWith(`perf/${f}.spec.ts`)));
   const m4Files = new Set(perfM4.map((r) => r.file.replace(/^.*perf\//u, '')));
-  const statusOf = (metricKey: string) =>
-    rows.find((r) => metricKey in r.metrics)?.status ?? 'passed';
+  const rowOf = (metricKey: string) => rows.find((r) => metricKey in r.metrics);
   const reported = (area: string, key: string, value: number | undefined, source: string) =>
     ({
       area,
       target: 'reported; no main-thread task > 100 ms',
       measured: value === undefined ? '—' : `${String(Math.round(value))} ms`,
-      verdict: value === undefined ? 'not measured' : statusOf(key) === 'passed' ? 'met' : 'missed',
+      verdict: value === undefined ? 'not measured' : responsive([rowOf(key)].filter((r) => !!r)),
       source,
     }) satisfies TargetResult;
   const ms = (key: string, field: string): number | undefined => {
@@ -213,13 +230,9 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
       area: 'UI responsiveness',
       target: 'no main-thread task > 100 ms (after boot)',
       measured: perf.length
-        ? `${String(perf.filter((r) => r.status === 'passed').length)} of ${String(perf.length)} perf scenarios passed`
+        ? `${String(perf.filter((r) => r.status === 'passed').length)} of ${String(perf.length)} perf scenarios passed${warnedNote(perf)}`
         : '—',
-      verdict: !perf.length
-        ? 'not measured'
-        : perf.every((r) => r.status === 'passed' || r.status === 'skipped')
-          ? 'met'
-          : 'missed',
+      verdict: !perf.length ? 'not measured' : responsive(perf),
       source: 'e2e/perf/*',
     },
     {
@@ -272,7 +285,7 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
       area: 'Snapping on the dense A0 sheet (while another page is extracted)',
       target: 'query round trip p95 ≤ 16 ms',
       measured: snapP95 === undefined ? '—' : `${snapP95.toFixed(2)} ms`,
-      verdict: snapP95 === undefined ? 'not measured' : snapP95 <= 16 ? 'met' : 'missed',
+      verdict: snapP95 === undefined ? 'not measured' : speedVerdict(snapP95, 16, factor, true),
       source: 'perf/snap.spec.ts',
     },
     {
@@ -292,14 +305,9 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
       area: 'UI responsiveness during M4 jobs (exports, tables, page operations, redaction, comment transfer)',
       target: 'no main-thread task > 100 ms in every M4 perf scenario',
       measured: perfM4.length
-        ? `${String(perfM4.filter((r) => r.status === 'passed').length)} of ${String(perfM4.length)} scenarios passed (${String(m4Files.size)} of ${String(M4_PERF.length)} files)`
+        ? `${String(perfM4.filter((r) => r.status === 'passed').length)} of ${String(perfM4.length)} scenarios passed (${String(m4Files.size)} of ${String(M4_PERF.length)} files)${warnedNote(perfM4)}`
         : '—',
-      verdict:
-        m4Files.size < M4_PERF.length
-          ? 'not measured'
-          : perfM4.every((r) => r.status === 'passed')
-            ? 'met'
-            : 'missed',
+      verdict: m4Files.size < M4_PERF.length ? 'not measured' : responsive(perfM4),
       source: 'e2e/perf (M4)',
     },
     reported(
@@ -322,10 +330,11 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
       num(m, 'pages-delete-1000-ms'),
       'perf/pages.spec.ts',
     ),
+    // Combine Files replaced Merge Files in M15-09 (D-84): 20 files of 100 pages.
     reported(
-      'Merge 10 files of 200 pages',
-      'merge-10x200-ms',
-      num(m, 'merge-10x200-ms'),
+      'Combine 20 files of 100 pages',
+      'combine-20x100-ms',
+      num(m, 'combine-20x100-ms'),
       'perf/pages.spec.ts',
     ),
     reported(
@@ -391,14 +400,9 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
       area: 'UI responsiveness during comparisons (overlay, zoom and pan, text, search alongside)',
       target: 'no main-thread task > 100 ms in every M12 perf scenario',
       measured: perfM12.length
-        ? `${String(perfM12.filter((r) => r.status === 'passed').length)} of ${String(perfM12.length)} scenarios passed (${String(m12Files.size)} of ${String(M12_PERF.length)} files)`
+        ? `${String(perfM12.filter((r) => r.status === 'passed').length)} of ${String(perfM12.length)} scenarios passed (${String(m12Files.size)} of ${String(M12_PERF.length)} files)${warnedNote(perfM12)}`
         : '—',
-      verdict:
-        m12Files.size < M12_PERF.length
-          ? 'not measured'
-          : perfM12.every((r) => r.status === 'passed')
-            ? 'met'
-            : 'missed',
+      verdict: m12Files.size < M12_PERF.length ? 'not measured' : responsive(perfM12),
       source: 'e2e/perf (M12)',
     },
     {
@@ -417,12 +421,23 @@ export function evaluate(rows: readonly PerfRow[]): TargetResult[] {
   return out;
 }
 
-const MARK: Record<Verdict, string> = { met: '✅', missed: '❌', 'not measured': '⚠️' };
+const MARK: Record<Verdict, string> = {
+  met: '✅',
+  warning: '⚠️',
+  missed: '❌',
+  'not measured': '❔',
+};
 
-export function renderAcceptance(results: readonly TargetResult[]): string {
+export function renderAcceptance(results: readonly TargetResult[], factor = 1): string {
   return [
     '### M1 … M4 and M12 acceptance: §12 and D-66 targets on typical (self-made) files',
     '',
+    ...(factor > 1
+      ? [
+          `On CI a time over its target but within ${String(factor)}× it, or a scenario with a main-thread task over 100 ms but within ${String(factor)}× that, is a ⚠️ warning; only ❌ missed and ❔ not measured fail the table (D-93).`,
+          '',
+        ]
+      : []),
     '| Area | Target | Measured | Result |',
     '| --- | --- | --- | --- |',
     ...results.map(
@@ -439,9 +454,19 @@ function main(argv: string[]): void {
   };
   const inputs = argv.filter((a, i) => !a.startsWith('--') && !argv[i - 1]?.startsWith('--'));
   const rows = inputs.flatMap((f) => perfRows(JSON.parse(readFileSync(f, 'utf8')) as PwReport));
-  const results = evaluate(rows);
-  const md = renderAcceptance(results);
+  const factor = speedFactor();
+  const results = evaluate(rows, factor);
+  const md = renderAcceptance(results, factor);
   console.log(md);
+  if (process.env.GITHUB_ACTIONS) {
+    for (const r of results.filter((x) => x.verdict === 'warning'))
+      console.log(
+        githubWarning(
+          'Acceptance warning (D-93)',
+          `${r.area}: ${r.target}; measured ${r.measured}`,
+        ),
+      );
+  }
   const out = flag('--json');
   if (out) {
     writeFileSync(
@@ -453,7 +478,7 @@ function main(argv: string[]): void {
   if (markdown) writeFileSync(markdown, md);
   const summary = process.env.GITHUB_STEP_SUMMARY;
   if (summary) appendFileSync(summary, md);
-  if (results.some((r) => r.verdict !== 'met')) process.exit(1);
+  if (results.some((r) => r.verdict === 'missed' || r.verdict === 'not measured')) process.exit(1);
 }
 
 if (import.meta.url === `file://${process.argv[1] ?? ''}`) main(process.argv.slice(2));

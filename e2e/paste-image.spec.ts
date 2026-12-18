@@ -135,7 +135,7 @@ test('Ctrl+V: a 4000 × 3000 screenshot fits inside the A4 page, centred in view
   expect(s.subject).toBe('Pasted image');
   await expect.poll(() => cap(page, 'annotate', 'selected', id)).toEqual([s.id]);
   // Decoded in the Render worker: no main-thread task over 100 ms (rule 1).
-  expect(await guard.longTasksOverLimit()).toEqual([]);
+  expect(await guard.failingLongTasks()).toEqual([]); // over 100 ms; on CI past the ceiling (D-93)
   if (SHOTS) {
     await page.waitForTimeout(800);
     await page.screenshot({ path: `${SHOTS}/01-ctrl-v-screenshot-fits-page-1280.png` });

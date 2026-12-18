@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { cap } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M1-22 / §12: 100 markups on a small file save (Ctrl+S: save, verify, write)
 // in < 1 s with no main-thread long task. The markups come from the e2e probe
@@ -25,5 +26,5 @@ test('Ctrl+S with 100 markups: < 1 s, no long tasks @smoke', async ({ page, pdfs
   await expect(tab(page)).toHaveAccessibleName('markups.pdf');
   const ms = Math.round((await page.evaluate(() => performance.now())) - t0);
   test.info().annotations.push({ type: 'save-100-markups-ms', description: String(ms) });
-  expect(ms).toBeLessThan(1000);
+  expectWithinTarget('save of 100 markups', ms, 1000);
 });
