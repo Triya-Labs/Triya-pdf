@@ -1,9 +1,8 @@
 # ADR-039: M16 — Stamps, print, form fields and review polish, version 1.3.0
 
-- **Status:** Proposed. The decisions are the owner's (29 questions answered one at a time on
-  2026-12-18, then the written decision list, "plan is approved proceed"). The plan
-  [docs/plan/M16.md](../plan/M16.md) and this record wait for his approval of the pull request
-  that adds them.
+- **Status:** Accepted by the owner on 2026-12-18: the decisions (29 questions answered one at a
+  time, then the written decision list, "plan is approved proceed") and the plan
+  [docs/plan/M16.md](../plan/M16.md) ("approved").
 - **Date:** 2026-12-18
 - **Deciders:** owner (Shubham) / agent (M16 planning thread)
 - **Adds:** D-93 … D-100. **Amends:** §1.5, §2, §7.1, §7.3, §7.10, §7.11, §7.13, §7.16, §8.1,
