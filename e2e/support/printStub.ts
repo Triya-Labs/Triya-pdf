@@ -1,11 +1,14 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Counts print() calls on print frames instead of opening a dialog (headless
- * Chromium has none). Call before page.goto: it watches for new iframes.
+ * Prints pictures, as a browser without a PDF viewer does (Firefox and Safari
+ * take that route too, ADR-039 Amendment 3), and counts print() calls on the
+ * print frame instead of opening a dialog (headless Chromium has none). Call
+ * before page.goto: it watches for new iframes.
  */
 export async function stubFramePrint(page: Page): Promise<void> {
   await page.addInitScript(() => {
+    Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', { get: () => false });
     const w = window as unknown as { printCalls: number };
     w.printCalls = 0;
     new MutationObserver((records) => {

@@ -35,8 +35,7 @@ import { listAttachments, readAttachment } from './work/attachments';
 import { readFormFacts } from '../model/formFacts';
 import { MARKUP_HEADING, readLayers, readMarkupLayers } from '../model/ocg';
 import { readViewports } from './work/viewports';
-import { flattenCopy } from './work/flatten';
-import { pageBox, renderBand } from './work/print';
+import { PrintSessions } from './work/printSession';
 import { readProperties } from './work/properties';
 import { checkSignatures } from './work/signatures';
 import { extractGeometry } from './work/geometry';
@@ -136,6 +135,16 @@ function wasmBytes(): number {
 }
 
 const docs = new WorkDocs(need);
+
+/** The Print dialog's kept copies (M16-08, D-97). */
+const prints = new PrintSessions(
+  () => {
+    if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
+    return mod;
+  },
+  need,
+  docs,
+);
 
 /**
  * The font library's faces (the comparison file's summary page, M12-21), from
@@ -1430,67 +1439,64 @@ serve<WorkApi>(self, {
   formFacts: ({ docId }, ctx) =>
     scheduler.run('interactive', ctx.signal, () => readFormFacts(docs.bytes(docId), inflate)),
 
-  printOpen: ({ docId, piece, layers }, ctx) =>
-    scheduler.run('interactive', ctx.signal, async () => {
-      const { candidateId } = await docs.openCandidate(
-        docId,
-        piece ?? null,
-        printPatch(docId, layers),
-      );
-      return { printId: candidateId };
+  printPrepare: ({ docId, piece, layers, what, pages }, ctx) =>
+    scheduler.run('interactive', ctx.signal, async (slice) => {
+      try {
+        const printId = await prints.prepare(
+          docId,
+          piece ?? null,
+          printPatch(docId, layers),
+          what,
+          pages,
+          slice,
+          (p) => {
+            ctx.progress(p);
+          },
+        );
+        return { printId };
+      } finally {
+        wasmBytes(); // a large copy grows the heap (ADR-004 respawn policy)
+      }
     }),
 
-  printPages: ({ printId, pages }, ctx) =>
+  printPreview: ({ printId, sheet, gray, label, width, height }, ctx) =>
     scheduler.run('interactive', ctx.signal, async () => {
-      if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
-      await Promise.resolve();
-      const m = mod;
-      const ptr = docPtrOf(need(), docs.candidate(printId).id);
-      return pages.map((i) => pageBox(m, ptr, i));
+      try {
+        const image = await prints.preview(printId, sheet, gray, label, width, height);
+        const bitmap = await createImageBitmap(image);
+        return new Transfer({ bitmap }, [bitmap]);
+      } finally {
+        wasmBytes();
+      }
     }),
 
-  printBand: ({ printId, ...req }, ctx) =>
+  printBuild: ({ printId, sheets, gray, labels, target }, ctx) =>
+    scheduler.run('interactive', ctx.signal, async (slice) => {
+      try {
+        const out = await prints.build(printId, sheets, gray, labels, target, slice, (p) => {
+          ctx.progress(p);
+        });
+        return out ? new Transfer({ bytes: out.buffer }, [out.buffer]) : { bytes: null };
+      } finally {
+        wasmBytes();
+      }
+    }),
+
+  printBand: ({ printId, sheet, scale, top, rows }, ctx) =>
     scheduler.run('interactive', ctx.signal, async () => {
-      if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
       await Promise.resolve();
       try {
-        const band = renderBand(mod, docPtrOf(need(), docs.candidate(printId).id), req);
+        const band = prints.band(printId, sheet, scale, top, rows);
         return new Transfer(band, [band.data.buffer]);
       } finally {
         wasmBytes(); // high-DPI bands grow the heap (ADR-004 respawn policy)
       }
     }),
 
-  printClose: async ({ printId }) => {
-    await docs.closeCandidate(printId);
+  printRelease: ({ printId }) => {
+    prints.release(printId);
     return null;
   },
-
-  printReady: ({ docId, piece, pages, markups, layers }, ctx) =>
-    scheduler.run('interactive', ctx.signal, async (slice) => {
-      if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
-      const m = mod;
-      const { candidateId } = await docs.openCandidate(
-        docId,
-        piece ?? null,
-        printPatch(docId, layers),
-      );
-      try {
-        const out = await flattenCopy(
-          m,
-          docPtrOf(need(), candidateId),
-          { pages, markups },
-          slice,
-          (p) => {
-            ctx.progress(p);
-          },
-        );
-        return new Transfer({ bytes: out.buffer }, [out.buffer]);
-      } finally {
-        await docs.closeCandidate(candidateId);
-        wasmBytes(); // a large copy grows the heap (ADR-004 respawn policy)
-      }
-    }),
 
   readAttachment: ({ docId, ref }, ctx) =>
     scheduler.run('interactive', ctx.signal, async () => {

@@ -1,42 +1,149 @@
-// Print options (D-25, §7.13, M2-15): pure parsing and math for the dialog
-// and the print job. Page numbers in ranges are 1-based for people; indexes
-// out of here are 0-based.
+// Print options (D-25, D-97, §7.13; M2-15, rebuilt for one dialog by M16-08):
+// pure parsing and math for the dialog and the print job. Page numbers in
+// ranges are 1-based for people; indexes out of here are 0-based. Lengths are
+// points; the dialog shows them in millimetres or inches.
+import {
+  PAPERS,
+  layoutSheets,
+  selectPages,
+  type LayoutOptions,
+  type PaperId,
+  type Sheet,
+  type SizeMode,
+  type SourcePage,
+} from '../../model/print/layout';
 
 export type RangeKind = 'all' | 'current' | 'view' | 'area' | 'custom';
-export type ScaleMode = 'fit' | 'actual' | 'custom';
+export type Subset = 'all' | 'odd' | 'even';
 export type Markups = 'on' | 'off' | 'only';
 export type Quality = 'standard' | 'high';
-/** Raster pages in our print frame, or the print-ready copy in the browser's PDF viewer (M2-16). */
-export type Method = 'raster' | 'viewer';
+export type PaperChoice = PaperId | 'match' | 'custom';
+export type Orientation = 'auto' | 'portrait' | 'landscape';
+export type LengthUnit = 'mm' | 'in';
+export type { SizeMode };
 
 export interface PrintOptions {
   range: RangeKind;
   /** Custom range text, e.g. "1-3, 8". */
   custom: string;
-  scale: ScaleMode;
-  /** Custom scale in percent. */
+  /** Odd or even page numbers of the range. */
+  subset: Subset;
+  reverse: boolean;
+  size: SizeMode;
+  /** Custom size in percent. */
   percent: number;
-  markups: Markups;
+  paper: PaperChoice;
+  /** A custom paper's sides in points. */
+  customWidth: number;
+  customHeight: number;
+  /** Every side's margin in points. */
+  margin: number;
+  /** How lengths are shown and typed. */
+  unit: LengthUnit;
+  orientation: Orientation;
+  /** Turn a page a quarter to fit paper of a fixed orientation. */
+  autoRotate: boolean;
+  /** Centre the page on the paper (off: top-left). */
+  autoCentre: boolean;
+  gray: boolean;
+  /** Print pictures of the sheets (printing only: Save as PDF stays vector). */
+  asImage: boolean;
   quality: Quality;
-  method: Method;
+  markups: Markups;
   /** Print the file's default drawing layers, not the layers as shown (M15-03, D-80). */
   fileLayers: boolean;
 }
 
-export const DEFAULT_OPTIONS: PrintOptions = {
-  range: 'all',
-  custom: '',
-  scale: 'fit',
-  percent: 100,
-  markups: 'on',
-  quality: 'standard',
-  method: 'raster',
-  fileLayers: false,
-};
+/** Regions that use Letter paper and, for some, inches (ANSI). */
+const LETTER_REGIONS = new Set(['US', 'CA', 'MX', 'PH', 'PR', 'CL', 'CO', 'VE']);
+const INCH_REGIONS = new Set(['US', 'PR', 'LR', 'MM']);
+
+function regionOf(locale: string): string | undefined {
+  try {
+    return new Intl.Locale(locale).maximize().region;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The defaults for a locale: A4 and millimetres, or Letter (and inches) where they are usual. */
+export function defaultOptions(locale: string): PrintOptions {
+  const region = regionOf(locale) ?? '';
+  return {
+    range: 'all',
+    custom: '',
+    subset: 'all',
+    reverse: false,
+    size: 'fit',
+    percent: 100,
+    paper: LETTER_REGIONS.has(region) ? 'Letter' : 'A4',
+    customWidth: PAPERS.A4.width,
+    customHeight: PAPERS.A4.height,
+    margin: 0,
+    unit: INCH_REGIONS.has(region) ? 'in' : 'mm',
+    orientation: 'auto',
+    autoRotate: true,
+    autoCentre: true,
+    gray: false,
+    asImage: false,
+    quality: 'standard',
+    markups: 'on',
+    fileLayers: false,
+  };
+}
+
+/** The papers in the order the dialog lists them, in groups. */
+export const PAPER_GROUPS: readonly { id: 'iso' | 'us' | 'arch'; papers: readonly PaperId[] }[] = [
+  { id: 'iso', papers: ['A0', 'A1', 'A2', 'A3', 'A4', 'A5'] },
+  { id: 'us', papers: ['Letter', 'Legal', 'Tabloid', 'AnsiC', 'AnsiD', 'AnsiE'] },
+  { id: 'arch', papers: ['ArchA', 'ArchB', 'ArchC', 'ArchD', 'ArchE'] },
+];
+
+const PAPER_IDS = new Set<string>(PAPER_GROUPS.flatMap((g) => g.papers));
+export const isPaperId = (s: unknown): s is PaperId => typeof s === 'string' && PAPER_IDS.has(s);
+
+export const POINTS_PER: Record<LengthUnit, number> = { mm: 72 / 25.4, in: 72 };
+/** Decimals a length is shown with in each unit. */
+export const DECIMALS: Record<LengthUnit, number> = { mm: 0, in: 2 };
+
+/** A custom paper side: half an inch to 200 inches (PDF's largest page). */
+export const PAPER_MIN = 36;
+export const PAPER_MAX = 14_400;
+/** A margin: up to 50 mm on every side (more leaves little to print on). */
+export const MARGIN_MAX = (50 * 72) / 25.4;
+
+/** A length typed in `unit` ("12,5" or "12.5") in points, or null when not a number ≥ 0. */
+export function lengthToPoints(text: string, unit: LengthUnit): number | null {
+  const s = text.trim().replace(',', '.');
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(s)) return null;
+  return Number(s) * POINTS_PER[unit];
+}
+
+/** Points as text in `unit` (a dot as the decimal sign, as typed). */
+export function pointsToText(pt: number, unit: LengthUnit, decimals = DECIMALS[unit] + 1): string {
+  const r = Number((pt / POINTS_PER[unit]).toFixed(decimals));
+  return String(Math.abs(r) < 1e-9 ? 0 : r);
+}
+
+export const isPaperSideValid = (pt: number): boolean =>
+  Number.isFinite(pt) && pt >= PAPER_MIN - 1e-6 && pt <= PAPER_MAX + 1e-6;
+export const isMarginValid = (pt: number): boolean =>
+  Number.isFinite(pt) && pt >= 0 && pt <= MARGIN_MAX + 1e-6;
+
+/** Which paper `width` × `height` points is, either way round (null: none in the list). */
+export function paperOf(width: number, height: number): PaperId | null {
+  const [a, b] = width <= height ? [width, height] : [height, width];
+  for (const g of PAPER_GROUPS)
+    for (const id of g.papers) {
+      const p = PAPERS[id];
+      if (Math.abs(p.width - a) <= 2 && Math.abs(p.height - b) <= 2) return id;
+    }
+  return null;
+}
 
 /** Raster resolution per quality (ADR-013 finding 5). */
 export const DPI: Record<Quality, number> = { standard: 150, high: 300 };
-/** Pixels per printed page at most (ADR-013 decision 5: ~100 MP, A0 at ≤ 200 DPI). */
+/** Pixels per printed sheet at most (ADR-013 decision 5: ~100 MP, A0 at ≤ 200 DPI). */
 export const MAX_PIXELS = 100_000_000;
 /** Rows per rendered band (ADR-013 finding 5). */
 export const BAND_ROWS = 1024;
@@ -95,7 +202,7 @@ export interface Raster {
   capped: boolean;
 }
 
-/** Pixel size of a region printed at `dpi`, capped at MAX_PIXELS. */
+/** Pixel size of a sheet printed at `dpi`, capped at MAX_PIXELS. */
 export function rasterSize(region: Pick<Region, 'width' | 'height'>, dpi: number): Raster {
   const at = (d: number) => ({
     width: Math.max(1, Math.round((region.width * d) / 72)),
@@ -120,47 +227,146 @@ export function bands(height: number, rows = BAND_ROWS): { top: number; rows: nu
   return out;
 }
 
-/**
- * The printed size of a page in points: null = fit to the paper (the print
- * document scales it); actual = its own size; custom = size × percent.
- */
-export function printedSize(
-  region: Pick<Region, 'width' | 'height'>,
-  mode: ScaleMode,
-  percent: number,
-): { width: number; height: number } | null {
-  if (mode === 'fit') return null;
-  const f = mode === 'actual' ? 1 : clampPercent(percent) / 100;
-  return { width: region.width * f, height: region.height * f };
-}
-
-export const clampPercent = (p: number): number =>
-  Math.min(PERCENT_MAX, Math.max(PERCENT_MIN, Number.isFinite(p) ? p : 100));
-
 export const isPercentValid = (p: number): boolean =>
   Number.isFinite(p) && p >= PERCENT_MIN && p <= PERCENT_MAX;
 
-/** Orientation auto: a landscape page prints on landscape paper. */
-export const isLandscape = (r: Pick<Region, 'width' | 'height'>): boolean => r.width > r.height;
+/** Why the options can't make sheets (null: they can). */
+export type OptionsError = 'percent' | 'margin' | 'paper';
 
-export type ViewerBlock = 'noViewer' | 'range' | 'markups' | 'quality';
+export function optionsError(o: PrintOptions): OptionsError | null {
+  if (o.size === 'custom' && !isPercentValid(o.percent)) return 'percent';
+  if (
+    o.paper === 'custom' &&
+    !(isPaperSideValid(o.customWidth) && isPaperSideValid(o.customHeight))
+  )
+    return 'paper';
+  if (o.paper !== 'match' && !isMarginValid(o.margin)) return 'margin';
+  return null;
+}
+
+/** The sheet layout the options ask for (Size; Tile and Multiple come with M16-11). */
+export function layoutOptionsOf(o: PrintOptions): LayoutOptions {
+  const paper =
+    o.paper === 'match'
+      ? ('match' as const)
+      : o.paper === 'custom'
+        ? {
+            width: Math.min(o.customWidth, o.customHeight),
+            height: Math.max(o.customWidth, o.customHeight),
+          }
+        : PAPERS[o.paper];
+  const m = o.margin;
+  return {
+    paper,
+    orientation: o.orientation,
+    margins: { top: m, right: m, bottom: m, left: m },
+    handling: { mode: 'size', size: o.size, percent: o.percent },
+    autoRotate: o.autoRotate,
+    autoCentre: o.autoCentre,
+  };
+}
+
+/** A page to print: its index and the part of it (null: the whole page). */
+export interface Target {
+  pageIndex: number;
+  region: Region | null;
+}
+
+/** A page's displayed size (crop box, /Rotate applied) and its quarter turns. */
+export interface PageBox {
+  width: number;
+  height: number;
+  rotation: number;
+}
 
 /**
- * Why the browser-viewer route can't print these options (null: it can). It
- * prints whole pages of the flattened copy, with or without markups, at full
- * (vector) quality: not a view or an area, not markups only, and not when
- * the document allows only standard-quality printing (rule 9). Browsers
- * without a built-in PDF viewer (`navigator.pdfViewerEnabled` false) can't.
+ * The pages in print order (odd or even, reversed) and their sheets. A region
+ * is kept only on an unrotated page (the viewer's page space is the stored
+ * page's); a turned page prints whole.
  */
-export function viewerBlock(
-  opts: Pick<PrintOptions, 'range' | 'markups'>,
-  highQualityAllowed: boolean,
-  viewerAvailable = true,
-): ViewerBlock | null {
-  // The document's own restriction first (rule 9): it holds in every browser.
-  if (!highQualityAllowed) return 'quality';
-  if (!viewerAvailable) return 'noViewer';
-  if (opts.range === 'view' || opts.range === 'area') return 'range';
-  if (opts.markups === 'only') return 'markups';
-  return null;
+export function planSheets(
+  targets: readonly Target[],
+  boxes: readonly (PageBox | undefined)[],
+  o: PrintOptions,
+): { pages: SourcePage[]; sheets: Sheet[] } {
+  const byIndex = new Map<number, Target>();
+  for (const t of targets) byIndex.set(t.pageIndex, t);
+  const order = selectPages(
+    targets.map((t) => t.pageIndex),
+    o.subset,
+    o.reverse,
+  );
+  const pages: SourcePage[] = order.map((pageIndex) => {
+    const box = boxes[pageIndex] ?? { width: 612, height: 792, rotation: 0 };
+    const region = byIndex.get(pageIndex)?.region ?? null;
+    return {
+      pageIndex,
+      width: box.width,
+      height: box.height,
+      region: region && box.rotation % 4 === 0 ? region : null,
+    };
+  });
+  return { pages, sheets: layoutSheets(pages, layoutOptionsOf(o)) };
+}
+
+// ------------------------------------------------------------- kept options
+
+/** The options kept on this device between prints (not the pages: those are per document). */
+const KEPT = [
+  'size',
+  'percent',
+  'paper',
+  'customWidth',
+  'customHeight',
+  'margin',
+  'unit',
+  'orientation',
+  'autoRotate',
+  'autoCentre',
+  'gray',
+  'asImage',
+  'quality',
+  'markups',
+] as const satisfies readonly (keyof PrintOptions)[];
+
+export type KeptOptions = Pick<PrintOptions, (typeof KEPT)[number]>;
+
+export function keptOf(o: PrintOptions): KeptOptions {
+  return Object.fromEntries(KEPT.map((k) => [k, o[k]])) as KeptOptions;
+}
+
+const oneOf = <T extends string>(v: unknown, list: readonly T[], d: T): T =>
+  typeof v === 'string' && (list as readonly string[]).includes(v) ? (v as T) : d;
+const bool = (v: unknown, d: boolean): boolean => (typeof v === 'boolean' ? v : d);
+const num = (v: unknown, ok: (n: number) => boolean, d: number): number =>
+  typeof v === 'number' && ok(v) ? v : d;
+
+/** Stored text → the options over `base` (anything unreadable keeps `base`'s value). */
+export function parseKept(text: string | null, base: PrintOptions): PrintOptions {
+  if (!text) return base;
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    return base;
+  }
+  if (typeof raw !== 'object' || raw === null) return base;
+  const o = raw as Partial<Record<keyof KeptOptions, unknown>>;
+  return {
+    ...base,
+    size: oneOf(o.size, ['fit', 'actual', 'shrink', 'custom'], base.size),
+    percent: num(o.percent, isPercentValid, base.percent),
+    paper: o.paper === 'match' || o.paper === 'custom' || isPaperId(o.paper) ? o.paper : base.paper,
+    customWidth: num(o.customWidth, isPaperSideValid, base.customWidth),
+    customHeight: num(o.customHeight, isPaperSideValid, base.customHeight),
+    margin: num(o.margin, isMarginValid, base.margin),
+    unit: oneOf(o.unit, ['mm', 'in'], base.unit),
+    orientation: oneOf(o.orientation, ['auto', 'portrait', 'landscape'], base.orientation),
+    autoRotate: bool(o.autoRotate, base.autoRotate),
+    autoCentre: bool(o.autoCentre, base.autoCentre),
+    gray: bool(o.gray, base.gray),
+    asImage: bool(o.asImage, base.asImage),
+    quality: oneOf(o.quality, ['standard', 'high'], base.quality),
+    markups: oneOf(o.markups, ['on', 'off', 'only'], base.markups),
+  };
 }

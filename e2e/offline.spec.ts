@@ -190,9 +190,9 @@ test(
         .getByRole('region')
         .getByRole('button', { name: 'Export Print-Ready PDF' })
         .click();
-      const exportDialog = page.getByRole('dialog', { name: 'Export Print-Ready PDF' });
-      await exportDialog.getByRole('button', { name: 'Export…' }).click();
-      await expect(exportDialog).toHaveCount(0);
+      // The Print dialog at Match page size, saving the sheets as a new file (M16-08).
+      await print.getByRole('button', { name: 'Save as PDF…' }).click();
+      await expect(print).toHaveCount(0);
       expect((await savedFiles(page)).map((f) => f.name)).toEqual(['form (print-ready).pdf']);
 
       // The error report can't be sent offline: a message and Copy report (M2-17).

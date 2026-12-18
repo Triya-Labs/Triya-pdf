@@ -1,16 +1,25 @@
-// M2-15: print range parsing and raster / scale math.
+// M2-15, M16-08 (D-97): print range parsing, raster math, the pages and
+// sheets the options make, the kept options, the print route per browser and
+// the picture document's paper sizes.
 import { describe, expect, it } from 'vitest';
+import { PAPERS } from '../../src/model/print/layout';
 import {
   MAX_PIXELS,
   bands,
-  clampPercent,
-  isLandscape,
-  isPercentValid,
+  defaultOptions,
+  keptOf,
+  lengthToPoints,
+  optionsError,
+  paperOf,
+  parseKept,
   parseRange,
-  printedSize,
+  planSheets,
+  pointsToText,
   rasterSize,
-  viewerBlock,
+  type PrintOptions,
 } from '../../src/features/print/options';
+import { printCss } from '../../src/features/print/printFrame';
+import { browserOf, routeFor } from '../../src/features/print/printRoute';
 
 describe('parseRange', () => {
   it('reads numbers and spans, 1-based in, 0-based out, in the order written', () => {
@@ -84,39 +93,148 @@ describe('bands', () => {
   });
 });
 
-describe('printedSize', () => {
-  const a4 = { width: 595, height: 842 };
-  it('fit leaves the size to the paper', () => {
-    expect(printedSize(a4, 'fit', 50)).toBeNull();
-  });
-  it('actual is the page size; custom scales it', () => {
-    expect(printedSize(a4, 'actual', 50)).toEqual(a4);
-    expect(printedSize(a4, 'custom', 50)).toEqual({ width: 297.5, height: 421 });
-  });
-  it('custom percent is clamped to 10–400 %', () => {
-    expect(clampPercent(5)).toBe(10);
-    expect(clampPercent(1000)).toBe(400);
-    expect(clampPercent(Number.NaN)).toBe(100);
-    expect(isPercentValid(5)).toBe(false);
-    expect(isPercentValid(150)).toBe(true);
-  });
-  it('orientation auto follows the page', () => {
-    expect(isLandscape(a4)).toBe(false);
-    expect(isLandscape({ width: 842, height: 595 })).toBe(true);
+describe('defaults per locale', () => {
+  it('A4 in millimetres, or Letter (and inches) where they are usual', () => {
+    expect(defaultOptions('en-IN')).toMatchObject({ paper: 'A4', unit: 'mm', size: 'fit' });
+    expect(defaultOptions('de-DE')).toMatchObject({ paper: 'A4', unit: 'mm' });
+    expect(defaultOptions('en-US')).toMatchObject({ paper: 'Letter', unit: 'in' });
+    expect(defaultOptions('en-CA')).toMatchObject({ paper: 'Letter', unit: 'mm' });
   });
 });
 
-describe('viewerBlock (M2-16)', () => {
-  it('whole pages with or without markups, when high quality is allowed', () => {
-    expect(viewerBlock({ range: 'all', markups: 'on' }, true)).toBeNull();
-    expect(viewerBlock({ range: 'custom', markups: 'off' }, true)).toBeNull();
-    expect(viewerBlock({ range: 'current', markups: 'on' }, true)).toBeNull();
-    expect(viewerBlock({ range: 'view', markups: 'on' }, true)).toBe('range');
-    expect(viewerBlock({ range: 'area', markups: 'on' }, true)).toBe('range');
-    expect(viewerBlock({ range: 'all', markups: 'only' }, true)).toBe('markups');
-    expect(viewerBlock({ range: 'all', markups: 'on' }, false)).toBe('quality');
-    // No built-in PDF viewer (navigator.pdfViewerEnabled false): never offered.
-    expect(viewerBlock({ range: 'all', markups: 'on' }, true, false)).toBe('noViewer');
-    expect(viewerBlock({ range: 'all', markups: 'on' }, false, false)).toBe('quality');
+describe('the pages and sheets of a print', () => {
+  const o = (patch: Partial<PrintOptions>): PrintOptions => ({
+    ...defaultOptions('en-GB'),
+    ...patch,
+  });
+  // A4 portrait, A3 landscape (stored portrait with /Rotate 90), A4 portrait.
+  const boxes = [
+    { width: 595.28, height: 841.89, rotation: 0 },
+    { width: 1190.55, height: 841.89, rotation: 1 },
+    { width: 595.28, height: 841.89, rotation: 0 },
+  ];
+  const all = [0, 1, 2].map((pageIndex) => ({ pageIndex, region: null }));
+
+  it('odd pages in reverse, each fitted on A4 that turns with the page', () => {
+    const { pages, sheets } = planSheets(all, boxes, o({ subset: 'odd', reverse: true }));
+    expect(pages.map((p) => p.pageIndex)).toEqual([2, 0]);
+    expect(sheets.map((s) => [Math.round(s.width), Math.round(s.height)])).toEqual([
+      [595, 842],
+      [595, 842],
+    ]);
+    const landscape = planSheets([{ pageIndex: 1, region: null }], boxes, o({})).sheets[0];
+    expect([Math.round(landscape?.width ?? 0), Math.round(landscape?.height ?? 0)]).toEqual([
+      842, 595,
+    ]);
+  });
+
+  it('a selected area prints on an unrotated page only; a turned page prints whole', () => {
+    const area = { x: 100, y: 100, width: 200, height: 100 };
+    const flat = planSheets([{ pageIndex: 0, region: area }], boxes, o({ size: 'actual' }));
+    expect(flat.pages[0]?.region).toEqual(area);
+    const turned = planSheets([{ pageIndex: 1, region: area }], boxes, o({}));
+    expect(turned.pages[0]?.region).toBeNull();
+  });
+
+  it('Match page size and actual size give each page its own sheet (the print-ready copy)', () => {
+    const { sheets } = planSheets(all, boxes, o({ paper: 'match', size: 'actual' }));
+    expect(sheets.map((s) => [Math.round(s.width), Math.round(s.height)])).toEqual([
+      [595, 842],
+      [1191, 842],
+      [595, 842],
+    ]);
+    expect(sheets.every((s) => s.placements[0]?.scale === 1)).toBe(true);
+  });
+
+  it('refuses a scale, margin or paper size out of range', () => {
+    expect(optionsError(o({ size: 'custom', percent: 5 }))).toBe('percent');
+    expect(optionsError(o({ margin: lengthToPoints('80', 'mm') ?? 0 }))).toBe('margin');
+    expect(optionsError(o({ paper: 'match', margin: Number.NaN }))).toBeNull();
+    expect(optionsError(o({ paper: 'custom', customWidth: 10 }))).toBe('paper');
+    expect(optionsError(o({}))).toBeNull();
+  });
+});
+
+describe('lengths and papers', () => {
+  it('reads typed lengths in mm or inches and names the papers either way round', () => {
+    expect(lengthToPoints('12,7', 'mm')).toBeCloseTo(36, 5);
+    expect(lengthToPoints('0.5', 'in')).toBe(36);
+    expect(lengthToPoints('-1', 'mm')).toBeNull();
+    expect(pointsToText(36, 'mm')).toBe('12.7');
+    expect(pointsToText(36, 'in')).toBe('0.5');
+    expect(paperOf(PAPERS.A3.height, PAPERS.A3.width)).toBe('A3');
+    expect(paperOf(612, 792)).toBe('Letter');
+    expect(paperOf(500, 500)).toBeNull();
+  });
+});
+
+describe('kept options', () => {
+  it('reads back the choices used last; never the pages; junk keeps the defaults', () => {
+    const base = defaultOptions('en-GB');
+    const used: PrintOptions = {
+      ...base,
+      range: 'custom',
+      custom: '2-4',
+      subset: 'even',
+      paper: 'A3',
+      size: 'shrink',
+      margin: 14.17,
+      orientation: 'landscape',
+      gray: true,
+      markups: 'off',
+    };
+    const back = parseKept(JSON.stringify(keptOf(used)), base);
+    expect(back).toMatchObject({ paper: 'A3', size: 'shrink', margin: 14.17, gray: true });
+    expect(back).toMatchObject({ orientation: 'landscape', markups: 'off' });
+    expect(back).toMatchObject({ range: 'all', custom: '', subset: 'all' });
+    expect(parseKept('{"paper":"B7","margin":-3,"size":42}', base)).toEqual(base);
+    expect(parseKept('not json', base)).toEqual(base);
+  });
+});
+
+describe('print route (ADR-039 Amendment 3 decision 4)', () => {
+  const CHROME =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/151.0.0.0 Safari/537.36';
+  const EDGE = `${CHROME} Edg/156.0.0.0`;
+  const FIREFOX =
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:140.0) Gecko/20100101 Firefox/140.0';
+  const SAFARI =
+    'Mozilla/5.0 (Macintosh; Intel Mac OS X 14_5) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15';
+  const go = (ua: string, more: Partial<Parameters<typeof routeFor>[0]> = {}) =>
+    routeFor({
+      browser: browserOf(ua),
+      pdfViewer: true,
+      asImage: false,
+      highQualityAllowed: true,
+      ...more,
+    });
+
+  it('Chrome and Edge print through their PDF viewer; Firefox and Safari print pictures', () => {
+    expect(go(CHROME)).toEqual({ route: 'viewer', why: null });
+    expect(go(EDGE)).toEqual({ route: 'viewer', why: null });
+    expect(go(FIREFOX)).toEqual({ route: 'pictures', why: 'browser' });
+    expect(go(SAFARI)).toEqual({ route: 'pictures', why: 'browser' });
+  });
+
+  it('pictures when asked, without a viewer, and for low-quality-only documents (rule 9)', () => {
+    expect(go(CHROME, { asImage: true })).toEqual({ route: 'pictures', why: 'asImage' });
+    expect(go(CHROME, { pdfViewer: false })).toEqual({ route: 'pictures', why: 'browser' });
+    expect(go(CHROME, { highQualityAllowed: false })).toEqual({
+      route: 'pictures',
+      why: 'quality',
+    });
+  });
+});
+
+describe('picture print document', () => {
+  it('names each sheet size as its own page in points, so mixed sheets take one paper each', () => {
+    const css = printCss([
+      { width: 595.28, height: 841.89 },
+      { width: 1190.55, height: 841.89 },
+    ]);
+    expect(css).toContain('@page s0 { size: 595.28pt 841.89pt; margin: 0; }');
+    expect(css).toContain('@page s1 { size: 1190.55pt 841.89pt; margin: 0; }');
+    expect(css).toContain('.sheet.s1 { page: s1; width: 1190.55pt; height: 841.89pt; }');
+    expect(css).not.toMatch(/vw|vh/);
   });
 });
