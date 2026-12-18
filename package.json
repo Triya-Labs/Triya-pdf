@@ -46,6 +46,7 @@
     "spike:s36": "node --import ./spikes/shared/ts-ext.ts spikes/s36-page-content/run-node.ts",
     "spike:s37": "node --import ./spikes/shared/ts-ext.ts spikes/s37-form-fields/run-node.ts",
     "spike:s38": "node --import ./spikes/shared/ts-ext.ts spikes/s38-stamps/run-node.ts",
+    "spike:s39": "node --import ./spikes/shared/ts-ext.ts spikes/s39-print-sheets/run-node.ts",
     "help:screenshots": "playwright test --project=help-shots --workers=1 e2e/help-shots/shots.spec.ts",
     "readme:screenshots": "playwright test --project=help-shots --workers=1 e2e/help-shots/readme.spec.ts",
     "owner:interop:m3": "playwright test --project=e2e e2e/interop-m3.spec.ts --workers=1",

@@ -285,6 +285,69 @@ file, the reopened engine and the annotation plugin agree, and pop-ups stay with
   (rule 9). After Place on Pages the session's saves are semantic and share no new fonts until the
   file is reopened (as after any page operation); acceptable for 1.3.0.
 
+## Amendment 3 — S39: print sheets (M16-04, 2026-12-18)
+
+- **Status:** **Accepted** on the agent side (no owner gate in the plan); the saved sheet PDFs and
+  printing from Edge's new viewer are part of the final hand check.
+- **Evidence:** [spikes/s39-print-sheets/RESULTS.md](../../spikes/s39-print-sheets/RESULTS.md),
+  `test-results/s39-node.json` and `s39-browser.json` (`npm run spike:s39`), 18 tests in
+  `spikes/s39-print-sheets/` (15 for the layout, written first, 3 for the builder).
+
+**Findings.** One sheet PDF built in the Work worker holds every sheet: each printed page is one
+form XObject (content, resources by reference, crop box as `/BBox`), drawn on its sheets with a
+matrix and a clip, after today's print-ready flatten. A 500-page contract at four per sheet takes
+0.46 s (125 sheets, 888 kB from 834 kB); an A0 plan tiled on A4 0.11 s (25 sheets, 537 kB from
+524 kB, one shared form); the picture route needs about 0.42 s and 1.15 MB per sheet at 300 dpi.
+Every output passes `qpdf --check`. Print what on, off and only print exactly the field, markups
+and content they name; today's `renderBand` drops the form field with markups on (the S37 bug),
+the sheet route does not. Hidden layers stay hidden in PDFium, Poppler and pdf.js. Grayscale by a
+Luminosity blend group is fully gray in all three and within 4 levels of gray pictures. A preview
+built by the same builder for one sheet is pixel identical to the printed sheet (20 to 90 ms);
+PDFium's render with a matrix differs on 5 to 46 % of pixels. Chromium's viewer loads every sheet
+PDF in a `blob:` frame under the app's CSP, but shows a password prompt for 1.2.0's print-ready
+copy of a file with an open password, so that print fails today. Firefox's viewer prints 150 dpi
+pictures on the first page's paper size. Since Edge 156 Edge's viewer uses a new engine of its own
+(Windows, macOS), which this container cannot test.
+
+**Decisions (D-97 detail):**
+
+1. **Sheets.** Flatten the printed pages of the print copy (unsaved edits, layers as shown) by
+   Print what, rewrite once; one form XObject per printed page, shared by its sheets; the
+   flatten's own form (`/FFTn`) is drawn separately, so markups only draws just that; each sheet
+   `q <placement> cm <clip> re W n <display-from-user> cm /Pn Do Q`; a new page tree; the catalog
+   keeps `/OCProperties`, `/Lang` and `/OutputIntents`; PDFium compacts, `prunePrintReady` drops
+   what nothing reaches. Bookmarks, links, page labels and tags are not carried. Print and Save as
+   PDF use this one file.
+2. **Layout** is pure code on the displayed page (crop box and `/Rotate`): Match page size, fit,
+   actual, shrink oversized, custom percent; automatic orientation follows the page, a fixed one
+   with auto-rotate turns the page counter-clockwise; Tile picks the orientation with fewer tiles,
+   starts top-left, clamps the overlap, puts cut marks and the label in the margin; Multiple uses
+   portrait grids 1×2, 2×2, 2×3, 3×3, 4×4 (swapped on landscape), a 3 mm gap and per-cell turning.
+   A region (current view, selected area) is a clip, so those stay vector.
+3. **Grayscale: route 1**, a Luminosity blend group over white per sheet. Pictures only with Print
+   as image.
+4. **Print route per browser**, kept in one table: Chrome and Edge print the sheet PDF through
+   the viewer in the hidden frame (Edge's new engine confirmed on the final hand check, pictures if
+   it fails); Firefox, a browser without a PDF viewer, Print as image and a document that allows
+   only low-quality printing (rule 9) print pictures into the print frame, each sheet sized in
+   points with a named `@page`. The dialog names the paper to choose in the system dialog when the
+   sheets are not on the default paper.
+5. **Encrypted files.** The sheet PDF keeps the file's security. The viewer frame gets a copy in
+   memory with an empty open password, a random owner password and the same permission flags, so
+   every restriction holds (rule 9) and no hidden prompt appears.
+6. **Preview:** the builder for the sheet shown, rendered by PDFium in the Work worker,
+   cancellable; the flattened copy is kept while the dialog is open and redone only when Print
+   what or the layers change.
+
+**What the tasks must fix along the way:**
+
+- **M16-08:** the layout moves to `src/model/print/`, the builder to `src/workers/work/`; flatten
+  gets checkpoints and progress (rule 2); the viewer copy fixes 1.2.0's password prompt; picture
+  sheets are sized in points (a copy of today's print frame CSS printed two sheets on three
+  papers); with markups on, form fields print (Print as image calls `FPDF_FFLDraw`).
+- **M16-11:** Tile and Multiple from the same layout; labels outside WinAnsi in a shipped font.
+- **M16-12:** the comment list is appended as more sheets by the same builder.
+
 ## Amendment 5 — Ribbon tab order (2026-12-18)
 
 Numbered after the four amendments that spikes S37 to S40 record.

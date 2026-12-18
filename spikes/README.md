@@ -36,6 +36,7 @@ Throwaway spike code for [docs/plan/M0.md](../docs/plan/M0.md) (S1–S8) and M1-
 | S36     | [`s36-page-content/`](s36-page-content/) (M15-02)        | [ADR-036](../docs/adr/036-m15-layers-links-pages.md) Amendment 2; [RESULTS.md](s36-page-content/RESULTS.md)    | Works with workaround             |
 | S37     | [`s37-form-fields/`](s37-form-fields/) (M16-02)          | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 1; [RESULTS.md](s37-form-fields/RESULTS.md)     | Works (owner checked)             |
 | S38     | [`s38-stamps/`](s38-stamps/) (M16-03)                    | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 2; [RESULTS.md](s38-stamps/RESULTS.md)          | Works (waiting on the owner gate) |
+| S39     | [`s39-print-sheets/`](s39-print-sheets/) (M16-04)        | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 3; [RESULTS.md](s39-print-sheets/RESULTS.md)    | Works                             |
 
 ## Shared pieces (`shared/`)
 
@@ -96,6 +97,12 @@ npm run spike:s38
 node --import ./spikes/shared/ts-ext.ts spikes/s38-stamps/viewer-shots.ts <dir>   # Chrome's viewer
 node --import ./spikes/shared/ts-ext.ts spikes/s38-stamps/readback.ts <file.pdf>  # a copy saved elsewhere
 npx vitest run spikes/s38-stamps
+# S39 print sheets (M16-04): the sheet PDF (Size, Tile, Multiple, grayscale, Print what, layers,
+# encryption), speed on a 500-page contract and an A0 plan → test-results/s39-node.json, samples and
+# pictures in --out; needs qpdf; PDFJS_DIR adds pdf.js. Chromium's viewer and print → s39-browser.json
+npm run spike:s39 -- --out <dir>
+node --import ./spikes/shared/ts-ext.ts spikes/s39-print-sheets/browser.ts <dir>
+npx vitest run spikes/s39-print-sheets
 
 # S29 the overlay on screen and the vector overlay PDF (M12-04): PDFium directly, worker against
 # compositor; the vector overlay pack → spikes/s29-overlay/out/pack/ (PDFJS_DIR optional, see RESULTS.md)
