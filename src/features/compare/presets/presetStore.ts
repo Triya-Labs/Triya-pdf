@@ -98,6 +98,8 @@ export function overlaySettings(id: string): OverlayPreset {
     colB: hexOf(v.style.colB),
     sensitivity: d.sensitivity,
     minSize: d.minSize,
+    // A file from before 1.3.0 lists ungrouped as saved; its settings carried on group (M16-07).
+    group: d.group === 'none' ? 'normal' : d.group,
     zones: storeZones(d.zones, (pair) => sheets.findIndex((s) => s.pair === pair)),
   };
 }
@@ -138,7 +140,7 @@ export async function savePreset(c: Comparison, name: string): Promise<string | 
 
 /**
  * New comparison (M12-24, ADR-033): comparison `toId` starts with the settings
- * of `from`'s result (colours, sensitivity, minimum size and ignore zones, or
+ * of `from`'s result (colours, sensitivity, minimum size, Group nearby and ignore zones, or
  * the text comparison's colours and options), applied when it is compared.
  */
 export function carrySettings(from: Comparison, toId: string): void {
@@ -204,6 +206,7 @@ const DEFAULT_OVERLAY: OverlayPreset = {
   colB: hexOf(DEFAULT_STYLE.colB),
   sensitivity: DEFAULT_SETTINGS.sensitivity,
   minSize: 0,
+  group: 'normal',
   zones: [],
 };
 
@@ -231,7 +234,7 @@ export function applyPickedPreset(c: Comparison): void {
     const sheets = sheetsOfResult(c.id);
     updateDiff(c.id, (v) =>
       withZones(
-        { ...v, sensitivity: o.sensitivity, minSize: o.minSize },
+        { ...v, sensitivity: o.sensitivity, minSize: o.minSize, group: o.group },
         placeZones(o.zones, (k) => sheets[k]?.pair),
       ),
     );

@@ -68,7 +68,7 @@ export const MODULES: readonly { id: ModuleId; label: string; test: RegExp }[] =
   },
   {
     id: 'otherWorkers',
-    label: 'Storage, encoder and snap workers',
+    label: 'Storage, encoder, snap and compare workers',
     test: /^assets\/[\w-]+\.worker-[\w-]+\.js$/,
   },
   // M3-19 (ADR-015 d2): lazy-loaded by the Work worker for the CRS, background precache.

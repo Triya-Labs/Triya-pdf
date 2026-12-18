@@ -52,6 +52,17 @@ export function compareHandlers(store: CompareStore): Handlers<CompareApi> {
       ctx.throwIfAborted();
       return { rows: guard(() => store.sheetBand(cmpId, sheet, dpi, a, b, inkLevel, clip)) };
     },
+    planFine: ({ cmpId, sheet, exact }, ctx) => {
+      ctx.throwIfAborted();
+      return guard(() => store.planFine(cmpId, sheet, exact));
+    },
+    fineBand: ({ cmpId, sheet, window, a, b, clip }, ctx) => {
+      ctx.throwIfAborted();
+      guard(() => {
+        store.fineBand(cmpId, sheet, window, a, b, clip);
+      });
+      return null;
+    },
     pairPages: ({ cmpId, a, b, threshold }, ctx) => {
       const result = guard(() =>
         store.pairPages(cmpId, a, b, threshold, (done, total) => {
@@ -105,8 +116,8 @@ export function compareHandlers(store: CompareStore): Handlers<CompareApi> {
       ctx.throwIfAborted();
       return { words: guard(() => store.detectSheet(cmpId, sheet, a, b, place, scan, clip)) };
     },
-    differences: ({ cmpId, sheets, sensitivity, minSize }) =>
-      guard(() => store.differences(cmpId, sheets, sensitivity, minSize)),
+    differences: ({ cmpId, sheets, sensitivity, minSize, group }) =>
+      guard(() => store.differences(cmpId, sheets, sensitivity, minSize, group)),
     sheetFacts: ({ cmpId, sheet }) => guard(() => store.sheetFacts(cmpId, sheet)),
     summary: ({ cmpId }) => guard(() => store.summary(cmpId)),
     release: ({ cmpId }) => ({ freedBytes: store.release(cmpId) }),

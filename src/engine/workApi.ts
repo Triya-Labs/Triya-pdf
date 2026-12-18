@@ -832,6 +832,12 @@ export interface WorkApi {
       rows: number;
       place?: Affine;
       aliased?: boolean;
+      /**
+       * A window (the second look, M16-07): columns `left` … `left + cols − 1`
+       * only; the band's `width` is then `cols`.
+       */
+      left?: number;
+      cols?: number;
       /** Layer switches (D-59, Q24): drawn from a copy with these layers shown or hidden. */
       layers?: LayerStates;
     },

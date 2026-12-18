@@ -106,7 +106,7 @@ export interface OverlayOptions {
   vector: boolean;
   comments: OverlayView['comments'];
   layers: { A: Record<string, LayerStates>; B: Record<string, LayerStates> };
-  diff: Pick<DiffView, 'sensitivity' | 'minSize' | 'outlines'>;
+  diff: Pick<DiffView, 'sensitivity' | 'minSize' | 'group' | 'outlines'>;
 }
 
 /** The text view's settings kept in the file. */
@@ -139,7 +139,12 @@ export function overlayFields(
     vector: view.vector,
     comments: view.comments,
     layers: layersBySide(c, view),
-    diff: { sensitivity: diff.sensitivity, minSize: diff.minSize, outlines: diff.outlines },
+    diff: {
+      sensitivity: diff.sensitivity,
+      minSize: diff.minSize,
+      group: diff.group,
+      outlines: diff.outlines,
+    },
   };
   return {
     created,

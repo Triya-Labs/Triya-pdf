@@ -47,6 +47,12 @@ export interface DiffCells {
   inkA: number;
   inkB: number;
   ink: number;
+  /**
+   * Cells with ink on one side only at any distance, the 1 px ones too
+   * (M16-07, D-99): where the second, finer look goes on a sheet compared as
+   * is. Ascending; only while the sheet's second look is planned.
+   */
+  touched?: Uint32Array;
 }
 
 /** Bytes a sheet's cells hold (the Compare worker's memory account). */
@@ -100,14 +106,19 @@ export class DiffDetector {
   private inkB = 0;
   private ink = 0;
 
-  constructor(width: number, height: number, dpi: number, inkLevel: number) {
+  /** Cells with one-sided ink at any distance (a bit per cell). */
+  private touched: Uint8Array;
+
+  /** `cell` overrides the cell side (px): the finer look keeps the sheet's cells (M16-07). */
+  constructor(width: number, height: number, dpi: number, inkLevel: number, cell = cellPx(dpi)) {
     this.width = width;
     this.height = height;
     this.dpi = dpi;
     this.inkLevel = inkLevel;
-    this.cell = cellPx(dpi);
+    this.cell = cell;
     this.cols = Math.ceil(width / this.cell);
     this.cellRows = Math.ceil(height / this.cell);
+    this.touched = new Uint8Array(this.cols * this.cellRows);
   }
 
   get complete(): boolean {
@@ -117,6 +128,7 @@ export class DiffDetector {
   /** Bytes held now: the rows kept for the distance and the open cell rows. */
   get bytes(): number {
     return (
+      this.touched.byteLength +
       this.rows.size * 2 * this.width +
       this.open.size * this.cols * CELL_COUNTS * 2 +
       this.index.length * (4 + CELL_COUNTS * 2)
@@ -133,6 +145,7 @@ export class DiffDetector {
     this.inkA = 0;
     this.inkB = 0;
     this.ink = 0;
+    this.touched.fill(0);
   }
 
   add(a: RasterBand, b: RasterBand): void {
@@ -184,6 +197,7 @@ export class DiffDetector {
         const onA = row.da[x] === 0;
         const onB = row.db[x] === 0;
         if (onA === onB) continue;
+        this.touched[cy * this.cols + Math.floor(x / cell)] = 1;
         // The nearest ink of the other side, over the rows around.
         const other = onA ? 'db' : 'da';
         let best = row[other][x] ?? cap;
@@ -232,6 +246,8 @@ export class DiffDetector {
   /** The sheet's cells; throws before every row is in. */
   cells(): DiffCells {
     if (!this.complete) throw new Error('sheet incomplete');
+    const touched: number[] = [];
+    for (let i = 0; i < this.touched.length; i++) if (this.touched[i]) touched.push(i);
     // Cell rows were flushed in order, so the indexes ascend.
     return {
       dpi: this.dpi,
@@ -245,6 +261,7 @@ export class DiffDetector {
       inkA: this.inkA,
       inkB: this.inkB,
       ink: this.ink,
+      touched: Uint32Array.from(touched),
     };
   }
 }

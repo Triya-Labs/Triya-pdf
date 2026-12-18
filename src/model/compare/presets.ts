@@ -1,12 +1,12 @@
 // Named comparison presets (M12-21, D-58, Q35, ARCHITECTURE §7.16, §10.3):
 // the settings a reviewer uses again and again, saved from a result and
 // picked in the input window, kept on this device in IndexedDB. A PDF
-// overlay's preset holds its colours, the detection's sensitivity and
-// minimum size, and its ignore zones (a zone set inside the preset); a text
+// overlay's preset holds its colours, the detection's sensitivity,
+// minimum size and Group nearby (M16-07), and its ignore zones (a zone set inside the preset); a text
 // comparison's holds the mark colours and the header and renumbering
 // handling. Records are validated on the way in: storage is never trusted.
 // Pure.
-import { SENSITIVITIES, type Sensitivity } from './detect/entries';
+import { GROUPINGS, SENSITIVITIES, type Grouping, type Sensitivity } from './detect/entries';
 import { MAX_SET_NAME, MAX_SET_ZONES, zoneSetOf, type StoredZone } from './detect/zoneSets';
 import { MARK_COLOUR_KEYS, type MarkColours } from './textView';
 
@@ -17,6 +17,8 @@ export interface OverlayPreset {
   sensitivity: Sensitivity;
   /** Smallest difference listed, mm (0: every one). */
   minSize: number;
+  /** Group nearby (M16-07); a preset saved before 1.3.0 has none and takes the default. */
+  group: Exclude<Grouping, 'none'>;
   /** Ignore zones, for every sheet or one sheet by its number in the result. */
   zones: StoredZone[];
 }
@@ -37,6 +39,7 @@ export type ComparePreset = {
 
 /** Longest preset name kept (as a zone set's). */
 export const MAX_PRESET_NAME = MAX_SET_NAME;
+const DEFAULT_GROUP = 'normal' satisfies Grouping;
 /** Largest minimum size kept, mm. */
 const MAX_MIN_SIZE = 1000;
 
@@ -57,7 +60,8 @@ function overlayOf(v: unknown): OverlayPreset | null {
   // The zones are checked as a zone set's are (zoneSets.ts).
   const set = zoneSetOf({ id: 'preset', name: 'preset', zones: o.zones ?? [] });
   if (!set) return null;
-  return { colA, colB, sensitivity, minSize: min, zones: set.zones };
+  const group = GROUPINGS.find((g) => g === o.group) ?? DEFAULT_GROUP;
+  return { colA, colB, sensitivity, minSize: min, group, zones: set.zones };
 }
 
 function textOf(v: unknown): TextPreset | null {

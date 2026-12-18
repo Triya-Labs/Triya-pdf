@@ -54,6 +54,7 @@ const drawings: ComparePreset = {
     colB: '#0000ff',
     sensitivity: 'high',
     minSize: 2,
+    group: 'wide',
     zones: [
       { box: [0, 0, 50, 50], all: true },
       { box: [10, 10, 20, 20], all: false, sheet: 2 },
@@ -78,12 +79,12 @@ beforeEach(() => {
 });
 
 describe('a PDF overlay', () => {
-  it('saves its colours, sensitivity, minimum size and zones by sheet number', () => {
+  it('saves its colours, sensitivity, minimum size, Group nearby and zones by sheet number', () => {
     const id = 'cmp-save';
     paired(id);
     updateView(id, (v) => setColour(setColour(v, 'a', MAGENTA), 'b', BLUE));
     updateDiff(id, (v) =>
-      withZones({ ...v, sensitivity: 'low', minSize: 1 }, [
+      withZones({ ...v, sensitivity: 'low', minSize: 1, group: 'tight' }, [
         { pair: null, box: [1, 1, 9, 9] },
         { pair: 1, box: [2, 2, 8, 8] },
       ]),
@@ -93,6 +94,7 @@ describe('a PDF overlay', () => {
       colB: '#0000ff',
       sensitivity: 'low',
       minSize: 1,
+      group: 'tight',
       zones: [
         { box: [1, 1, 9, 9], all: true },
         // Pair 1 is the third sheet (the second row has no A page).
@@ -111,6 +113,7 @@ describe('a PDF overlay', () => {
     const d = diffView(c.id);
     expect(d.sensitivity).toBe('high');
     expect(d.minSize).toBe(2);
+    expect(d.group).toBe('wide');
     expect(d.zones.map((z) => [z.pair, z.box])).toEqual([
       [null, [0, 0, 50, 50]],
       [1, [10, 10, 20, 20]],
@@ -130,7 +133,12 @@ describe('a PDF overlay', () => {
     applyPickedPreset(c);
     expect(overlayView(c.id).style.colA).toEqual(RED);
     expect(overlayView(c.id).style.colB).toEqual(GREEN);
-    expect(diffView(c.id)).toMatchObject({ sensitivity: 'normal', minSize: 0, zones: [] });
+    expect(diffView(c.id)).toMatchObject({
+      sensitivity: 'normal',
+      minSize: 0,
+      group: 'normal',
+      zones: [],
+    });
   });
 
   it('does nothing when nothing was picked', () => {

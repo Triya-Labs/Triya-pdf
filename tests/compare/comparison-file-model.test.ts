@@ -189,7 +189,7 @@ describe('reopening restores', () => {
         lock: false,
         vector: true,
         layers: { A: { '1': { '12': false } }, B: { '0': { '7': true } } },
-        diff: { sensitivity: 'high', minSize: 2, outlines: false },
+        diff: { sensitivity: 'high', minSize: 2, group: 'wide', outlines: false },
       },
       ignoreZones: [
         { sheet: 2, rect: [1, 2, 30, 40] },
@@ -208,7 +208,12 @@ describe('reopening restores', () => {
     const r = overlayRestore(overlay, d);
     expect(r.view).toMatchObject({ thicken: true, layout: 'overlay', lock: false, vector: true });
     expect(r.view.layers).toEqual({ a2: { '12': false }, b1: { '7': true } });
-    expect(r.diff).toMatchObject({ sensitivity: 'high', minSize: 2, outlines: false });
+    expect(r.diff).toMatchObject({
+      sensitivity: 'high',
+      minSize: 2,
+      group: 'wide',
+      outlines: false,
+    });
     expect(r.diff.zones?.map((z) => [z.pair, z.box])).toEqual([
       [1, [1, 2, 30, 40]],
       [null, [0, 0, 10, 10]],
@@ -241,6 +246,15 @@ describe('reopening restores', () => {
     });
     expect(r.view.thicken).toBe(false);
     expect(r.diff.sensitivity).toBeUndefined();
+  });
+
+  it('a file saved before 1.3.0 lists its differences ungrouped, as saved (M16-07)', () => {
+    const r = overlayRestore(overlay, {
+      ...base(),
+      options: { diff: { sensitivity: 'normal', minSize: 0, outlines: true } },
+      checked: ['0|12:30'],
+    });
+    expect(r.diff).toMatchObject({ group: 'none', checked: ['0|12:30'] });
   });
 
   it('a text comparison’s switches, colours and ticks', () => {

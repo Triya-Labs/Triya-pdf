@@ -39,6 +39,11 @@ describe('presetOf: a stored record', () => {
     expect(p?.type === 'overlay' && p.overlay.zones).toHaveLength(2);
   });
 
+  it('gives a preset saved before 1.3.0 the default Group nearby (M16-07)', () => {
+    const p = presetOf(overlay);
+    expect(p?.type === 'overlay' && p.overlay.group).toBe('normal');
+  });
+
   it('keeps a valid text preset', () => {
     expect(presetOf(text)).toEqual(text);
   });
@@ -86,6 +91,7 @@ describe('namedPreset: saving from a result', () => {
       colB: '#00ff00',
       sensitivity: 'normal' as const,
       minSize: 0,
+      group: 'wide' as const,
       zones: [],
     },
   };

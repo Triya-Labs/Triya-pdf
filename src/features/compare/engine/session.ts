@@ -73,7 +73,7 @@ import {
 import type { TextComparison } from '../../../model/compare/text/match';
 import { layerKey, type LayerStates } from '../../../workers/shared/layerCopy';
 import type { Box } from '../../../model/compare/detect/textDiff';
-import type { Sensitivity, SheetDiff } from '../../../model/compare/detect/entries';
+import type { Grouping, Sensitivity, SheetDiff } from '../../../model/compare/detect/entries';
 import { INK_LEVEL, SCAN_INK_LEVEL } from '../../../model/compare/detect/detector';
 import { CompareQueue, type QueueProgress, type QueueTask } from './jobQueue';
 
@@ -106,6 +106,13 @@ export interface SidePage {
 }
 
 /** A side's pages: each file's pages one after the other. */
+/** Pixels a second-look band holds at most (M16-07). */
+const FINE_BAND_PIXELS = 4_000_000;
+
+/** A placement that draws A with no transform: both rasters on the same pixel grid. */
+const isIdentity = (m: Affine): boolean =>
+  m.every((v, i) => Math.abs(v - (IDENTITY[i] ?? 0)) < 1e-9);
+
 export function sidePages(input: CompareInput): SidePage[] {
   const out: SidePage[] = [];
   input.files.forEach((f, file) => {
@@ -731,7 +738,7 @@ export class CompareSession {
   /** The differences of the sheets detected so far, at the settings given (D-61, Q22). */
   async differences(
     sheets: { sheet: number; zones: Box[] }[],
-    settings: { sensitivity: Sensitivity; minSize: number },
+    settings: { sensitivity: Sensitivity; minSize: number; group?: Grouping },
   ): Promise<{ sheet: number; diff: SheetDiff }[]> {
     const want = sheets.filter((s) => this.detected.has(s.sheet));
     if (this.closed || want.length === 0) return [];
@@ -959,6 +966,49 @@ export class CompareSession {
         { cmpId: this.id, sheet, dpi, a, b, inkLevel, ...(clip ? { clip } : {}) },
         { signal, transfer: [a.data.buffer as ArrayBuffer, b.data.buffer as ArrayBuffer] },
       ).promise;
+    }
+    // The second look (M16-07, D-99): where ink differs, both drawn again at twice the
+    // resolution in small windows. Not on scans (paper noise keeps the first look's tolerance).
+    if (!scan) {
+      const plan = await this.opts.compare.call(
+        'planFine',
+        { cmpId: this.id, sheet, exact: isIdentity(place) },
+        { signal },
+      ).promise;
+      for (const [w, win] of plan.windows.entries()) {
+        const step = Math.max(
+          1,
+          Math.min(this.opts.bandRows ?? BAND_ROWS, Math.floor(FINE_BAND_PIXELS / win.cols)),
+        );
+        for (let top = win.top; top < win.top + win.rows; top += step) {
+          const req = {
+            dpi: plan.dpi,
+            width: plan.width,
+            height: plan.height,
+            top,
+            rows: Math.min(step, win.top + win.rows - top),
+            left: win.left,
+            cols: win.cols,
+          };
+          const ja = this.opts.work.run(
+            'compareRaster',
+            { docId: pa.docId, pageIndex: pa.page, ...req, place, ...(la ? { layers: la } : {}) },
+            { signal },
+          );
+          const jb = this.opts.work.run(
+            'compareRaster',
+            { docId: pb.docId, pageIndex: pb.page, ...req, ...(lb ? { layers: lb } : {}) },
+            { signal },
+          );
+          const [a, b] = await Promise.all([ja.promise, jb.promise]);
+          if ((this.placeRev.get(sheet) ?? 0) !== rev) return;
+          await this.opts.compare.call(
+            'fineBand',
+            { cmpId: this.id, sheet, window: w, a, b, ...(clip ? { clip } : {}) },
+            { signal, transfer: [a.data.buffer as ArrayBuffer, b.data.buffer as ArrayBuffer] },
+          ).promise;
+        }
+      }
     }
     // Detection (M12-14, D-61): the counts are kept, and the text layer compares the words.
     await this.opts.compare.call(

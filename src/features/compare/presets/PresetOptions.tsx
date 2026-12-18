@@ -7,6 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { recordError } from '../../../app/diagnostics';
 import { format, msg, type MessageKey } from '../../../i18n';
 import type { Sensitivity } from '../../../model/compare/detect/entries';
+import { GROUP_SHORT } from '../diff/groupLabels';
 import { presetsFor, type ComparePreset } from '../../../model/compare/presets';
 import { IconButton } from '../../../ui/components';
 import type { Comparison } from '../model';
@@ -43,6 +44,7 @@ function summaryOf(t: TFunction, p: ComparePreset): string {
       o.minSize === 0
         ? t('compare.diff.minSize_off')
         : t('compare.diff.minSize_mm', { size: format.number(o.minSize, 1) }),
+    group: t(GROUP_SHORT[o.group]),
     zones: format.number(o.zones.length),
   });
 }
