@@ -2033,6 +2033,7 @@
           "list": [
             "Under <b>Filters</b>, <b>Sensitivity</b>: Low ignores small shifts, High finds the smallest changes.",
             "Under <b>Filters</b>, <b>Minimum size</b> leaves out changes smaller than a size you choose.",
+            "Under <b>Filters</b>, <b>Group nearby</b> joins changes that are close together into one outline and one entry, such as the digits of a changed number: Tight, Normal (about one text height apart) or Wide. Ticking a joined entry ticks all its changes.",
             "<b>Ignore zones</b>, in the left pane, leave areas out, such as a title block or a revision table: choose <b>Draw a zone</b> and drag on the overlay, or type the zone in millimetres. A zone applies to this sheet or to all sheets. <b>Save as set</b> keeps the zones under a name for other comparisons."
           ]
         },

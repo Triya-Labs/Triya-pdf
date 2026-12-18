@@ -120,6 +120,8 @@ export interface InkRequest {
   /** First row and number of rows to render. */
   top: number;
   rows: number;
+  /** First column (a window of the frame, M16-07); `width` is then the window's. */
+  left?: number;
   /** Displayed page (pt) → output frame (pt); default identity. */
   place?: Affine;
   /** Anti-aliasing off (thin lines stay one whole pixel). */
@@ -146,6 +148,7 @@ export function renderInk(mod: WrappedPdfiumModule, page: number, r: InkRequest)
   try {
     rawCall(mod, 'FPDFBitmap_FillRect', bmp, 0, 0, r.width, r.rows, WHITE);
     const m = place.map((v) => v * r.scale);
+    m[4] = (m[4] ?? 0) - (r.left ?? 0);
     m[5] = (m[5] ?? 0) - r.top;
     const f = heap.HEAPF32;
     for (let i = 0; i < 6; i++) f[(mPtr >> 2) + i] = m[i] ?? 0;
@@ -188,6 +191,12 @@ export interface BandRequest {
   /** This page's displayed space → the frame (pt). */
   place?: Affine;
   aliased?: boolean;
+  /**
+   * A window of the frame (the second look, M16-07): columns `left` …
+   * `left + cols − 1` only. The band's `width` is then `cols`.
+   */
+  left?: number;
+  cols?: number;
 }
 
 /** Only the plain fields cross the worker boundary. */
@@ -212,28 +221,34 @@ export async function analysisBand(
   between: () => Promise<void>,
   subRows = 256,
 ): Promise<RasterBand> {
-  if (req.width > MAX_RASTER_SIDE || req.height > MAX_RASTER_SIDE)
+  const left = Math.max(0, Math.min(req.width, Math.floor(req.left ?? 0)));
+  const width =
+    req.cols === undefined
+      ? req.width
+      : Math.max(0, Math.min(req.width - left, Math.floor(req.cols)));
+  if (width > MAX_RASTER_SIDE || (req.cols === undefined && req.height > MAX_RASTER_SIDE))
     throw new RpcError('compare-raster-size', 'The analysis raster is too large');
   const top = Math.max(0, Math.min(req.height, Math.floor(req.top)));
   const rows = Math.max(0, Math.min(req.height - top, Math.floor(req.rows)));
-  if (req.width * rows > MAX_BAND_PIXELS)
+  if (width * rows > MAX_BAND_PIXELS)
     throw new RpcError('compare-raster-size', 'The analysis band is too large');
-  const data = new Uint8Array(req.width * rows);
+  const data = new Uint8Array(width * rows);
   for (let done = 0; done < rows; done += subRows) {
     const n = Math.min(subRows, rows - done);
     const part = renderInk(mod, page, {
       turn,
       scale: req.dpi / 72,
-      width: req.width,
+      width,
       top: top + done,
       rows: n,
+      ...(left ? { left } : {}),
       ...(req.place ? { place: req.place } : {}),
       ...(req.aliased ? { aliased: true } : {}),
     });
-    data.set(part, done * req.width);
+    data.set(part, done * width);
     if (done + n < rows) await between();
   }
-  return { width: req.width, height: req.height, top, rows, data };
+  return { width, height: req.height, top, rows, data };
 }
 
 /**

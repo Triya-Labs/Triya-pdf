@@ -15,9 +15,12 @@ import { format, msg, type MessageKey } from '../../../i18n';
 import {
   DIFF_KINDS,
   DIFF_TYPES,
+  GROUPINGS,
+  NO_GROUPING,
   SENSITIVITIES,
   type DiffKind,
   type DiffType,
+  type Grouping,
   type Sensitivity,
 } from '../../../model/compare/detect/entries';
 import { Button, DropdownMenu, IconButton, ToggleButton } from '../../../ui/components';
@@ -25,6 +28,7 @@ import { announceTransfer } from '../../annotate/transfer/transferAnnounce';
 import { goSheet, updateView, type Sheet } from '../overlay/overlayState';
 import { focusOverlay } from '../review/overlayFocus';
 import {
+  checkedIds,
   countEntries,
   scopedEntries,
   shownEntries,
@@ -35,6 +39,7 @@ import {
   type ShownEntry,
 } from './diffState';
 import { makeClouds } from './makeClouds';
+import { GROUP_LABEL, GROUP_SHORT } from './groupLabels';
 import { ChevronDown12Regular } from '@fluentui/react-icons/svg/chevron-down';
 import { ChevronRight12Regular } from '@fluentui/react-icons/svg/chevron-right';
 import { NEXT_DIFFERENCE_KEY, PREV_DIFFERENCE_KEYS } from '../../../app/keys/windowKeys';
@@ -53,6 +58,9 @@ const CLOUD_ITEMS = { selected: 'selected', shown: 'shown' } as const;
 const OVERSCAN = 8;
 /** One row's height (CSS px); only the rows in view are drawn. */
 const DIFF_ROW_HEIGHT = 60;
+
+/** Group nearby's choices with Off, for a comparison file saved before 1.3.0 (M16-07). */
+const WITH_OFF: readonly Grouping[] = [NO_GROUPING, ...GROUPINGS];
 
 /** Minimum sizes offered (mm; 0 = every difference). */
 const MIN_SIZES = [0, 0.5, 1, 2, 5, 10] as const;
@@ -110,6 +118,7 @@ export function DiffPane({
   const listId = useId();
   const sensId = useId();
   const minId = useId();
+  const groupId = useId();
   const filtersId = useId();
   const scopeId = useId();
   // Sensitivity and Minimum size fold under Filters (M12-25).
@@ -122,7 +131,7 @@ export function DiffPane({
   const scoped = useMemo(() => scopedEntries(view, sheets, current), [view, sheets, current]);
   const shown = useMemo(() => shownEntries(view, sheets, current), [view, sheets, current]);
   const counts = useMemo(() => countEntries(scoped), [scoped]);
-  const checked = useMemo(() => new Set(view.checked), [view.checked]);
+  const checked = useMemo(() => checkedIds(view), [view]);
   const paired = sheets.filter((s) => s.pair !== null);
   const detected = paired.filter((s) => s.pair !== null && view.results[s.pair]).length;
 
@@ -295,6 +304,7 @@ export function DiffPane({
                   view.minSize === 0
                     ? t('compare.diff.minSize_off')
                     : t('compare.diff.minSize_mm', { size: format.number(view.minSize, 1) }),
+                group: t('compare.diff.groupFold', { group: t(GROUP_SHORT[view.group]) }),
               })}
             </span>
           )}
@@ -341,6 +351,28 @@ export function DiffPane({
                     {mm === 0
                       ? t('compare.diff.minSize_off')
                       : t('compare.diff.minSize_mm', { size: format.number(mm, 1) })}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="overlay-diff-field overlay-diff-field-wide">
+              <label htmlFor={groupId} className="ui-field-label">
+                {t('compare.diff.group')}
+              </label>
+              <select
+                id={groupId}
+                className="ui-field-input"
+                data-testid="diff-group"
+                value={view.group}
+                onChange={(e) => {
+                  const g = e.currentTarget.value as Grouping;
+                  updateDiff(id, (v) => ({ ...v, group: g }));
+                }}
+              >
+                {/* Off only for a comparison file from before 1.3.0, which keeps its entries. */}
+                {(view.group === 'none' ? WITH_OFF : GROUPINGS).map((g) => (
+                  <option key={g} value={g}>
+                    {t(GROUP_LABEL[g])}
                   </option>
                 ))}
               </select>

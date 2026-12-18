@@ -114,13 +114,17 @@ fields they do not know; a `version` higher than theirs is refused with a plain 
   // overlay: pages before the first sheet (an optional summary page, M12-21); 0 when absent
   "leadingPages": 0,
   // overlay: { style, thicken, layout, lock, vector, comments, layers: { A: { "<file index>":
-  //   { "<OCG object number>": shown } }, B: … }, diff: { sensitivity, minSize, outlines } }
+  //   { "<OCG object number>": shown } }, B: … }, diff: { sensitivity, minSize, group, outlines } }
+  //   group (1.3.0, M16-07): "tight" | "normal" | "wide"; absent in older files, which then
+  //   list their differences ungrouped as they were saved ("none")
   // text: { run: { headersFooters, renumbering, bands, ocr }, colours, sync }
   "options": {},
   // overlay: { "sheet": 1-based compared sheet, or null for every sheet, "rect": [x0, y0, x1, y1] }
   // in the sheet's frame (B's displayed page, pt)
   "ignoreZones": [],
   "checked": [], // ticks in the list: overlay "<sheet>|<difference key>", text the change keys
+  // (overlay, 1.3.0: a grouped difference is ticked as the keys of its parts, so ticks hold
+  // whatever Group nearby is set to)
   "closeOut": [
     // D-62: the old revision's comments and their outcome (also written into A as status
     // Completed plus a reply)

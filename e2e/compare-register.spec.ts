@@ -63,7 +63,8 @@ test('pair 01: the change register lists what the list shows, in Excel and CSV @
   await noSavePicker(page);
   await overlayOf(page, '01');
   const all = await listed(page);
-  expect(all).toBeGreaterThan(20);
+  // Grouped (Group nearby, Normal): the flange's drawn changes are one entry, 31 ungrouped.
+  expect(all).toBeGreaterThan(10);
 
   await openRegister(page);
   const d = registerDialog(page);
@@ -143,7 +144,7 @@ test('a preset saved from a result is picked in a new comparison’s Options and
   await toggle.click();
   await page.getByTestId('compare-preset').selectOption({ label: 'Flanges' });
   await expect(page.getByTestId('compare-preset-summary')).toHaveText(
-    /Sensitivity: High · Minimum size: 1 mm · Ignore zones: 0/,
+    /Sensitivity: High · Minimum size: 1 mm · Group nearby: Normal · Ignore zones: 0/,
   );
   const input = page.getByTestId('compare-input');
   const axe = await new AxeBuilder({ page }).include('[data-testid="compare-input"]').analyze();
@@ -183,7 +184,7 @@ test('New comparison carries the result’s settings into a new tab (M12-24)', a
   await expect(toggle).toContainText('Settings of the earlier result');
   await toggle.click();
   await expect(page.getByTestId('compare-preset-summary')).toHaveText(
-    /Sensitivity: High · Minimum size: 1 mm · Ignore zones: 0/,
+    /Sensitivity: High · Minimum size: 1 mm · Group nearby: Normal · Ignore zones: 0/,
   );
   await expect(page.getByRole('button', { name: 'Delete preset' })).toBeDisabled();
   await input.getByRole('button', { name: 'Compare', exact: true }).click();

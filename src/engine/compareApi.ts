@@ -12,7 +12,8 @@ import type { PairingResult } from '../model/compare/pairing';
 import type { AreaPair } from '../model/compare/area';
 import type { TextComparison } from '../model/compare/text/match';
 import type { Box } from '../model/compare/detect/textDiff';
-import type { Sensitivity, SheetDiff } from '../model/compare/detect/entries';
+import type { Grouping, Sensitivity, SheetDiff } from '../model/compare/detect/entries';
+import type { FinePlan } from '../model/compare/detect/fine';
 import type { MethodSpec } from './protocol';
 
 /**
@@ -167,6 +168,30 @@ export interface CompareApi {
     { rows: number }
   >;
   /**
+   * Plans a sheet's second look (M16-07, D-99) once its bands are in: the
+   * windows to draw again at twice the resolution (`exact`: A is drawn with
+   * no transform, so every cell with one-sided ink is looked at; otherwise
+   * only cells with ink 2 px from the other side's). Scans get none.
+   */
+  planFine: MethodSpec<{ cmpId: string; sheet: number; exact: boolean }, FinePlan>;
+  /**
+   * Rows of a second-look window (`window`, an index of the plan), both
+   * rasters at the plan's resolution, the window's columns only: folded into
+   * the sheet's fine counts, then dropped.
+   */
+  fineBand: MethodSpec<
+    {
+      cmpId: string;
+      sheet: number;
+      window: number;
+      a: RasterBand;
+      b: RasterBand;
+      /** An area comparison's region (O1), as for `sheetBand`. */
+      clip?: number[];
+    },
+    null
+  >;
+  /**
    * Pairs the pages of A and B (M12-09, D-60) on the signatures put so far
    * (keyed by side page): similarity, then the order-keeping assignment.
    * The similarity matrix comes back by transfer for the pairing table.
@@ -262,6 +287,8 @@ export interface CompareApi {
       sensitivity: Sensitivity;
       /** Smallest difference kept: its larger side in pt (0: all). */
       minSize: number;
+      /** Group nearby (M16-07, Q25); default normal. */
+      group?: Grouping;
     },
     { sheet: number; diff: SheetDiff }[]
   >;

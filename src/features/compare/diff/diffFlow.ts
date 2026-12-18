@@ -1,7 +1,7 @@
 // Differences of an overlay comparison as they come (M12-14, D-61): each
 // sheet's differences are asked for as soon as its detection ends, and every
 // detected sheet's again when a setting changes (sensitivity, minimum size,
-// ignore zones): the Compare worker applies them to the counts it keeps, so
+// Group nearby, ignore zones): the Compare worker applies them to the counts it keeps, so
 // nothing is drawn again (Q22, rule 1). An answer for settings changed since
 // is dropped.
 import { isAbortError } from '../../../engine/errors';
@@ -20,7 +20,7 @@ export function watchDifferences(id: string, session: CompareSession): () => voi
     session
       .differences(
         sheets.map((sheet) => ({ sheet, zones: zonesOf(v, sheet) })),
-        { sensitivity: v.sensitivity, minSize: mmToPt(v.minSize) },
+        { sensitivity: v.sensitivity, minSize: mmToPt(v.minSize), group: v.group },
       )
       .then(
         (res) => {

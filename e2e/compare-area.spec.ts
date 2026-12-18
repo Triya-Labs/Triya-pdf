@@ -56,7 +56,8 @@ test.describe('compare an area', () => {
     await overlayOf(page, '01');
     await skipReviewerPrompt(page);
     const whole = await detected(page);
-    expect(whole).toBeGreaterThan(20);
+    // Grouped (Group nearby, Normal): the flange's drawn changes are one entry, 31 ungrouped.
+    expect(whole).toBeGreaterThan(10);
 
     await unfold(page, 'area');
     // Draw on Document A: B is next.

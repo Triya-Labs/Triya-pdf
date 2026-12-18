@@ -182,7 +182,9 @@ test.describe('room to work', () => {
     await expect(pane.getByText('Drawing', { exact: true })).toBeVisible();
     await expect(pane.getByText(/Geometry/)).toHaveCount(0);
     await expect(page.getByTestId('diff-sensitivity')).toHaveCount(0);
-    await expect(page.getByTestId('diff-filters-summary')).toHaveText('Normal · Any size');
+    await expect(page.getByTestId('diff-filters-summary')).toHaveText(
+      'Normal · Any size · Group nearby: Normal',
+    );
     await page.getByTestId('diff-filters').click();
     await expect(page.getByTestId('diff-sensitivity')).toBeVisible();
     await expect(page.getByTestId('diff-min-size')).toBeVisible();

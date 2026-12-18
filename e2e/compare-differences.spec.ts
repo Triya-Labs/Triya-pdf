@@ -45,8 +45,9 @@ test.describe('differences on drawings', () => {
   }) => {
     await overlayOf(page, '01');
     const total = await detected(page, 1);
-    // S28 found every manifest change; the flange has more than twenty.
-    expect(total).toBeGreaterThan(20);
+    // S28 found every manifest change, more than twenty on the flange; Group nearby (Normal)
+    // makes the flange's drawn changes one entry (M16-07), and the words stay their own.
+    expect(total).toBeGreaterThan(10);
     // Only the rows in view are drawn: a search brings an entry in.
     await searchFor(page, 'Ø128.0');
     await expect(pane(page).getByRole('option', { name: /Ø120\.0 → Ø128\.0/ })).toHaveCount(1);
@@ -115,10 +116,13 @@ test.describe('differences on drawings', () => {
     expect(big).toBeLessThan(normal);
     await page.getByTestId('diff-min-size').selectOption('0');
     await expect(count(page)).toHaveAttribute('data-count', String(normal));
-    // Sensitivity changes what counts as moved.
+    // Sensitivity changes what counts as moved: the share of the sheet changed.
+    const sheetDiff = page.getByTestId('sheet-diff').first();
+    const before = (await sheetDiff.textContent()) ?? '';
     await page.getByTestId('diff-sensitivity').selectOption('high');
-    await expect.poll(() => count(page).getAttribute('data-count')).not.toBe(String(normal));
+    await expect(sheetDiff).not.toHaveText(before);
     await page.getByTestId('diff-sensitivity').selectOption('normal');
+    await expect(sheetDiff).toHaveText(before);
     await expect(count(page)).toHaveAttribute('data-count', String(normal));
 
     // An ignore zone over the title block and revision table (the bottom of the A3 sheet),

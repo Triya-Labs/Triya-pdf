@@ -349,6 +349,49 @@ pictures on the first page's paper size. Since Edge 156 Edge's viewer uses a new
 - **M16-11:** Tile and Multiple from the same layout; labels outside WinAnsi in a shipped font.
 - **M16-12:** the comment list is appended as more sheets by the same builder.
 
+## Amendment 4 — S40: small marks in the overlay (M16-07, 2026-12-18)
+
+- **Status:** **Accepted** on the agent side (no owner gate in the plan); the small-change pairs
+  are part of the final hand check.
+- **Evidence:** [spikes/s40-small-marks/RESULTS.md](../../spikes/s40-small-marks/RESULTS.md); the
+  corpus's new pairs 20 (a schedule with a changed digit, decimal point and minus sign at 1.8, 2.5
+  and 3.5 mm, as text, as curves and re-plotted, and two control sheets) and 21 (the same as a
+  scan); `tests/compare/detect-corpus.test.ts` and `tests/compare/detect-small.test.ts`.
+
+**Findings.** 1.2.0 found 18 of 24 seeded changes drawn as curves at Normal (22 at High): a changed
+digit mostly covers the old one, and a decimal point or minus sign sits within 2 px of its
+neighbours at 150 dpi. The whole sheet at 300 dpi finds them all but takes 2.5 to 4 times as long
+and adds entries that are not changes at High. Matching ink blobs finds them all but reports a
+drawing plotted at another scale (pair 15) as 1,354 changes. Comparing the pages' paths would read
+hidden, clipped and re-cut paths as changes and misses real text. A second look at 300 dpi only
+where the first look saw one-sided ink finds all 72 seeds (re-plotted sheet included), the
+controls report nothing, every 1.2.0 entry of the 21 overlay pairs stays with its key, and the
+§12 targets hold (typical sheet 0.25 to 1.33 s listed, first sheet at most 0.56 s, in the app).
+
+**Decisions (D-99 detail):**
+
+1. **Second look.** After a sheet's bands, the Compare worker plans windows: on a sheet compared
+   as is, every cell with one-sided ink at any distance; on an aligned sheet, cells with ink 2 px
+   or more from the other side's; never the cells of regions Normal already lists or the cells
+   next to them; never on scans. Candidates within 2 cells share a window, a window is drawn one
+   cell wider, band by band (at most 4 Mpx), by `compareRaster` with `left` and `cols`, and counted
+   by the same detector with 3 pt cells at twice the resolution. The counts are kept with the
+   first look's; settings stay live.
+2. **Rule.** Normal 2 px and High 1 px of the second look (half and a quarter of the first look's
+   distance); Low keeps the first look. A second-look region needs 6 of its pixels, is listed as a
+   drawing change, and is dropped within 3 pt of a first-look entry, so first-look entries and
+   their keys are as in 1.2.0.
+3. **Group nearby** (Tight 0.5, Normal 1, Wide 2 text heights; default Normal): entries whose boxes
+   are closer than that many of the larger text height join into one entry (box, words in reading
+   order, kind, key of its first part with "+n") that names its parts. Text height: the words';
+   else the tallest glyph-like ink the second look saw at the change; else its smaller side;
+   2 to 10 pt. The minimum size applies after. The list, outlines, vector overlay, change
+   register and cloud comments follow the entries.
+4. **Ticks** are kept by the parts' keys: a collated entry is ticked when every part is; ticking
+   it ticks all. **Presets** keep Group nearby (Normal for one saved before 1.3.0). **The
+   comparison file** keeps it in `options.diff.group`; a file without it (before 1.3.0) opens
+   ungrouped ("Off (as saved)", offered only then), so its entries and ticks are as saved.
+
 ## Amendment 5 — Ribbon tab order (2026-12-18)
 
 Numbered after the four amendments that spikes S37 to S40 record.

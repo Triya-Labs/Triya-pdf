@@ -30,7 +30,14 @@ import {
 } from '../../../storage/fileAccess';
 import { csvCell } from '../../crs/csv';
 import { workClient } from '../../view/host';
-import { diffStore, diffView, scopedEntries, shownEntries } from '../diff/diffState';
+import {
+  checkedIds as diffChecked,
+  diffStore,
+  diffView,
+  scopedEntries,
+  shownEntries,
+} from '../diff/diffState';
+import { GROUP_SHORT } from '../diff/groupLabels';
 import { baseName, documentsOf, type Comparison } from '../model';
 import { overlayStore, overlayView, sheetsOf, type Sheet } from '../overlay/overlayState';
 import { pairingStore } from '../pairingFlow';
@@ -236,7 +243,7 @@ async function rowsOf(c: Comparison, signal: AbortSignal): Promise<string[][]> {
     const v = diffView(c.id);
     const current = Math.min(overlayView(c.id).sheet, Math.max(0, sheets.length - 1));
     const shown = shownEntries(v, sheets, current);
-    const checked = new Set(v.checked);
+    const checked = diffChecked(v);
     const files: RegisterSheet[] = sheets.map((s) => ({
       a: s.a ? { file: s.a.file, page: s.a.page } : null,
       b: s.b ? { file: s.b.file, page: s.b.page } : null,
@@ -290,6 +297,7 @@ function headerOf(c: Comparison, count: RegisterCount): [string, string][] {
           v.minSize === 0
             ? t('compare.diff.minSize_off')
             : t('compare.diff.minSize_mm', { size: format.number(v.minSize, 1) }),
+        group: t(GROUP_SHORT[v.group]),
         zones: format.number(v.zones.length),
       }),
     ]);

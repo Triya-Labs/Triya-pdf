@@ -301,7 +301,8 @@ export function inRegion(poly: readonly number[], x: number, y: number): boolean
 
 /**
  * Leaves only the region's ink in rows of a frame raster at `dpi` (each pixel
- * by its centre): what is outside is paper. `top` is the band's first row.
+ * by its centre): what is outside is paper. `top` is the band's first row;
+ * `left` its first column when the band is a window (M16-07).
  */
 export function maskRows(
   data: Uint8Array,
@@ -310,6 +311,7 @@ export function maskRows(
   rows: number,
   dpi: number,
   poly: readonly number[],
+  left = 0,
 ): void {
   const k = 72 / dpi;
   for (let r = 0; r < rows; r++) {
@@ -320,8 +322,8 @@ export function maskRows(
       continue;
     }
     // Pixel x is inside when its centre (x + 0.5) k is within the span.
-    const from = Math.max(0, Math.min(width, Math.ceil(span[0] / k - 0.5)));
-    const to = Math.max(from, Math.min(width, Math.floor(span[1] / k - 0.5) + 1));
+    const from = Math.max(0, Math.min(width, Math.ceil(span[0] / k - 0.5) - left));
+    const to = Math.max(from, Math.min(width, Math.floor(span[1] / k - 0.5) + 1 - left));
     data.fill(0, off, off + from);
     data.fill(0, off + to, off + width);
   }

@@ -1,5 +1,5 @@
 // The differences of an overlay comparison (M12-14, D-61, ARCHITECTURE
-// §7.16): the settings (sensitivity, minimum size, ignore zones), the list's
+// §7.16): the settings (sensitivity, minimum size, Group nearby, ignore zones), the list's
 // filters, the checked ticks and the entry in use, and each sheet's
 // differences as the Compare worker gives them at those settings. Pure
 // transitions plus one small store per comparison, apart from the overlay
@@ -11,6 +11,7 @@ import {
   type DiffEntry,
   type DiffKind,
   type DiffType,
+  type Grouping,
   type Sensitivity,
   type SheetDiff,
 } from '../../../model/compare/detect/entries';
@@ -43,6 +44,8 @@ export interface DiffView {
   sensitivity: Sensitivity;
   /** Smallest difference shown: its larger side in mm (0: all). */
   minSize: number;
+  /** Group nearby (M16-07, Q25): changes this close become one entry; 'none' for files before 1.3.0. */
+  group: Grouping;
   /** Thin outlines of the differences on the overlay (view only). */
   outlines: boolean;
   zones: IgnoreZone[];
@@ -50,7 +53,10 @@ export interface DiffView {
   drawing: boolean;
   zoneScope: 'sheet' | 'all';
   filter: DiffFilter;
-  /** Entry ids (`pair|key`) ticked as checked. */
+  /**
+   * Entry ids (`pair|key`) ticked as checked. A collated entry's tick is
+   * kept as its parts' ids, so ticks hold whatever Group nearby is set to.
+   */
   checked: string[];
   /** The entry in use. */
   selected: string | null;
@@ -67,6 +73,7 @@ export const DEFAULT_DIFF: DiffView = {
   pane: true,
   sensitivity: 'normal',
   minSize: 0,
+  group: 'normal',
   outlines: true,
   zones: [],
   drawing: false,
@@ -97,7 +104,25 @@ export const zonesOf = (v: DiffView, pair: number): Box[] =>
 
 /** What the worker's result depends on: a change here asks for the differences again. */
 export const settingsKey = (v: DiffView): string =>
-  JSON.stringify([v.sensitivity, v.minSize, v.zones]);
+  JSON.stringify([v.sensitivity, v.minSize, v.group, v.zones]);
+
+/** The ids an entry's tick is kept by: its parts' (a collated entry) or its own. */
+export const partIds = (pair: number, e: DiffEntry): string[] =>
+  (e.parts ?? [e.key]).map((k) => entryId(pair, k));
+
+/** Whether an entry is ticked: a collated entry only when every part is (Q25). */
+export const isChecked = (checked: ReadonlySet<string>, pair: number, e: DiffEntry): boolean =>
+  partIds(pair, e).every((id) => checked.has(id));
+
+/** The ids of the entries ticked, as listed now (collated entries included). */
+export function checkedIds(v: DiffView): Set<string> {
+  const out = new Set(v.checked);
+  if (!out.size) return out;
+  for (const [pair, r] of Object.entries(v.results))
+    for (const e of r.entries)
+      if (e.parts && isChecked(out, Number(pair), e)) out.add(entryId(Number(pair), e.key));
+  return out;
+}
 
 /** An entry as the list shows it: its sheet (index in the result) and compared pair. */
 export interface ShownEntry {
@@ -127,7 +152,7 @@ export function scopedEntries(
 /** The entries the list shows: in scope, of the kinds and types switched on, matching the search. */
 export function shownEntries(v: DiffView, sheets: readonly Sheet[], current: number): ShownEntry[] {
   const q = v.filter.query.trim().toLocaleLowerCase();
-  const checked = new Set(v.checked);
+  const checked = checkedIds(v);
   return scopedEntries(v, sheets, current).filter(
     ({ id, entry: e }) =>
       v.filter.kinds[e.kind] &&
@@ -176,7 +201,7 @@ export function sheetState(v: DiffView, s: Sheet): SheetState | null {
   if (r.entries.length === 0) return { status: 'unchanged', percent: r.percent };
   const checked = new Set(v.checked);
   const pair = s.pair;
-  const done = r.entries.every((e) => checked.has(entryId(pair, e.key)));
+  const done = r.entries.every((e) => isChecked(checked, pair, e));
   return { status: done ? 'done' : 'changed', count: r.entries.length, percent: r.percent };
 }
 
@@ -192,10 +217,20 @@ export function sheetOrder(v: DiffView, sheets: readonly Sheet[]): number[] {
   return order.sort((p, q) => pct(q) - pct(p) || p - q);
 }
 
-export const toggleChecked = (v: DiffView, id: string): DiffView => ({
-  ...v,
-  checked: v.checked.includes(id) ? v.checked.filter((k) => k !== id) : [...v.checked, id],
-});
+/** Ticks or unticks an entry by its id; a collated entry's parts all together. */
+export function toggleChecked(v: DiffView, id: string): DiffView {
+  const sep = id.indexOf('|');
+  const pair = Number(id.slice(0, sep));
+  const key = id.slice(sep + 1);
+  const e = v.results[pair]?.entries.find((x) => x.key === key);
+  const ids = e ? partIds(pair, e) : [id];
+  const had = new Set(v.checked);
+  if (ids.every((k) => had.has(k))) {
+    const drop = new Set(ids);
+    return { ...v, checked: v.checked.filter((k) => !drop.has(k)) };
+  }
+  return { ...v, checked: [...v.checked, ...ids.filter((k) => !had.has(k))] };
+}
 
 let zoneSeq = 0;
 

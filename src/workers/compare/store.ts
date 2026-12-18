@@ -32,15 +32,25 @@ import { layoutBytes, pageLayout, type PageLayout } from '../../model/compare/te
 import { matchText, type TextComparison } from '../../model/compare/text/match';
 import { Interner } from '../../model/compare/text/myers';
 import { INK_LEVEL, SheetAccumulator } from './sheetFacts';
-import { cellsBytes, DiffDetector } from '../../model/compare/detect/detector';
+import { cellsBytes, DiffDetector, type DiffCells } from '../../model/compare/detect/detector';
 import {
+  settledCells,
   sheetDiff,
+  type Grouping,
   type Sensitivity,
   type SheetDiff,
   type SheetMaterial,
 } from '../../model/compare/detect/entries';
+import {
+  FINE_FACTOR,
+  FineLook,
+  fineBytes,
+  fineCandidates,
+  fineWindows,
+  type FinePlan,
+} from '../../model/compare/detect/fine';
 import { textChanges, type Box } from '../../model/compare/detect/textDiff';
-import type { Affine } from '../../model/compare/material';
+import { rasterSize, type Affine } from '../../model/compare/material';
 import { alignArea, inRegion, maskRows, type AreaPair } from '../../model/compare/area';
 
 interface Side {
@@ -70,6 +80,8 @@ class Comparison {
   readonly detectors = new Map<number, DiffDetector>();
   /** Each detected sheet's counts and word changes. */
   readonly diffs = new Map<number, SheetMaterial>();
+  /** A sheet's first-look counts and second look while its windows come in (M16-07). */
+  readonly fines = new Map<number, { cells: DiffCells; look: FineLook }>();
   /** Each sheet's alignment (M12-10, D-60). */
   readonly alignments = new Map<number, SheetAlignment>();
   /** Rasters of the image method, per sheet, until it has run. */
@@ -81,7 +93,8 @@ class Comparison {
 const sheetBytes = (s: SheetAccumulator): number => s.height + 64;
 
 /** A sheet's detected material: its counts and its word changes. */
-const materialBytes = (m: SheetMaterial): number => cellsBytes(m.cells) + m.texts.length * 96;
+const materialBytes = (m: SheetMaterial): number =>
+  cellsBytes(m.cells) + (m.fine ? fineBytes(m.fine) : 0) + m.texts.length * 96;
 
 export class CompareStore {
   private readonly comparisons = new Map<string, Comparison>();
@@ -344,6 +357,7 @@ export class CompareStore {
 
   private dropDiff(c: Comparison, sheet: number): void {
     c.detectors.delete(sheet);
+    c.fines.delete(sheet);
     const m = c.diffs.get(sheet);
     if (m) c.bytes -= materialBytes(m);
     c.diffs.delete(sheet);
@@ -408,8 +422,51 @@ export class CompareStore {
       c.bytes -= materialBytes(before);
       c.diffs.delete(sheet);
     }
+    if (a.top === 0) c.fines.delete(sheet);
     det.add(a, b);
     return acc.facts().rows;
+  }
+
+  /**
+   * Plans a sheet's second look (M16-07, D-99) once its bands are in: the
+   * first look's counts are taken from the detector now, and the windows to
+   * draw again at FINE_FACTOR times its resolution are returned.
+   */
+  planFine(cmpId: string, sheet: number, exact: boolean): FinePlan {
+    const c = this.get(cmpId);
+    const det = c.detectors.get(sheet);
+    if (!det?.complete) throw new Error('sheet bands incomplete');
+    const cells = det.cells();
+    const dpi = det.dpi * FINE_FACTOR;
+    const k = 72 / det.dpi;
+    const size = rasterSize(det.width * k, det.height * k, dpi);
+    const windows = fineWindows(cells, fineCandidates(cells, exact, settledCells(cells)), size);
+    const plan: FinePlan = { dpi, width: size.width, height: size.height, windows };
+    c.fines.set(sheet, {
+      cells,
+      look: new FineLook(plan, { cell: cells.cell, cols: cells.cols }, det.inkLevel),
+    });
+    return plan;
+  }
+
+  /** Folds rows of a second-look window into the sheet's fine counts; the bands are not kept. */
+  fineBand(
+    cmpId: string,
+    sheet: number,
+    window: number,
+    a: RasterBand,
+    b: RasterBand,
+    clip?: readonly number[],
+  ): void {
+    const f = this.get(cmpId).fines.get(sheet);
+    if (!f) throw new Error('no second look planned');
+    const win = f.look.plan.windows[window];
+    if (!win) throw new Error('no such window');
+    if (clip) {
+      maskRows(a.data, a.width, a.top, a.rows, f.look.plan.dpi, clip, win.left);
+      maskRows(b.data, b.width, b.top, b.rows, f.look.plan.dpi, clip, win.left);
+    }
+    f.look.add(window, a, b);
   }
 
   /**
@@ -429,7 +486,12 @@ export class CompareStore {
     const c = this.get(cmpId);
     const det = c.detectors.get(sheet);
     if (!det?.complete) throw new Error('sheet bands incomplete');
-    const cells = det.cells();
+    // With a second look (M16-07): the counts taken when it was planned, and its own.
+    const second = c.fines.get(sheet);
+    c.fines.delete(sheet);
+    const cells = second?.cells ?? det.cells();
+    delete cells.touched;
+    const fine = second?.look.plan.windows.length ? second.look.result() : undefined;
     const ta = c.sides.a.texts.get(a);
     const tb = c.sides.b.texts.get(b);
     // The text layer is for pages with text (S28); a scan falls back to its regions.
@@ -439,6 +501,7 @@ export class CompareStore {
     const k = 72 / det.dpi;
     const m: SheetMaterial = {
       cells,
+      ...(fine?.index.length ? { fine } : {}),
       texts,
       scan,
       width: det.width * k,
@@ -458,12 +521,13 @@ export class CompareStore {
     sheets: { sheet: number; zones: Box[] }[],
     sensitivity: Sensitivity,
     minSize: number,
+    group: Grouping = 'normal',
   ): { sheet: number; diff: SheetDiff }[] {
     const c = this.get(cmpId);
     const out: { sheet: number; diff: SheetDiff }[] = [];
     for (const { sheet, zones } of sheets) {
       const m = c.diffs.get(sheet);
-      if (m) out.push({ sheet, diff: sheetDiff(m, { sensitivity, minSize, zones }) });
+      if (m) out.push({ sheet, diff: sheetDiff(m, { sensitivity, minSize, zones, group }) });
     }
     return out;
   }

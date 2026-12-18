@@ -92,11 +92,14 @@ export function overlayRestore(c: Comparison, data: ComparisonData): OverlayRest
     layers: layersOf(c, opt['layers']),
   };
   const sens = diffOpt.sensitivity;
+  const group = diffOpt.group;
   const diff: Partial<DiffView> = {
     ...(sens === 'low' || sens === 'normal' || sens === 'high' ? { sensitivity: sens } : {}),
     ...(typeof diffOpt.minSize === 'number' && diffOpt.minSize >= 0
       ? { minSize: diffOpt.minSize }
       : {}),
+    // A file from before 1.3.0 has no Group nearby: it keeps its entries as they were (M16-07).
+    group: group === 'tight' || group === 'normal' || group === 'wide' ? group : 'none',
     ...(typeof diffOpt.outlines === 'boolean' ? { outlines: diffOpt.outlines } : {}),
     zones: zonesFrom(data.ignoreZones),
     checked: data.checked.filter((x) => typeof x === 'string'),

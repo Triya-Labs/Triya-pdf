@@ -9,6 +9,11 @@
 // manifest difference named, with the control sheets and the pairs that
 // differ only in how they are stored (colour against monochrome, layers,
 // page boxes, encryption, /Rotate) reporting nothing else.
+// M16-07 (D-99, S40) adds pair 20: a changed digit, decimal point or minus
+// sign at 1.8, 2.5 and 3.5 mm, as text, as curves and re-plotted, with two
+// sheets that do not change; and Group nearby. The M12 tests above it look
+// at single changes, so they list them ungrouped (as a file saved before
+// 1.3.0 does): every entry they check is the one 1.2.0 listed.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { PdfiumNative } from '@embedpdf/engines/pdfium';
@@ -21,7 +26,17 @@ import {
 } from '../../e2e/fixtures/comparison-corpus/index';
 import { CompareClient } from '../../src/engine/compareClient';
 import { CompareSession, oneFile, type SheetPair } from '../../src/features/compare/engine/session';
-import type { DiffEntry, SheetDiff, Sensitivity } from '../../src/model/compare/detect/entries';
+import type {
+  DiffEntry,
+  Grouping,
+  SheetDiff,
+  Sensitivity,
+} from '../../src/model/compare/detect/entries';
+import {
+  smallMarkNote,
+  smallMarkSeeds,
+  type Seed,
+} from '../../e2e/fixtures/comparison-corpus/smallMarks';
 import { compareSpawn, fakeWork } from './support/inProcess';
 
 const require = createRequire(import.meta.url);
@@ -53,11 +68,31 @@ async function open(pair: string): Promise<void> {
   }
 }
 
-/** The differences of a corpus pair, sheet by sheet, at a sensitivity. */
+interface At {
+  sensitivity: Sensitivity;
+  group: Grouping;
+}
+
+/** The differences of a corpus pair, sheet by sheet, at a sensitivity (ungrouped unless asked). */
 async function differences(
   pair: string,
-  o: { pairs?: SheetPair[]; sensitivity?: Sensitivity } = {},
+  o: { pairs?: SheetPair[]; sensitivity?: Sensitivity; group?: Grouping } = {},
 ): Promise<SheetDiff[]> {
+  const [d] = await differencesAt(
+    pair,
+    [{ sensitivity: o.sensitivity ?? 'normal', group: o.group ?? 'none' }],
+    o.pairs,
+  );
+  return d ?? [];
+}
+
+/** A pair compared once, its differences at each of `settings` (applied to the counts kept). */
+async function differencesAt(
+  pair: string,
+  settings: readonly At[],
+  pairs?: SheetPair[],
+): Promise<SheetDiff[][]> {
+  const o = { pairs };
   await open(pair);
   const p = corpusPair('overlay', pair);
   const pages = (n: number): number[] => [...Array(n).keys()];
@@ -76,11 +111,15 @@ async function differences(
     expect(s.progress().failed).toBe(0);
     const sheets = (o.pairs ?? pages(Math.min(p.oldPages, p.newPages))).map((_, sheet) => sheet);
     for (const sheet of sheets) expect(s.isDetected(sheet)).toBe(true);
-    const res = await s.differences(
-      sheets.map((sheet) => ({ sheet, zones: [] })),
-      { sensitivity: o.sensitivity ?? 'normal', minSize: 0 },
-    );
-    return res.sort((x, y) => x.sheet - y.sheet).map((r) => r.diff);
+    const out: SheetDiff[][] = [];
+    for (const at of settings) {
+      const res = await s.differences(
+        sheets.map((sheet) => ({ sheet, zones: [] })),
+        { ...at, minSize: 0 },
+      );
+      out.push(res.sort((x, y) => x.sheet - y.sheet).map((r) => r.diff));
+    }
+    return out;
   } finally {
     await s.close();
   }
@@ -325,5 +364,72 @@ describe('differences on the overlay corpus (M12-14)', () => {
     expect(geometry(d, 'added')).toBeGreaterThan(5);
     // A's review comments and highlights are not drawn into the comparison.
     expect(has(d, /overstressed|confirm secondary|architectural grid/i)).toBe(false);
+  }, 120_000);
+});
+
+type Box = [number, number, number, number];
+const meets = (p: Box, q: Box): boolean =>
+  p[0] <= q[2] && q[0] <= p[2] && p[1] <= q[3] && q[1] <= p[3];
+/** The seeds no entry outlines, as "digit 5 → 3 at 1.8 mm". */
+const missed = (d: SheetDiff, seeds: readonly Seed[]): string[] =>
+  seeds
+    .filter((x) => !d.entries.some((e) => meets(e.box, x.box)))
+    .map((x) => `${x.kind} ${x.old} → ${x.new} at ${String(x.height)} mm`);
+/** Entries that outline neither a seed nor the note's changed words. */
+const strays = (d: SheetDiff, seeds: readonly Seed[]): DiffEntry[] =>
+  d.entries.filter(
+    (e) => !seeds.some((x) => meets(e.box, x.box)) && !meets(e.box, smallMarkNote()),
+  );
+
+describe('small changes and Group nearby (M16-07)', () => {
+  const seeds = smallMarkSeeds();
+  const normal: At = { sensitivity: 'normal', group: 'normal' };
+
+  it('pair 20: Normal outlines every changed digit, decimal point and minus sign; the controls report nothing', async () => {
+    const [none, grouped] = await differencesAt('20', [{ ...normal, group: 'none' }, normal]);
+    for (const d of [none, grouped]) {
+      expect(d).toHaveLength(5);
+      // Sheet 1 as text, sheet 2 as curves (a plotted schedule), sheet 5 the curves
+      // re-plotted 3.7 mm across and 2.1 mm down (drawn through an alignment).
+      for (const sheet of [0, 1, 4]) {
+        const diff = d?.[sheet];
+        if (!diff) throw new Error(`no sheet ${String(sheet + 1)}`);
+        expect(seeds[sheet]).toHaveLength(24);
+        expect(missed(diff, seeds[sheet] ?? [])).toEqual([]);
+        expect(strays(diff, seeds[sheet] ?? [])).toEqual([]);
+      }
+      // A dense unchanged table and an unchanged framing plan.
+      expect(d?.[2]?.entries).toEqual([]);
+      expect(d?.[3]?.entries).toEqual([]);
+    }
+  }, 120_000);
+
+  it('pair 20: nearby changes collate into one outline, more with Wide, the parts named', async () => {
+    const at = (['none', 'tight', 'normal', 'wide'] as const).map((group) => ({
+      sensitivity: 'normal' as const,
+      group,
+    }));
+    const runs = await differencesAt('20', at);
+    // The curves sheet (a plotted schedule): no words to join changes by.
+    const sheet = runs.map((d) => d[1] ?? { entries: [], percent: 0, scan: false });
+    const counts = sheet.map((d) => d.entries.length);
+    expect(counts).toEqual([...counts].sort((p, q) => q - p));
+    const [none, , grouped, wide] = sheet;
+    if (!none || !grouped || !wide) throw new Error('no sheet');
+    expect(grouped.entries.length).toBeLessThan(none.entries.length);
+    expect(wide.entries.length).toBeLessThan(grouped.entries.length);
+    // The note: 4 → 5 changes the digit's top and its foot, two outlines ungrouped and
+    // one at Normal; "M16", "50" and "& WASHER" are words apart and stay three.
+    const note = (d: SheetDiff): DiffEntry[] =>
+      d.entries.filter((e) => meets(e.box, smallMarkNote()));
+    expect(note(none)).toHaveLength(4);
+    expect(note(grouped)).toHaveLength(3);
+    // A merged entry names its parts (the ungrouped keys, so a tick holds either way).
+    const keys = new Set(none.entries.map((e) => e.key));
+    const merged = wide.entries.filter((e) => e.parts);
+    expect(merged.length).toBeGreaterThan(0);
+    for (const e of merged) for (const k of e.parts ?? []) expect(keys.has(k)).toBe(true);
+    // Every seed is still outlined, whatever the grouping.
+    for (const d of sheet) expect(missed(d, seeds[1] ?? [])).toEqual([]);
   }, 120_000);
 });

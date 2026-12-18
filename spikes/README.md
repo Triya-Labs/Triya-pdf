@@ -37,6 +37,7 @@ Throwaway spike code for [docs/plan/M0.md](../docs/plan/M0.md) (S1–S8) and M1-
 | S37     | [`s37-form-fields/`](s37-form-fields/) (M16-02)          | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 1; [RESULTS.md](s37-form-fields/RESULTS.md)     | Works (owner checked)             |
 | S38     | [`s38-stamps/`](s38-stamps/) (M16-03)                    | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 2; [RESULTS.md](s38-stamps/RESULTS.md)          | Works (owner checked)             |
 | S39     | [`s39-print-sheets/`](s39-print-sheets/) (M16-04)        | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 3; [RESULTS.md](s39-print-sheets/RESULTS.md)    | Works                             |
+| S40     | [`s40-small-marks/`](s40-small-marks/) (M16-07)          | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 4; [RESULTS.md](s40-small-marks/RESULTS.md)     | Works (route 1: a second look)    |
 
 ## Shared pieces (`shared/`)
 
@@ -103,6 +104,9 @@ npx vitest run spikes/s38-stamps
 npm run spike:s39 -- --out <dir>
 node --import ./spikes/shared/ts-ext.ts spikes/s39-print-sheets/browser.ts <dir>
 npx vitest run spikes/s39-print-sheets
+# S40 small marks (M16-07): the app's pipeline on every overlay pair, sections baseline, resolution,
+# route, cost, blobs, preview, dump → spikes/s40-small-marks/out/, findings in s40-small-marks/RESULTS.md
+S40=route,cost npx vitest run spikes/s40-small-marks/s40.test.ts
 
 # S29 the overlay on screen and the vector overlay PDF (M12-04): PDFium directly, worker against
 # compositor; the vector overlay pack → spikes/s29-overlay/out/pack/ (PDFJS_DIR optional, see RESULTS.md)

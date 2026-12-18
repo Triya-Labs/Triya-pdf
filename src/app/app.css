@@ -10072,6 +10072,11 @@ circle.measure-hit-fill {
   min-width: 0;
 }
 
+/* Group nearby (M16-07): its choices name the distance, so it takes the whole row. */
+.overlay-diff-field-wide {
+  grid-column: 1 / -1;
+}
+
 .overlay-diff-chips {
   display: flex;
   flex-wrap: wrap;

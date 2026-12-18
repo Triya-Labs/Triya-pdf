@@ -4,6 +4,7 @@
 
 import { pair14, pair15, pair16, pair17, pair18, pair19, type PairFiles } from './drawings.ts';
 import { text13, text14, text15, text16, text17 } from './documents.ts';
+import { pair20, pair21 } from './smallMarks.ts';
 
 export type CorpusKind = 'overlay' | 'text';
 
@@ -116,6 +117,36 @@ export const GENERATED_PAIRS: GeneratedPair[] = [
       layout: 'A3 Landscape',
       edge: 'Old Revision with Review Comments + See-Through Check Highlights; New Revision Addresses Some',
       expected: `Rev A carries checker comments (author R. Mehta): C1 cloud + callout 'beam B/2-3 overstressed, use W360x51' (zone ${f.c1 ?? ''}) -> Rev B W360x51 = ADDRESSED; C2 cloud 'opening bay 4-5/B-C increase to 1200x900' (zone ${f.c2 ?? ''}) -> Rev B 1200x600 = CHANGED DIFFERENTLY; C3 note 'bay 2-3 is 5000, architectural grid 5200' (zone ${f.c3 ?? ''}) -> unchanged = CARRIED OVER; C4 note 'confirm secondary beam spacing' with designer reply (zone ${f.c4 ?? ''}) -> unchanged = CARRIED OVER. Check highlights (yellow, multiply): marker along row A and line 1, highlight on the drawing number, area over the notes. Unrequested change in Rev B: bay 1-2/C-D hatched (zone ${f.stair ?? ''}); title block Rev A -> B. Rev B has no comments.`,
+    }),
+  },
+  {
+    kind: 'overlay',
+    id: '20',
+    folder: 'pair_20_small_marks_schedule',
+    oldFile: '20_small_marks_schedule_RevA_OLD.pdf',
+    newFile: '20_small_marks_schedule_RevB_NEW.pdf',
+    atTestTime: false,
+    build: pair20,
+    row: (f) => ({
+      type: 'Pipe Support Schedule',
+      layout: 'A2 Landscape (5 sheets)',
+      edge: 'Small Marks: One Changed Digit, Decimal Point, Minus Sign (M16-07, S40)',
+      expected: `${f.seeds ?? ''} seeded small changes on sheets 1 (real text) and 2 (text as curves, round 0.1 h pens), eight per schedule at text heights 3.5, 2.5 and 1.8 mm: QTY 5 -> 3, 3 -> 8, 1 -> 7; ELEV 4.200 -> -4.200 (minus added), -0.350 -> 0.350 (minus removed); LOAD 15 -> 1.5 (point added), 2.5 -> 25 (point removed), 12.50 -> 125.0 (point moved). Note 1 'FIXING BOLT M12 x 40' -> 'M16 x 50 & WASHER'. Sheet 3 (a dense table, half text, half curves) and sheet 4 (a framing plan) are identical: controls, zero differences. Sheet 5 is sheet 2 with Rev B plotted from another origin (moved 3.7 mm right, 2.1 mm down): the same seeds through an alignment. Title blocks identical.`,
+    }),
+  },
+  {
+    kind: 'overlay',
+    id: '21',
+    folder: 'pair_21_small_marks_scan',
+    oldFile: '21_small_marks_scan_RevA_OLD.pdf',
+    newFile: '21_small_marks_scan_RevB_NEW.pdf',
+    atTestTime: false,
+    build: pair21,
+    row: (f) => ({
+      type: 'Pipe Support Schedule (Scan)',
+      layout: 'A2 Landscape',
+      edge: 'Small Marks on a Scan (1-bit, Specks and Dropouts, New Sheet Turned and Shifted)',
+      expected: `Sheet 2 of pair 20 (text as curves) scanned at ${f.dpi ?? ''} dpi, 1-bit, with specks and dropouts; Rev B turned ${f.turn ?? ''} deg and shifted ${f.shift ?? ''} mm. The same 24 seeded changes and the note. Reported, not gating: scans keep their own tolerance and noise floor.`,
     }),
   },
   {

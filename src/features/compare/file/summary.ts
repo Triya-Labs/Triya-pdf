@@ -12,7 +12,8 @@ import {
   type SummaryBlock,
   type SummarySpec,
 } from '../../../model/compare/summary';
-import { diffView, entryId } from '../diff/diffState';
+import { checkedIds, diffView, entryId } from '../diff/diffState';
+import { GROUP_SHORT } from '../diff/groupLabels';
 import type { Comparison } from '../model';
 import { overlayView } from '../overlay/overlayState';
 import { comparisonSheets } from '../overlay/vectorOverlay';
@@ -49,7 +50,7 @@ export function summaryFacts(c: Comparison): OverlayFacts {
       ...(e.checked ? { checked: true } : {}),
     };
   });
-  const checked = new Set(diff.checked);
+  const checked = checkedIds(diff);
   return overlayFacts(
     sheets,
     diff.results,
@@ -183,6 +184,11 @@ export function overlaySummary(c: Comparison, when: Date): SummarySpec {
         diff.minSize === 0
           ? t('compare.diff.minSize_off')
           : t('compare.diff.minSize_mm', { size: format.number(diff.minSize, 1) }),
+    },
+    {
+      kind: 'row',
+      label: t('compare.file.summary.group'),
+      value: t(GROUP_SHORT[diff.group]),
     },
     {
       kind: 'row',
