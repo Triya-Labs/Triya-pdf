@@ -122,13 +122,14 @@ test('the tab bar slides under the active tab and the row never shifts @smoke', 
   expect((await home.boundingBox())?.width).toBe(homeWidth);
   expect(await tabs.boundingBox()).toEqual(before);
 
-  // The keyboard moves it too, and every tab keeps its plain name.
+  // The keyboard moves it too, and every tab keeps its plain name. Form follows Measure
+  // (M16-17, D-101).
   await measure.focus();
   await page.keyboard.press('ArrowRight');
-  const organize = page.getByRole('tab', { name: 'Organize', exact: true });
-  await expect(organize).toBeFocused();
-  await expect(organize).toHaveAccessibleName('Organize');
-  await expect.poll(() => offCentre(page, organize)).toBeLessThanOrEqual(1);
+  const form = page.getByRole('tab', { name: 'Form', exact: true });
+  await expect(form).toBeFocused();
+  await expect(form).toHaveAccessibleName('Form');
+  await expect.poll(() => offCentre(page, form)).toBeLessThanOrEqual(1);
 });
 
 test('reduced motion: the tab bar moves at once', async ({ page }) => {

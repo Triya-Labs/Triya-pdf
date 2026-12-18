@@ -46,8 +46,14 @@ export function Ribbon({ onOpenBackstage, focusDocument }: RibbonProps) {
     if (!bar) return;
     const place = (): void => {
       const tab = tabRefs.current[tabIndex];
-      if (!tab) return;
-      const x = tab.offsetLeft + (tab.offsetWidth - bar.offsetWidth) / 2;
+      const host = bar.offsetParent;
+      if (!tab || !(host instanceof HTMLElement)) return;
+      // Fractional boxes: offsetLeft and offsetWidth are whole pixels, and their rounding
+      // put the bar more than a pixel off some tabs' centres (M16-17).
+      const t = tab.getBoundingClientRect();
+      const h = host.getBoundingClientRect();
+      const x =
+        t.left - h.left - host.clientLeft + host.scrollLeft + (t.width - bar.offsetWidth) / 2;
       bar.style.transform = `translateX(${String(Math.round(x))}px)`;
     };
     place();
