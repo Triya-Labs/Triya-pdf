@@ -212,7 +212,7 @@ test('Comments pane dims a hidden layer and filters by layer; CRS Only visible l
 
   // Options › Show › Layer › Site.
   await cpane(page).getByRole('button', { name: 'Options' }).click();
-  await page.getByRole('menuitem', { name: 'Show' }).click();
+  await page.getByRole('menuitem', { name: 'Show', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Layer' }).click();
   await shot(page, '04-layer-filter-menu-dark');
   await page.getByRole('menuitemcheckbox', { name: 'Site' }).click();

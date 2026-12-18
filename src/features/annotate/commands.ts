@@ -79,6 +79,7 @@ import { canEditMarkup } from '../collab/authors';
 import { ARRANGE_COMMANDS, arrangeBlocked, arrangeSelected } from './arrange';
 import { duplicateBlocked, duplicateSelected } from './duplicate';
 import { fitBlocked, fitSelectedText } from './fitText';
+import { isOutOfReach } from '../layers/markupLayerStore';
 
 const activeId = (): string | null => selectActive(documentStore.getState())?.meta.id ?? null;
 
@@ -102,10 +103,14 @@ function scope(docId: string) {
 
 const selectedOf = (docId: string) => scope(docId)?.getSelectedAnnotations() ?? [];
 
-/** Page annotations the keyboard can reach: drawable, not replies, not links or widgets. */
+/**
+ * Page annotations the keyboard can reach: drawable, not replies, not links or
+ * widgets, and in sight (not hidden with every comment, M16-06, or on a hidden
+ * or locked markup layer).
+ */
 function reachable(docId: string, pageIndex: number) {
   const st = annotationState(docId);
-  return st ? pageAnnotations(st, pageIndex) : [];
+  return st ? pageAnnotations(st, pageIndex).filter((a) => !isOutOfReach(docId, a)) : [];
 }
 
 /** Moves the selected annotations by (dx, dy) points; the plugin moves vertices too. */

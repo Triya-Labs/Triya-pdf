@@ -67,7 +67,7 @@ export interface CommandDef {
    * A menu-only command Tell Me also finds (M15-08, D-89: settings live in Settings and
    * Tell Me), and the place it names: a setting, or the page's right-click menu.
    */
-  findIn?: 'settings' | 'pageMenu';
+  findIn?: 'settings' | 'pageMenu' | 'commentsPane';
   /**
    * Behind the Compare build switch (M12-08, D-58, plan question 3): shown in the beta
    * site, PR previews and tests, left out of release builds until M12-23 turns it on.
@@ -665,6 +665,17 @@ export const COMMANDS: readonly CommandDef[] = [
     custom: 'view.countNumbers',
   },
   {
+    // Hide all comments (M16-06, D-95, ADR-039): everything the Comments pane lists, on
+    // screen only, for the open document; also the Comments pane's menu and Tell Me.
+    id: 'view.hideAllComments',
+    tab: 'view',
+    group: 'pageDisplay',
+    size: 'small',
+    fluent: 'CommentOff',
+    milestone: 'M1',
+    toggle: true,
+  },
+  {
     id: 'view.leftPanes',
     tab: 'view',
     group: 'window',
@@ -1205,6 +1216,18 @@ export const COMMANDS: readonly CommandDef[] = [
     fluent: 'ArrowHookUpLeft',
     milestone: 'M1',
     findIn: 'pageMenu',
+  },
+  {
+    // Hidden comments back on the pages (M16-06, D-95): the Comments pane's menu and the
+    // status bar's Show; Tell Me finds it at the Comments pane.
+    id: 'comment.showAllComments',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'Comment',
+    milestone: 'M3',
+    shipped: true,
+    findIn: 'commentsPane',
   },
   {
     id: 'comment.bringBackOffPage',

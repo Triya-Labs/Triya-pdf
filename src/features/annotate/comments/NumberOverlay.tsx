@@ -1,10 +1,12 @@
 import { useMemo } from 'react';
 import { format } from '../../../i18n';
 import { numbersFor, useAnnotationMap, useComments } from './commentsStore';
+import { useCommentsHidden } from '../hideAll/hideAll';
 
 /**
  * The comments' numbers on the page (comment.autoNumber, M3-Q5): an in-app
  * overlay only, never written to the file. Same numbers as the pane and the CRS.
+ * Hidden with the comments (M16-06, D-95).
  */
 export function NumberOverlay({
   documentId,
@@ -15,7 +17,9 @@ export function NumberOverlay({
   pageIndex: number;
   scale: number;
 }) {
-  const on = useComments((s) => s.numbersOnPage);
+  const numbers = useComments((s) => s.numbersOnPage);
+  const hidden = useCommentsHidden(documentId);
+  const on = numbers && !hidden;
   const byUid = useAnnotationMap(on ? documentId : null);
   const marks = useMemo(() => {
     if (!byUid) return [];

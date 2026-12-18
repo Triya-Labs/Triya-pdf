@@ -18,6 +18,7 @@ import { announceTransfer } from '../annotate/transfer/transferAnnounce';
 import { hostStore, renderEngine } from '../view/host';
 import { nudgeRect, snapshotScale, startRect } from './snapshotModel';
 import { metaCan } from '../../app/store/capabilities';
+import { hiddenOnPage } from '../layers/markupLayerStore';
 
 interface SnapshotState {
   /** The keyboard rectangle (rule 12): a page and a rect in page points. */
@@ -86,6 +87,8 @@ export async function renderSnapshot(docId: string, page: number, rect: Rect): P
     rect,
     scale,
     rotation,
+    // As the screen shows it: without hidden comments (M16-06) or hidden layers' markups.
+    exclude: hiddenOnPage(docId, page),
   }).promise;
   return r.encoder.call(
     'encode',

@@ -46,7 +46,9 @@ import { ClipboardPaste20Regular } from '@fluentui/react-icons/svg/clipboard-pas
 import { Cloud20Filled, Cloud20Regular } from '@fluentui/react-icons/svg/cloud';
 import { CloudCheckmark20Regular } from '@fluentui/react-icons/svg/cloud-checkmark';
 import { Color20Regular } from '@fluentui/react-icons/svg/color';
+import { Comment20Regular } from '@fluentui/react-icons/svg/comment';
 import { CommentMultiple20Filled, CommentMultiple20Regular } from '@fluentui/react-icons/svg/comment-multiple';
+import { CommentOff20Filled, CommentOff20Regular } from '@fluentui/react-icons/svg/comment-off';
 import { ControlButton20Filled, ControlButton20Regular, ControlButton24Filled, ControlButton24Regular } from '@fluentui/react-icons/svg/control-button';
 import { Copy20Regular } from '@fluentui/react-icons/svg/copy';
 import { CopyAdd20Regular } from '@fluentui/react-icons/svg/copy-add';
@@ -247,6 +249,7 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'view.rotateCcw': { regular: { small: ArrowRotateCounterclockwise20Regular } },
   'view.thinLines': { regular: { small: LineThickness20Regular }, filled: { small: LineThickness20Filled } },
   'view.countNumbers': { regular: { small: NumberSymbol20Regular }, filled: { small: NumberSymbol20Filled } },
+  'view.hideAllComments': { regular: { small: CommentOff20Regular }, filled: { small: CommentOff20Filled } },
   'view.leftPanes': { regular: { small: PanelLeft20Regular }, filled: { small: PanelLeft20Filled } },
   'view.propertiesPane': { regular: { small: PanelRight20Regular }, filled: { small: PanelRight20Filled } },
   'view.collapseRibbon': { regular: { small: PanelTopContract20Regular } },
@@ -300,6 +303,7 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'view.cadMouse': { regular: { small: Cursor20Regular }, filled: { small: Cursor20Filled } },
   'view.returnToSelect': { regular: { small: CursorClick20Regular }, filled: { small: CursorClick20Filled } },
   'tool.previous': { regular: { small: ArrowHookUpLeft20Regular } },
+  'comment.showAllComments': { regular: { small: Comment20Regular } },
   'comment.bringBackOffPage': { regular: { small: ArrowMoveInward20Regular } },
   'measure.length': { regular: { small: Ruler20Regular, large: Ruler32Regular, largeNative: 32 }, filled: { small: Ruler20Filled, large: Ruler32Filled, largeNative: 32 } },
   'measure.polylength': { regular: { small: Ruler20Regular, large: Ruler32Regular, largeNative: 32 }, filled: { small: Ruler20Filled, large: Ruler32Filled, largeNative: 32 } },

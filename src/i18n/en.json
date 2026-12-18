@@ -89,6 +89,7 @@
       "darkTheme": "Dark Theme",
       "compactDensity": "Compact Density",
       "countNumbers": "Same-Size Count Numbers",
+      "hideAllComments": "Hide All Comments",
       "cadMouse": "Use the CAD Mouse",
       "returnToSelect": "Return to Select After Each Markup"
     },
@@ -148,7 +149,8 @@
       "flatten": "Flatten Comments",
       "flattenSelected": "Flatten Selected Comments",
       "openPopup": "Open Popup",
-      "bringBackOffPage": "Bring Off-Page Markups Back"
+      "bringBackOffPage": "Bring Off-Page Markups Back",
+      "showAllComments": "Show All Comments"
     },
     "measure": {
       "length": "Length",
@@ -2241,6 +2243,15 @@
     "deleteDescription_other": "The selected comments have {{count}} replies and statuses, which will be deleted too. You can undo this.",
     "deleteConfirm": "Delete"
   },
+  "hideAll": {
+    "notHidden": "Comments are not hidden",
+    "status": "Comments hidden",
+    "show": "Show",
+    "showHint": "Show all comments again",
+    "paneNote": "Hidden on the pages",
+    "shownAgain": "Hidden comments are shown again.",
+    "noteName": "Comments shown again"
+  },
   "schemes": {
     "title": "Status schemes",
     "description": "Review codes for stamps and comment review sheets. Presets can be duplicated and changed.",
@@ -3778,7 +3789,8 @@
       "panes": "Side panes",
       "topBar": "Top bar",
       "settings": "Settings",
-      "pageMenu": "Page menu"
+      "pageMenu": "Page menu",
+      "commentsPane": "Comments pane"
     }
   },
   "contextMenu": {

@@ -21,6 +21,7 @@ import type { Box } from '../../../model/scaleViewport';
 import { samePick } from '../../../model/viewportEdit';
 import { annotationCapability } from '../../annotate/selection';
 import { goToPoint } from '../../view/controller';
+import { showForWork } from '../../annotate/hideAll/hideAll';
 import { hiddenMarkupLayers, layerOfMarkup } from '../../layers/markupLayerStore';
 import { choiceFor, metaFor, toolOf, withFileMeta, type MeasureChoice } from '../measurements';
 import { entriesOf, mediaBoxOf, scaleStore } from '../scaleStore';
@@ -105,11 +106,15 @@ export function countedEntries(
   );
 }
 
-/** A row's click or Enter: the page shows the measurement and selects it. */
+/**
+ * A row's click or Enter: the page shows the measurement and selects it, and
+ * hidden comments are shown again (M16-06, D-95).
+ */
 export function showMeasurement(docId: string, id: string): void {
   const scope = annotationCapability()?.forDocument(docId);
   const a = scope?.getAnnotationById(id)?.object;
   if (!scope || !a) return;
+  showForWork(docId);
   goToPoint(a.pageIndex, a.rect.origin.x, a.rect.origin.y);
   scope.selectAnnotation(a.pageIndex, a.id);
 }

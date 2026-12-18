@@ -72,6 +72,9 @@ describe('command index', () => {
     expect(where.get('view.returnToSelect')).toBe('Settings');
     expect(where.get('tool.previous')).toBe('Page menu');
     expect(where.get('comment.bringBackOffPage')).toBe('Page menu');
+    // Hide all comments (M16-06): the switch at View, its other end at the Comments pane.
+    expect(where.get('view.hideAllComments')).toBe('View › Page Display');
+    expect(where.get('comment.showAllComments')).toBe('Comments pane');
     for (const c of COMMANDS.filter((x) => x.findIn)) expect(c.tab, c.id).toBe('menu');
   });
 
