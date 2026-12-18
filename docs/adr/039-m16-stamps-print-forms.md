@@ -219,3 +219,68 @@ refuses a wrong date).
   authors). Count only fields with a `/V` signature dictionary.
 - **M16-08:** Print with markups on drops every form field (`renderBand` never draws widgets);
   Print as image must call `FPDF_FFLDraw` with markups on too. A 1.2.0 bug for every form.
+
+## Amendment 2 — S38: Stamps (M16-03, 2026-12-18)
+
+- **Status:** **Proposed**, waiting for the owner's check (the M16-03 owner gate before M16-13 …
+  M16-15): Part B of the M16 owner pack in Adobe Acrobat Reader, a second desktop PDF editor and
+  the Chrome or Edge viewer. M16-05 (Arrange) uses decision 6 without waiting.
+- **Evidence:** [spikes/s38-stamps/RESULTS.md](../../spikes/s38-stamps/RESULTS.md), the pack
+  `Synthetic PDF Corpus/stamps/interop/S38_1` … `S38_4`, the checklist
+  [OWNER-CHECK.md](../../spikes/s38-stamps/OWNER-CHECK.md), and 15 tests in
+  `spikes/s38-stamps/s38.test.ts`. `npm run spike:s38` rebuilds the pack and the numbers.
+
+**Findings.** Stamps drawn by the Render worker's appearance writer, as measurement captions are,
+are standard Stamp annotations with a vector appearance: sharp at any zoom, 3–7 ms each, and one
+font object per face in the file after Ctrl+S (16 stamps in five faces: 56 kB). PDFium, Poppler,
+pdf.js and the Chrome viewer draw all four pack files alike, and qpdf finds no errors. A value
+changed later redraws that stamp alone. Sixty sheets stamped in one step share one drawing
+(89 kB, against 181 kB stamped one by one) and stay upright on turned and cropped sheets (0
+pixels differ from an unturned sheet). Arrange reorders `/Annots` with PDFium's own call; the saved
+file, the reopened engine and the annotation plugin agree, and pop-ups stay with their notes.
+
+**Decisions (D-98 detail):**
+
+1. **One stamp (route A).** A click asks EmbedPDF for a Stamp (`createPageAnnotation`), and the
+   Render worker sets our appearance right after the executor call (`assemble`,
+   `EPDFAnnot_SetAppearanceFromPage`, `noteMeasureFont`), as for a measurement. Layouts word,
+   sign-off and date are pure code shared by the file, the maker's preview and the gallery.
+2. **Words for other readers.** `/Contents` holds the stamp's words line by line, `/Subj` its
+   title (or "Date"), `/Name` the title as one name (`IssuedForConstruction`; the standard names
+   kept). `/Name` is a sticky object-layer key (`ANNOT_KEYS` gains `Name`): EmbedPDF writes only
+   its own names and writes `/Custom` back on every update.
+3. **Triya data.** `/PieceInfo /TriyaPDF /Private /Stamps`, keyed by `/NM`, beside the
+   measurements' `/Items`: the design with its `{token}`s (`/L /Tt /Sb /Vl /Dt /Tm /Rw /Sh /B
+/Sy /C /Ft /Fb`), the values as pairs of strings (`/Lv`), and the box as saved (`/Rc`).
+   `measureData.ts` keeps `Stamps` among its own keys. Moved, resized or turned elsewhere, a stamp
+   keeps its design and values.
+4. **A value change** goes through `updatePageAnnotation` (the words, one undo step); the Render
+   worker redraws the stamp in its current box, keeping the reader's top-left corner and the
+   scale, upright on a turned page, and sets `/Rect` itself.
+5. **One stamp on many pages (route B, Place on Pages).** The Work worker builds the objects and
+   the Render worker joins them with `SaveTracker.applyObjects`, one undo step: one drawing form
+   with one copy of each font, and a small wrapper form per page with its own box and the matrix
+   that keeps it upright. Every stamp pointing at the very same form is refused: a move rewrites
+   a stamp's own appearance object in place, which changed all 60. The anchor is taken on the
+   page as shown (rotation and crop box).
+6. **Arrange.** `EPDFPage_MoveAnnots` in the Render worker and the page recorded as changed for
+   Ctrl+S (no object-layer key). Front and back go to the end and the start of `/Annots`; forward
+   and backward step past one markup; a pop-up is not a step and always moves right after its
+   parent.
+7. **Picture stamps.** PNG (soft mask kept), JPG and a PDF page as Image Stamp places them today.
+   **A page area is a trimmed vector copy:** the page imported alone, every object wholly outside
+   the area removed, media and crop box set to the area (sharp, 1.7 kB here, no hidden text). It
+   is a 300 dpi picture instead when a picture object is kept or the copy would be larger. A copy
+   that is only clipped is refused: it carried the whole page's hidden text.
+8. **On screen.** Triya stamps skip the plugin's per-stamp picture (`setDrawnByUs`, beside
+   measurements); the annotation tiles draw them.
+
+**What the tasks must do along the way:**
+
+- **M16-05:** Arrange as decision 6, one undo step (the inverse move).
+- **M16-13:** `Name` in `ANNOT_KEYS`; `Stamps` in `measureData.ts`'s own keys; `setDrawnByUs`
+  holding both measurements and stamps. EmbedPDF's own stamp appearance, replaced by ours, stays
+  as unreachable objects (about 0.5 kB a stamp, 2.5 kB a value change); Save Optimized drops them.
+- **M16-15:** route B with wrappers; the trimmed page-area copy with the copy permission
+  (rule 9). After Place on Pages the session's saves are semantic and share no new fonts until the
+  file is reopened (as after any page operation); acceptable for 1.3.0.
