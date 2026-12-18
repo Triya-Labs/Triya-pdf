@@ -14,9 +14,18 @@ import {
 } from '../../model/visualSignature';
 import { appDb } from '../../storage/appDb';
 
+/** A Signature field Sign Document fills (M16-10, D-96): the picture goes in the field. */
+export interface SignTarget {
+  id: string;
+  page: number;
+  name: string;
+}
+
 interface SignState {
   /** The document whose Sign Document dialog is open. */
   docId: string | null;
+  /** Signing one Signature field (null: place a signature comment on a page). */
+  field: SignTarget | null;
   /** Saved signatures, newest first. */
   saved: StoredEntry[];
   loaded: boolean;
@@ -26,6 +35,7 @@ interface SignState {
 
 export const signStore = createStore<SignState>()(() => ({
   docId: null,
+  field: null,
   saved: [],
   loaded: false,
   flattenAfter: false,
@@ -89,11 +99,12 @@ export function resetSignatures(): void {
   signStore.setState({ saved: [], loaded: false });
 }
 
-export function openSignDialog(docId: string): void {
-  signStore.setState({ docId });
+/** Sign Document for `docId`; with `field`, for that Signature field (M16-10). */
+export function openSignDialog(docId: string, field: SignTarget | null = null): void {
+  signStore.setState({ docId, field });
   void loadSignatures();
 }
 
 export function closeSignDialog(): void {
-  signStore.setState({ docId: null });
+  signStore.setState({ docId: null, field: null });
 }

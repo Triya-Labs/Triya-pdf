@@ -386,13 +386,14 @@ test('Fields made elsewhere (spike S37 pack): buttons, pictures and signature fi
     .toBe(60);
   expect(await cap(page, 'annotate', 'errors', '')).toEqual([]);
 
-  // Image fields: two with a picture, one empty; signature fields drawn, not clicked.
+  // Image fields: two with a picture, one empty; signature fields drawn (signed from M16-10).
   await toolbar(page).getByRole('button', { name: 'Hand', exact: true }).click();
   await open(page, pack('S37_2_image_fields.pdf'), 'S37_2_image_fields.pdf');
   const images = page.locator('[data-page="0"] .form-layer [data-own-kind="image"]');
   await expect(images).toHaveCount(3);
   await expect(images.and(page.locator('[data-picture="true"]'))).toHaveCount(2);
   await open(page, pack('S37_4_signature_fields.pdf'), 'S37_4_signature_fields.pdf');
-  await expect(page.locator('[data-page="0"] .form-layer .form-own-static')).toHaveCount(3);
-  await expect.poll(() => drawn(page, '[data-page="0"] .form-own-static')).toBeGreaterThan(0);
+  const signatures = '[data-page="0"] .form-layer [data-own-kind="signature"]';
+  await expect(page.locator(signatures)).toHaveCount(3);
+  await expect.poll(() => drawn(page, signatures)).toBeGreaterThan(0);
 });

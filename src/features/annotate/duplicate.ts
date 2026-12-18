@@ -14,9 +14,10 @@
 // - Form fields (the design tools) take the next free name; a radio button's
 //   copy joins its group as a new choice.
 // - Links keep their target.
-// - Buttons and Image fields (M16-09) are copied by the Work worker's field
-//   writer, a step of their own (the plugin can't make them). Signature fields
-//   are left out until M16-10.
+// - Buttons, Image and Signature fields (M16-09, M16-10) are copied by the
+//   Work worker's field writer, a step of their own (the plugin can't make
+//   them); a Signature field's copy is empty. Date fields too (M16-10): the
+//   plugin's copy would lose the date format.
 import {
   PDF_FORM_FIELD_TYPE,
   PdfAnnotationSubtype,
@@ -32,6 +33,7 @@ import { BLANK_STAMP_PDF } from '../../model/measureCurve';
 import { metaOf } from '../../model/measureMarkup';
 import { fieldCopy, fieldCopyNames } from '../forms/fieldTools';
 import { isOwnWidget } from '../forms/fields';
+import { isDateField, ownFieldsOf } from '../forms/ownFacts';
 import { duplicateOwnFields } from '../forms/ownFields';
 import { placeLikeOriginal } from '../layers/markupLayerStore';
 import { countsOf, nextCountNumber } from '../measure/countGroups';
@@ -46,10 +48,11 @@ import { boundsOf } from './transfer/copyPaste';
 const isWidget = (a: PdfAnnotationObject): a is PdfWidgetAnnoObject =>
   a.type === PdfAnnotationSubtype.WIDGET;
 
-/** A Button, Image or Signature field: made by the field writer, not the plugin. */
-const isOwn = (a: PdfAnnotationObject): a is PdfWidgetAnnoObject => isWidget(a) && isOwnWidget(a);
-const isSignature = (a: PdfAnnotationObject): boolean =>
-  isOwn(a) && a.field.type === PDF_FORM_FIELD_TYPE.SIGNATURE;
+/** A Button, Image, Signature or Date field: copied by the field writer, not the plugin. */
+const byWriter =
+  (docId: string) =>
+  (a: PdfAnnotationObject): a is PdfWidgetAnnoObject =>
+    isWidget(a) && (isOwnWidget(a) || isDateField(docId, a.id));
 
 /** What Duplicate copies: the selected annotations (never a pop-up or a reply on its own). */
 export function duplicateTargets(docId: string): PdfAnnotationObject[] {
@@ -59,7 +62,7 @@ export function duplicateTargets(docId: string): PdfAnnotationObject[] {
     .map((uid) => st.byUid[uid]?.object)
     .filter(
       (o): o is PdfAnnotationObject =>
-        !!o && o.type !== PdfAnnotationSubtype.POPUP && !o.inReplyToId && !isSignature(o),
+        !!o && o.type !== PdfAnnotationSubtype.POPUP && !o.inReplyToId,
     );
 }
 
@@ -136,7 +139,11 @@ export async function duplicateSelected(docId: string): Promise<string[]> {
     targets.map((x) => x.a),
   );
   const names = targets.some((x) => isWidget(x.a)) ? fieldCopyNames(docId) : null;
-  // Buttons and Image fields: the field writer's copies, after the plugin's.
+  // Which text fields are Date fields: read first when not read yet.
+  if (targets.some((x) => isWidget(x.a) && x.a.field.type === PDF_FORM_FIELD_TYPE.TEXTFIELD))
+    await ownFieldsOf(docId).catch(() => undefined);
+  // Buttons, Image, Signature and Date fields: the field writer's copies, after the plugin's.
+  const isOwn = byWriter(docId);
   const own = targets
     .map((x) => x.a)
     .filter(isOwn)

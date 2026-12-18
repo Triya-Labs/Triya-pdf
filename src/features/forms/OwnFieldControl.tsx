@@ -4,9 +4,10 @@
 // S37 finding). Here each one shows its own appearance (/AP /N), drawn by the
 // Render worker as an image and drawn again when the field changes.
 //
-// Outside the design tools a Button runs its action and an Image field picks
-// a picture (ownFields.ts); a click never reaches PDFium. A signature field
-// is shown only (signing it comes with M16-10).
+// Outside the design tools a Button runs its action, an Image field picks a
+// picture and a Signature field opens Sign Document for it (M16-10,
+// ownFields.ts); a click never reaches PDFium. A field signed with a
+// certificate is shown only, as the Signatures pane lists it.
 import {
   PdfAnnotationSubtype,
   type PdfAnnotationObject,
@@ -18,7 +19,14 @@ import { useStore } from 'zustand';
 import type { OwnFieldFacts } from '../../model/formFields/own';
 import { hostStore, renderEngine } from '../view/host';
 import { ownFactsStore } from './ownFacts';
-import { buttonBlocked, choosePicture, pictureBlocked, runButton } from './ownFields';
+import {
+  buttonBlocked,
+  choosePicture,
+  openSignField,
+  pictureBlocked,
+  runButton,
+  signatureBlocked,
+} from './ownFields';
 
 /** The scale an appearance is drawn at: a power of two at or above the screen's, at most 8. */
 const drawScale = (scale: number): number =>
@@ -109,8 +117,8 @@ export function OwnFieldControl({
     <AppearanceImage docId={docId} pageIndex={pageIndex} widget={widget} scale={scale} />
   );
   const style = common['style'] as object | undefined;
-  // Not read yet, or a signature field: shown, not clicked.
-  if (!fact || fact.kind === 'signature')
+  // Not read yet, or signed with a certificate: shown, not clicked.
+  if (!fact || (fact.kind === 'signature' && fact.signed))
     return (
       <div className="form-own form-own-static" style={style} aria-hidden="true">
         {look}
@@ -118,8 +126,22 @@ export function OwnFieldControl({
     );
   // The tooltip, else what the button says on its face, else the field's name.
   const label = fact.tooltip || (fact.kind === 'button' && fact.label) || fact.name;
-  const blocked = fact.kind === 'image' ? pictureBlocked(docId, fact) : buttonBlocked(docId, fact);
+  const blocked =
+    fact.kind === 'image'
+      ? pictureBlocked(docId, fact)
+      : fact.kind === 'signature'
+        ? signatureBlocked(docId, fact)
+        : buttonBlocked(docId, fact);
   const title = blocked ? `${label} — ${t(blocked)}` : label;
+  const hint = blocked
+    ? undefined
+    : fact.kind === 'image'
+      ? t('forms.image.clickToChoose')
+      : fact.kind === 'signature'
+        ? fact.hasPicture
+          ? t('forms.signature.clickToSignAgain')
+          : t('forms.signature.clickToSign')
+        : undefined;
   return (
     <button
       {...common}
@@ -128,14 +150,13 @@ export function OwnFieldControl({
       title={title}
       className={`form-field form-own form-${fact.kind}`}
       aria-disabled={blocked ? true : undefined}
-      aria-description={
-        fact.kind === 'image' && !blocked ? t('forms.image.clickToChoose') : undefined
-      }
+      aria-description={blocked ? undefined : hint}
       data-own-field={fact.id}
       data-own-kind={fact.kind}
-      data-picture={fact.kind === 'image' ? String(fact.hasPicture) : undefined}
+      data-picture={fact.kind === 'button' ? undefined : String(fact.hasPicture)}
       onClick={() => {
         if (fact.kind === 'image') void choosePicture(docId, fact);
+        else if (fact.kind === 'signature') openSignField(docId, fact);
         else runButton(docId, fact);
       }}
     >

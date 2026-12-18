@@ -26,6 +26,7 @@ import {
   pageInfo,
   pageInfos,
   rawCall,
+  signedCount,
   wasmMemory,
 } from './render/pdfium';
 import { applyPageOp, withSource } from './render/pages';
@@ -422,7 +423,7 @@ const handlers: Handlers<RenderApi> = {
       permissions: rawCall(m, 'FPDF_GetDocPermissions', doc) >>> 0,
       securityRevision: rawCall(m, 'FPDF_GetSecurityHandlerRevision', doc),
       ownerUnlocked: Boolean(rawCall(m, 'EPDF_IsOwnerUnlocked', doc)),
-      signatureCount: rawCall(m, 'FPDF_GetSignatureCount', doc),
+      signatureCount: signedCount(m, doc),
       formType: rawCall(m, 'FPDF_GetFormType', doc),
     };
   },

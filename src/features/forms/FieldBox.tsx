@@ -18,6 +18,7 @@ const KIND_KEYS = {
   button: 'forms.props.kind.button',
   image: 'forms.props.kind.image',
   signature: 'forms.props.kind.signature',
+  date: 'forms.props.kind.date',
 } as const;
 
 export function FieldBox({
@@ -46,8 +47,19 @@ export function FieldBox({
   const ownKind = useStore(ownFactsStore, (s) =>
     own ? s.facts[documentId]?.find((f) => f.id === widget.id)?.kind : undefined,
   );
+  // An empty Signature field shows its name, as other fields do (M16-10).
+  const blank = useStore(ownFactsStore, (s) => {
+    const f = own ? s.facts[documentId]?.find((x) => x.id === widget.id) : undefined;
+    return f?.kind === 'signature' && !f.hasPicture && !f.signed;
+  });
+  // A Date field is a text field with a date format (M16-10).
+  const date = useStore(
+    ownFactsStore,
+    (s) => !own && !!s.dates[documentId]?.some((d) => d.id === widget.id),
+  );
   if (!design) return <></>;
   const kind =
+    (date ? 'date' : null) ??
     kindOfType(widget.field.type) ??
     ownKind ??
     (widget.field.type === PDF_FORM_FIELD_TYPE.SIGNATURE
@@ -75,7 +87,9 @@ export function FieldBox({
         />
       ) : null}
       {/* A button's own look shows its label; its name is in the tooltip. */}
-      {toggle || own ? null : <span className="field-design-name">{widget.field.name}</span>}
+      {toggle || (own && !blank) ? null : (
+        <span className="field-design-name">{widget.field.name}</span>
+      )}
     </div>
   );
 }
