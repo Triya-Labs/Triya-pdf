@@ -102,6 +102,35 @@ describe('M1 … M4 acceptance table (M1-28, M2-19, M3-20, M4-22)', () => {
     );
   });
 
+  it('on CI (D-93): over the target within 3× is a warning, past 3× missed; warned scenarios warn', () => {
+    const slow = GOOD.map((r) => {
+      if (r.file === 'perf/save.spec.ts')
+        return { ...r, metrics: { 'save-100-markups-ms': '1500' } };
+      if (r.file === 'perf/save-m3.spec.ts')
+        return { ...r, metrics: { 'save-100-m3-markups-ms': '3200' } };
+      if (r.file === 'perf/snap.spec.ts') return { ...r, metrics: { 'snap-rtt-p95-ms': '21' } };
+      if (r.title === 'redact')
+        return {
+          ...r,
+          warnings: ['main-thread task of 156 ms at 4637 ms (limit 100 ms, CI ceiling 300 ms)'],
+        };
+      return r;
+    });
+    const ci = new Map(evaluate(slow, 3).map((r) => [r.area, r.verdict]));
+    expect(ci.get('Save (Ctrl+S, incremental, 100 markups)')).toBe('warning');
+    expect(ci.get('Save (Ctrl+S, 100 mixed M3 markups: shapes, measurements, stamps)')).toBe(
+      'missed',
+    );
+    expect([...ci].find(([a]) => a.startsWith('Snapping'))?.[1]).toBe('warning');
+    expect(ci.get('Apply + verify redaction, 200 pages × 3 marks')).toBe('warning');
+    expect(ci.get('UI responsiveness')).toBe('warning');
+    expect([...ci].find(([a]) => a.startsWith('UI responsiveness during M4'))?.[1]).toBe('warning');
+    // Off CI the same time misses (and a task over 100 ms fails its test instead of warning).
+    const local = new Map(evaluate(slow).map((r) => [r.area, r.verdict]));
+    expect(local.get('Save (Ctrl+S, incremental, 100 markups)')).toBe('missed');
+    expect(renderAcceptance(evaluate(slow, 3), 3)).toContain('⚠️ warning');
+  });
+
   it('M4: a missing perf file is not measured, a failed scenario misses its row and responsiveness', () => {
     const noImages = GOOD.filter((r) => r.file !== 'perf/export-images.spec.ts');
     const byArea = (rows: PerfRow[]) => new Map(evaluate(rows).map((r) => [r.area, r.verdict]));

@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { cap, dropStaged, firstPreviewAt, stage, watchFirstPreview } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M1-28: the §12 targets the other perf scenarios do not measure (D-27).
 // - App start, offline, from the service worker's cache (the installed-app
@@ -41,7 +42,7 @@ test('app start offline from the service worker cache: usable UI < 2 s', async (
   }
   const ms = median(runs);
   test.info().annotations.push({ type: 'app-start-offline-ms', description: String(ms) });
-  expect(ms).toBeLessThan(2000);
+  expectWithinTarget('app start offline', ms, 2000);
 });
 
 test('dense A0 sheet: first view < 2 s, then sharp tiles', async ({ page, pdfs, guard }) => {
@@ -70,5 +71,5 @@ test('dense A0 sheet: first view < 2 s, then sharp tiles', async ({ page, pdfs, 
       { type: 'a0-first-view-ms', description: String(firstView) },
       { type: 'a0-sharp-ms', description: String(sharp) },
     );
-  expect(firstView).toBeLessThan(2000);
+  expectWithinTarget('dense A0 first view', firstView, 2000);
 });

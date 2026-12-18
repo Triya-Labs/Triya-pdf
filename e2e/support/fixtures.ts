@@ -5,13 +5,22 @@
 //   - fails on any CSP violation (document or Report-Only endpoint) and on any
 //     request that leaves the app's origin (CLAUDE.md rule 4, D-22);
 //   - in the `perf` project, fails on any main-thread long task > 100 ms after
-//     `guard.startMeasuring()` (cold boot is exempt, ADR-001 B4).
+//     `guard.startMeasuring()` (cold boot is exempt, ADR-001 B4). On CI the limit for failing
+//     is CI_SPEED_FACTOR × 100 ms (D-93, scripts/speed.ts); each task between the two is
+//     recorded as a speed warning on the test, which the perf report lists.
 // Each Playwright worker gets its own server, so CSP reports never mix
 // between tests running in parallel.
 
 import type { Server } from 'node:http';
 import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
 import { startServer } from '../../scripts/serve.ts';
+import {
+  LONG_TASK_MS,
+  SPEED_WARNING,
+  longTaskWarning,
+  sortLongTasks,
+  speedFactor,
+} from '../../scripts/speed.ts';
 import { E2E_DIST } from './paths.ts';
 import {
   gatedLongTasks,
@@ -74,9 +83,26 @@ export class Guard {
     return (await res.json()) as unknown[];
   }
 
+  /** Every main-thread task over the 100 ms limit after boot (rule 1), each one reported. */
   async longTasksOverLimit(): Promise<LongTask[]> {
     const p = await this.probe();
     return p ? gatedLongTasks(p) : [];
+  }
+
+  /**
+   * The tasks over the limit a test fails on: all of them off CI; on CI only those past
+   * CI_SPEED_FACTOR × 100 ms (D-93). The rest are speed warnings (`longTaskWarnings`).
+   */
+  async failingLongTasks(): Promise<LongTask[]> {
+    return sortLongTasks(await this.longTasksOverLimit(), speedFactor()).failures;
+  }
+
+  /** The tasks over the limit but within the CI ceiling, as warning texts (none off CI). */
+  async longTaskWarnings(): Promise<string[]> {
+    const factor = speedFactor();
+    return sortLongTasks(await this.longTasksOverLimit(), factor).warnings.map((t) =>
+      longTaskWarning(t, factor),
+    );
   }
 
   async measuring(): Promise<boolean> {
@@ -100,7 +126,13 @@ export class Guard {
     );
     if (perf) {
       if (!(await this.measuring())) add('perf test never called guard.startMeasuring()', [true]);
-      add('main-thread tasks > 100 ms after boot (rule 1)', await this.longTasksOverLimit());
+      const factor = speedFactor();
+      add(
+        factor > 1
+          ? `main-thread tasks > ${String(LONG_TASK_MS * factor)} ms after boot (rule 1; the CI ceiling, D-93)`
+          : `main-thread tasks > ${String(LONG_TASK_MS)} ms after boot (rule 1)`,
+        await this.failingLongTasks(),
+      );
     }
     return out;
   }
@@ -235,6 +267,9 @@ export const test = base.extend<{ guard: Guard }, { appServer: string; pdfs: Pdf
 
       await use(guard);
 
+      // Tasks over 100 ms but within the CI ceiling (D-93): recorded, listed by the perf report.
+      for (const w of await guard.longTaskWarnings())
+        testInfo.annotations.push({ type: SPEED_WARNING, description: w });
       expect(await guard.problems(testInfo.project.name === 'perf')).toEqual({});
     },
     { auto: true },

@@ -77,7 +77,7 @@ test('light by default; the top-bar toggle switches at once and is remembered ac
   expect(await themeColor(page)).toBe('#0b1120');
   expect(await stored(page)).toBe('dark');
   // Switching is a style change only: no long task (rule 1).
-  expect(await guard.longTasksOverLimit()).toEqual([]);
+  expect(await guard.failingLongTasks()).toEqual([]); // over 100 ms; on CI past the ceiling (D-93)
 
   await page.reload();
   await expect(page.getByTestId('start-screen')).toBeVisible();

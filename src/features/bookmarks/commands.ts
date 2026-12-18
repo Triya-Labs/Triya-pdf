@@ -5,7 +5,7 @@
 import { registerCommand, type CommandHandler } from '../../app/commands/dispatch';
 import { msg, t, type MessageKey } from '../../i18n';
 import { pathKey, type OutlineEdit, type OutlinePath } from '../../model/outline';
-import { followBookmark } from './followBookmark';
+import { followBookmarkAt } from './followBookmark';
 import {
   activeDoc,
   bookmarksStore,
@@ -113,7 +113,9 @@ export function registerBookmarkCommands(): () => void {
         requiresDocument: true,
         disabledReason: () => needFocus(false),
         run: () => {
-          followBookmark(focused()?.item.target);
+          const docId = activeDoc();
+          const key = docId ? bookmarksStore.getState().focus[docId] : undefined;
+          if (docId && key !== undefined) followBookmarkAt(docId, key);
         },
       },
     ],

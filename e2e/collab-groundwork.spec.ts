@@ -208,7 +208,9 @@ test.describe('capability switches on protected files', () => {
       expect(s[cmd], cmd).toMatchObject({ enabled: false, reason: RESTRICTED });
     for (const cmd of ['comment.rectangle', 'measure.length', 'file.print', 'edit.copy'])
       expect(restrictedIds(s), cmd).not.toContain(cmd);
-    // A markup can still be drawn.
+    // A markup can still be drawn, once the document's markups are read (a square made before
+    // that read lands is dropped with the stale list; seen on slow runners).
+    await expect.poll(() => list(page, id)).not.toBeNull();
     await cap(page, 'annotate', 'setProfile', 'Asha Rao');
     const nm = (await cap(page, 'annotate', 'createSquare', id, 0, 100, 100)) as string;
     await expect.poll(async () => (await list(page, id))?.some((a) => a.id === nm)).toBe(true);

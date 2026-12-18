@@ -10,6 +10,11 @@ export function dropOutline(docId: string): void {
   stale.add(docId);
 }
 
+/** Whether the outline was dropped since it was last read (it stays dropped). */
+export function isDropped(docId: string): boolean {
+  return stale.has(docId);
+}
+
 /** Whether the outline was dropped since it was last read (and forgets it). */
 export function takeDropped(docId: string): boolean {
   return stale.delete(docId);

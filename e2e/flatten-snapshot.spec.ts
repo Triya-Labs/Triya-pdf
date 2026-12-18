@@ -264,7 +264,7 @@ test('Snapshot from the keyboard: a rectangle to move and size, Enter copies it;
   });
   const big = await clipboardImage(context, page);
   expect(Math.max(big?.width ?? 0, big?.height ?? 0)).toBeLessThanOrEqual(4096);
-  expect(await guard.longTasksOverLimit()).toEqual([]);
+  expect(await guard.failingLongTasks()).toEqual([]); // over 100 ms; on CI past the ceiling (D-93)
 });
 
 test('a document that forbids copying and changing: Snapshot and Flatten are disabled and say why (rule 9)', async ({
