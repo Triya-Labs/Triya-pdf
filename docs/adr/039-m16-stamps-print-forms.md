@@ -163,9 +163,9 @@ What Triya PDF has today:
 
 ## Amendment 1 — S37: Signature, Date, Image and Button fields (M16-02, 2026-12-18)
 
-- **Status:** **Proposed**, waiting on the owner's check (the M16-02 owner gate before M16-09):
-  Part A of the M16 owner pack, in Adobe Acrobat Reader, the second desktop editor and the Chrome
-  or Edge viewer, including which visual-signature route looks right after signing.
+- **Status:** **Accepted** on 2026-12-18 after the owner's check (the M16-02 owner gate before
+  M16-09): Part A of the M16 owner pack was checked in the owner's other PDF viewers, and
+  "everything works well". The recommended visual-signature route (b) stands.
 - **Evidence:** [spikes/s37-form-fields/RESULTS.md](../../spikes/s37-form-fields/RESULTS.md), the
   pack `Synthetic PDF Corpus/forms/interop/S37_1` … `S37_5`, the checklist
   [OWNER-CHECK.md](../../spikes/s37-form-fields/OWNER-CHECK.md), and 8 tests in
@@ -180,7 +180,7 @@ picture. An independent signer certificate-signs both visual-signature routes, a
 signature check reports both signatures unchanged. Chrome's viewer runs the date scripts (it
 refuses a wrong date).
 
-**Decisions (D-96 detail), if the owner's check passes:**
+**Decisions (D-96 detail):**
 
 1. **Writing.** The Work worker builds one merged field and widget per field, listed in `/Annots`
    and `/AcroForm /Fields`, and joins it with `SaveTracker.applyObjects` (the S36 route). Every

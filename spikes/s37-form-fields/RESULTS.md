@@ -7,7 +7,8 @@ redaction, Combine Files and signature check as they are. The owner's files are 
 [`Synthetic PDF Corpus/forms/interop/`](../../Synthetic%20PDF%20Corpus/forms/README.md), and the
 checklist is [OWNER-CHECK.md](OWNER-CHECK.md) (Part A of the M16 owner pack).
 
-**Verdict: works (agent side), with four findings for the tasks. Waiting on the owner's check.** The
+**Verdict: works, with findings for the tasks. The owner's check passed on 2026-12-18** ("everything
+works well" in his other PDF viewers), so ADR-039 Amendment 1 is accepted with route (b). The
 object layer writes all four kinds as standard AcroForm fields. PDFium reads each one as the kind
 other readers see (push button, signature, text field with its date scripts), every change is one
 narrow incremental Ctrl+S, and PDFium (with its form drawing), Poppler, the print-ready flatten and
@@ -106,7 +107,7 @@ both validate. What differs is the look after signing. The signer replaces the f
 with its own, so in (b) the visual signature gives way cleanly, while in (a) the stamp stays on top
 and overlaps the signer's appearance (`S37-chrome-5-signed-elsewhere.png`). Route (b) also keeps
 one object: the picture moves, prints, flattens and combines with its field, with nothing to keep in
-step. **Recommendation: route (b).** The owner confirms in the readers he uses (checklist A4.3).
+step. **Recommendation: route (b)**, accepted with the owner's check on 2026-12-18.
 
 After signing, the Triya data still names a visual route. M16-10 must treat a field with a `/V`
 signature dictionary as signed and ignore the Triya visual data then (no Clear Signature on a
@@ -171,5 +172,5 @@ mmmm yy yyyy` and the separators `/ - . , space`, plus the old numbered `AFDate_
    because the other readers' date scripts parse English; Triya's calendar shows dates with `Intl`.
 4. An empty image field draws its box only; Triya's own hint is an overlay in the app. A JPEG is
    embedded as it is (`DCTDecode`); M16-09 checks it.
-5. Visual signature: route (b), subject to the owner's check.
+5. Visual signature: route (b).
 6. Findings 1 to 6 go to the tasks named.

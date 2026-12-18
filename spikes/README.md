@@ -34,7 +34,7 @@ Throwaway spike code for [docs/plan/M0.md](../docs/plan/M0.md) (S1–S8) and M1-
 | S34     | [`s34-measure-markups/`](s34-measure-markups/) (M14-01)  | [ADR-035](../docs/adr/035-m14-measuring-overhaul.md) Amendment 1; [RESULTS.md](s34-measure-markups/RESULTS.md) | Works (owner checked)             |
 | S35     | [`s35-layers/`](s35-layers/) (M15-01)                    | [ADR-036](../docs/adr/036-m15-layers-links-pages.md) Amendment 1; [RESULTS.md](s35-layers/RESULTS.md)          | Works (waiting on the owner gate) |
 | S36     | [`s36-page-content/`](s36-page-content/) (M15-02)        | [ADR-036](../docs/adr/036-m15-layers-links-pages.md) Amendment 2; [RESULTS.md](s36-page-content/RESULTS.md)    | Works with workaround             |
-| S37     | [`s37-form-fields/`](s37-form-fields/) (M16-02)          | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 1; [RESULTS.md](s37-form-fields/RESULTS.md)     | Works (waiting on the owner gate) |
+| S37     | [`s37-form-fields/`](s37-form-fields/) (M16-02)          | [ADR-039](../docs/adr/039-m16-stamps-print-forms.md) Amendment 1; [RESULTS.md](s37-form-fields/RESULTS.md)     | Works (owner checked)             |
 
 ## Shared pieces (`shared/`)
 
