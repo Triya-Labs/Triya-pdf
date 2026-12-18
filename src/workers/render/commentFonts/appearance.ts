@@ -229,6 +229,47 @@ export function fontObjects(
   baseFont: string;
   bytes: { program: number; compressed: number };
 } {
+  const f = fontParts(face, used, first, sub, styleFlags);
+  const obj = (num: number, v: PdfDict): Uint8Array =>
+    encodeLatin1(`${String(num)} 0 obj\n${serialize(v)}\nendobj\n`);
+  const stream = (num: number, d: PdfDict, data: Uint8Array): Uint8Array =>
+    concatBytes([
+      encodeLatin1(`${String(num)} 0 obj\n${serialize(d)}\nstream\n`),
+      data,
+      encodeLatin1('\nendstream\nendobj\n'),
+    ]);
+  return {
+    objects: f.parts.map((p) => (p.data ? stream(p.num, p.dict, p.data) : obj(p.num, p.dict))),
+    type0: f.type0,
+    baseFont: f.baseFont,
+    bytes: f.bytes,
+  };
+}
+
+/** One object of a face: a dictionary, or a stream's dictionary and its Flate-compressed data. */
+export interface FontPart {
+  num: number;
+  dict: PdfDict;
+  data?: Uint8Array;
+}
+
+/**
+ * fontObjects as values, for a writer that encrypts what it writes (the
+ * print sheets of an encrypted document, M16-11): the five objects in order,
+ * the font file and ToUnicode streams already compressed.
+ */
+export function fontParts(
+  face: Face,
+  used: ReadonlyMap<number, string>,
+  first: number | FontNums,
+  sub: Subsetter,
+  styleFlags: { italic: boolean },
+): {
+  parts: FontPart[];
+  type0: PdfRef;
+  baseFont: string;
+  bytes: { program: number; compressed: number };
+} {
   const hbFace = face.font.face;
   // The library is TrueType only (S26: CFF embeds badly in MuPDF and poppler).
   if (hbFace.referenceTable('CFF ') || hbFace.referenceTable('CFF2'))
@@ -279,14 +320,8 @@ export function fontObjects(
   const flags = 32 | (fixed ? 1 : 0) | (styleFlags.italic || italicAngle !== 0 ? 64 : 0);
   const compressed = zlibSync(embedded, { level: 9 });
   const N = (s: string): PdfName => new PdfName(s);
-  const obj = (num: number, v: PdfDict): Uint8Array =>
-    encodeLatin1(`${String(num)} 0 obj\n${serialize(v)}\nendobj\n`);
-  const stream = (num: number, d: PdfDict, data: Uint8Array): Uint8Array =>
-    concatBytes([
-      encodeLatin1(`${String(num)} 0 obj\n${serialize(d)}\nstream\n`),
-      data,
-      encodeLatin1('\nendstream\nendobj\n'),
-    ]);
+  const obj = (num: number, dict: PdfDict): FontPart => ({ num, dict });
+  const stream = (num: number, dict: PdfDict, data: Uint8Array): FontPart => ({ num, dict, data });
   const cmapLines: string[] = [];
   const entries = [...used.entries()].filter(([, t]) => t.length > 0).sort((a, b) => a[0] - b[0]);
   for (let i = 0; i < entries.length; i += 100) {
@@ -314,7 +349,7 @@ export function fontObjects(
     ].join('\n'),
   );
   const cmapZ = zlibSync(cmap);
-  const objects = [
+  const parts = [
     obj(
       n.type0,
       new Map<string, PdfValue>([
@@ -380,7 +415,7 @@ export function fontObjects(
     ),
   ];
   return {
-    objects,
+    parts,
     type0: new PdfRef(n.type0, 0),
     baseFont,
     bytes: { program: program.length, compressed: compressed.length },

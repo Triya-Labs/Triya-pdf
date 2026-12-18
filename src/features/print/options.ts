@@ -1,13 +1,17 @@
-// Print options (D-25, D-97, §7.13; M2-15, rebuilt for one dialog by M16-08):
-// pure parsing and math for the dialog and the print job. Page numbers in
+// Print options (D-25, D-97, §7.13; M2-15, rebuilt for one dialog by M16-08,
+// page handling Size / Tile / Multiple by M16-11): pure parsing and math for
+// the dialog and the print job. Page numbers in
 // ranges are 1-based for people; indexes out of here are 0-based. Lengths are
 // points; the dialog shows them in millimetres or inches.
 import {
   PAPERS,
   layoutSheets,
+  mm,
   selectPages,
+  type Handling,
   type LayoutOptions,
   type PaperId,
+  type PerSheet,
   type Sheet,
   type SizeMode,
   type SourcePage,
@@ -20,9 +24,16 @@ export type Quality = 'standard' | 'high';
 export type PaperChoice = PaperId | 'match' | 'custom';
 export type Orientation = 'auto' | 'portrait' | 'landscape';
 export type LengthUnit = 'mm' | 'in';
-export type { SizeMode };
+/** How pages go on the paper (D-97, Q12): one per sheet, tiled when large, or several per sheet. */
+export type HandlingMode = 'size' | 'tile' | 'multiple';
+export type PageOrder = 'across' | 'down';
+export type { PerSheet, SizeMode };
+
+/** Pages per sheet the dialog offers, in order. */
+export const PER_SHEET: readonly PerSheet[] = [2, 4, 6, 9, 16];
 
 export interface PrintOptions {
+  handling: HandlingMode;
   range: RangeKind;
   /** Custom range text, e.g. "1-3, 8". */
   custom: string;
@@ -32,6 +43,17 @@ export interface PrintOptions {
   size: SizeMode;
   /** Custom size in percent. */
   percent: number;
+  /** Tile: the scale pages are tiled at, in percent. */
+  tilePercent: number;
+  /** Tile: how far neighbouring tiles overlap, in points. */
+  overlap: number;
+  cutMarks: boolean;
+  /** Tile: "Page 5, row 2, column 3" in each tile's bottom margin. */
+  tileLabels: boolean;
+  /** Multiple: pages per sheet, their order and a thin border round each. */
+  perSheet: PerSheet;
+  order: PageOrder;
+  border: boolean;
   paper: PaperChoice;
   /** A custom paper's sides in points. */
   customWidth: number;
@@ -70,12 +92,20 @@ function regionOf(locale: string): string | undefined {
 export function defaultOptions(locale: string): PrintOptions {
   const region = regionOf(locale) ?? '';
   return {
+    handling: 'size',
     range: 'all',
     custom: '',
     subset: 'all',
     reverse: false,
     size: 'fit',
     percent: 100,
+    tilePercent: 100,
+    overlap: mm(10),
+    cutMarks: true,
+    tileLabels: true,
+    perSheet: 2,
+    order: 'across',
+    border: false,
     paper: LETTER_REGIONS.has(region) ? 'Letter' : 'A4',
     customWidth: PAPERS.A4.width,
     customHeight: PAPERS.A4.height,
@@ -111,6 +141,8 @@ export const PAPER_MIN = 36;
 export const PAPER_MAX = 14_400;
 /** A margin: up to 50 mm on every side (more leaves little to print on). */
 export const MARGIN_MAX = (50 * 72) / 25.4;
+/** A tile overlap: up to 50 mm (the layout also keeps it under half a tile). */
+export const OVERLAP_MAX = (50 * 72) / 25.4;
 
 /** A length typed in `unit` ("12,5" or "12.5") in points, or null when not a number ≥ 0. */
 export function lengthToPoints(text: string, unit: LengthUnit): number | null {
@@ -129,6 +161,8 @@ export const isPaperSideValid = (pt: number): boolean =>
   Number.isFinite(pt) && pt >= PAPER_MIN - 1e-6 && pt <= PAPER_MAX + 1e-6;
 export const isMarginValid = (pt: number): boolean =>
   Number.isFinite(pt) && pt >= 0 && pt <= MARGIN_MAX + 1e-6;
+export const isOverlapValid = (pt: number): boolean =>
+  Number.isFinite(pt) && pt >= 0 && pt <= OVERLAP_MAX + 1e-6;
 
 /** Which paper `width` × `height` points is, either way round (null: none in the list). */
 export function paperOf(width: number, height: number): PaperId | null {
@@ -231,20 +265,42 @@ export const isPercentValid = (p: number): boolean =>
   Number.isFinite(p) && p >= PERCENT_MIN && p <= PERCENT_MAX;
 
 /** Why the options can't make sheets (null: they can). */
-export type OptionsError = 'percent' | 'margin' | 'paper';
+export type OptionsError = 'percent' | 'margin' | 'paper' | 'overlap';
 
 export function optionsError(o: PrintOptions): OptionsError | null {
-  if (o.size === 'custom' && !isPercentValid(o.percent)) return 'percent';
+  if (o.handling === 'size' && o.size === 'custom' && !isPercentValid(o.percent)) return 'percent';
+  if (o.handling === 'tile' && !isPercentValid(o.tilePercent)) return 'percent';
+  if (o.handling === 'tile' && !isOverlapValid(o.overlap)) return 'overlap';
   if (
     o.paper === 'custom' &&
     !(isPaperSideValid(o.customWidth) && isPaperSideValid(o.customHeight))
   )
     return 'paper';
-  if (o.paper !== 'match' && !isMarginValid(o.margin)) return 'margin';
+  // Match page size has no margins, except round Multiple's cells.
+  if ((o.paper !== 'match' || o.handling === 'multiple') && !isMarginValid(o.margin))
+    return 'margin';
   return null;
 }
 
-/** The sheet layout the options ask for (Size; Tile and Multiple come with M16-11). */
+/** The page handling the options ask for. */
+export function handlingOf(o: PrintOptions): Handling {
+  switch (o.handling) {
+    case 'tile':
+      return {
+        mode: 'tile',
+        percent: o.tilePercent,
+        overlap: o.overlap,
+        cutMarks: o.cutMarks,
+        labels: o.tileLabels,
+      };
+    case 'multiple':
+      return { mode: 'multiple', perSheet: o.perSheet, order: o.order, border: o.border };
+    case 'size':
+      return { mode: 'size', size: o.size, percent: o.percent };
+  }
+}
+
+/** The sheet layout the options ask for. */
 export function layoutOptionsOf(o: PrintOptions): LayoutOptions {
   const paper =
     o.paper === 'match'
@@ -260,7 +316,7 @@ export function layoutOptionsOf(o: PrintOptions): LayoutOptions {
     paper,
     orientation: o.orientation,
     margins: { top: m, right: m, bottom: m, left: m },
-    handling: { mode: 'size', size: o.size, percent: o.percent },
+    handling: handlingOf(o),
     autoRotate: o.autoRotate,
     autoCentre: o.autoCentre,
   };
@@ -313,8 +369,16 @@ export function planSheets(
 
 /** The options kept on this device between prints (not the pages: those are per document). */
 const KEPT = [
+  'handling',
   'size',
   'percent',
+  'tilePercent',
+  'overlap',
+  'cutMarks',
+  'tileLabels',
+  'perSheet',
+  'order',
+  'border',
   'paper',
   'customWidth',
   'customHeight',
@@ -354,8 +418,20 @@ export function parseKept(text: string | null, base: PrintOptions): PrintOptions
   const o = raw as Partial<Record<keyof KeptOptions, unknown>>;
   return {
     ...base,
+    handling: oneOf(o.handling, ['size', 'tile', 'multiple'], base.handling),
     size: oneOf(o.size, ['fit', 'actual', 'shrink', 'custom'], base.size),
     percent: num(o.percent, isPercentValid, base.percent),
+    tilePercent: num(o.tilePercent, isPercentValid, base.tilePercent),
+    overlap: num(o.overlap, isOverlapValid, base.overlap),
+    cutMarks: bool(o.cutMarks, base.cutMarks),
+    tileLabels: bool(o.tileLabels, base.tileLabels),
+    perSheet: num(
+      o.perSheet,
+      (n) => (PER_SHEET as readonly number[]).includes(n),
+      base.perSheet,
+    ) as PerSheet,
+    order: oneOf(o.order, ['across', 'down'], base.order),
+    border: bool(o.border, base.border),
     paper: o.paper === 'match' || o.paper === 'custom' || isPaperId(o.paper) ? o.paper : base.paper,
     customWidth: num(o.customWidth, isPaperSideValid, base.customWidth),
     customHeight: num(o.customHeight, isPaperSideValid, base.customHeight),

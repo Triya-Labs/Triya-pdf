@@ -1,6 +1,7 @@
 // File › Print (D-25, D-97, §7.13; one dialog since M16-08, ADR-039 Amendment
 // 3): options on the left in short groups, the sheet preview on the right.
-// Pages (ranges, odd or even, reverse), Size, Paper (size, units, margins,
+// Pages (ranges, odd or even, reverse), Page handling (M16-11: Size, Tile
+// large pages, Multiple pages per sheet), Paper (size, units, margins,
 // orientation, auto-rotate, auto-centre), Output (grayscale, Print as image
 // with its quality), Print what and the layers. Print and Save as PDF use the
 // same sheets. Printer, copies and two-sided printing stay in the system's
@@ -12,27 +13,32 @@ import { useTranslation } from 'react-i18next';
 import { useDocuments } from '../../app/store/documentStore';
 import { metaCan } from '../../app/store/capabilities';
 import { format, msg, type MessageKey } from '../../i18n';
-import { PAPERS, type PaperId, type Sheet } from '../../model/print/layout';
+import { PAPERS, tileMapOf, type PaperId, type Sheet } from '../../model/print/layout';
 import { Button, Dialog, ProgressBar, TextField } from '../../ui/components';
 import { dialogHelp } from '../help/openHelp';
 import {
   DPI,
   MARGIN_MAX,
+  OVERLAP_MAX,
   PAPER_GROUPS,
   PAPER_MAX,
   PAPER_MIN,
   PERCENT_MAX,
   PERCENT_MIN,
+  PER_SHEET,
   POINTS_PER,
   isMarginValid,
+  isOverlapValid,
   isPaperSideValid,
   isPercentValid,
   lengthToPoints,
   paperOf,
   pointsToText,
+  type HandlingMode,
   type LengthUnit,
   type Markups,
   type Orientation,
+  type PageOrder,
   type PaperChoice,
   type Quality,
   type RangeKind,
@@ -44,6 +50,7 @@ import {
   cancelPrint,
   closePrint,
   ensurePrepared,
+  localPaper,
   pagesOf,
   planOf,
   routeOf,
@@ -51,6 +58,7 @@ import {
   setSheet,
   startPrint,
   startSave,
+  tileLabel,
   usePrint,
   type Phase,
 } from './printStore';
@@ -70,6 +78,15 @@ const SUBSETS: Record<Subset, MessageKey> = {
   all: msg('print.subset.all'),
   odd: msg('print.subset.odd'),
   even: msg('print.subset.even'),
+};
+const HANDLINGS: [HandlingMode, MessageKey][] = [
+  ['size', msg('print.handling.size')],
+  ['tile', msg('print.handling.tile')],
+  ['multiple', msg('print.handling.multiple')],
+];
+const ORDERS: Record<PageOrder, MessageKey> = {
+  across: msg('print.multiple.across'),
+  down: msg('print.multiple.down'),
 };
 const SIZES: Record<SizeMode, MessageKey> = {
   fit: msg('print.size.fit'),
@@ -183,6 +200,7 @@ function PrintDialogBody({ docId }: { docId: string }) {
   const sheets: Sheet[] = plan.ok ? plan.sheets : [];
   const shown = Math.min(sheetIndex, Math.max(0, sheets.length - 1));
   const sheet = sheets[shown];
+  const tileMap = tileMapOf(sheets, shown);
   const ready = session !== null && pages.every((p) => session.pages.includes(p));
   const route = routeOf(docId, o);
   const pictures = route.route === 'pictures';
@@ -235,8 +253,9 @@ function PrintDialogBody({ docId }: { docId: string }) {
     labelOf: (v: T) => string,
     onChange: (v: T) => void,
     disabled = false,
+    className = 'ui-field',
   ) => (
-    <div className="ui-field">
+    <div className={className}>
       <label className="ui-field-label" htmlFor={`${ids}-${name}`}>
         {label}
       </label>
@@ -272,6 +291,12 @@ function PrintDialogBody({ docId }: { docId: string }) {
   );
 
   const match = o.paper === 'match';
+  const multiple = o.handling === 'multiple';
+  // Tiles need a paper smaller than the page, and Match page size has none.
+  const setHandling = (handling: HandlingMode) => {
+    setOptions(handling === 'tile' && match ? { handling, paper: localPaper() } : { handling });
+    setSheet(0);
+  };
   const subsetSelect = select(
     'subset',
     t('print.subset.label'),
@@ -312,7 +337,30 @@ function PrintDialogBody({ docId }: { docId: string }) {
     (orientation) => {
       setOptions({ orientation });
     },
-    match,
+    match && !multiple,
+  );
+  const perSheetSelect = select(
+    'perSheet',
+    t('print.multiple.perSheet'),
+    String(o.perSheet),
+    PER_SHEET.map(String),
+    (v) => format.number(Number(v), 0),
+    (v) => {
+      setOptions({ perSheet: Number(v) as (typeof PER_SHEET)[number] });
+      setSheet(0);
+    },
+    false,
+    'ui-field print-per-sheet',
+  );
+  const orderSelect = select(
+    'order',
+    t('print.multiple.order'),
+    o.order,
+    ['across', 'down'] as const,
+    (v) => t(ORDERS[v]),
+    (order) => {
+      setOptions({ order });
+    },
   );
   const unitSelect = select(
     'unit',
@@ -436,32 +484,85 @@ function PrintDialogBody({ docId }: { docId: string }) {
             </fieldset>
 
             <fieldset>
-              <legend>{t('print.size.legend')}</legend>
-              <div className="print-row">
-                {sizeSelect}
-                {o.size === 'custom' ? (
-                  <TextField
-                    className="print-short"
-                    label={t('print.size.percent')}
-                    type="number"
-                    min={PERCENT_MIN}
-                    max={PERCENT_MAX}
-                    value={Number.isFinite(o.percent) ? String(o.percent) : ''}
-                    disabled={busy}
-                    error={
-                      isPercentValid(o.percent)
-                        ? undefined
-                        : t('print.error.percent', {
-                            min: format.number(PERCENT_MIN, 0),
-                            max: format.number(PERCENT_MAX, 0),
-                          })
-                    }
-                    onChange={(e) => {
-                      setOptions({ percent: e.target.valueAsNumber });
-                    }}
-                  />
-                ) : null}
+              <legend>{t('print.handling.legend')}</legend>
+              <div className="print-handling" data-testid="print-handling">
+                {HANDLINGS.map(([k, label]) => (
+                  <label key={k} className="print-handling-option">
+                    <input
+                      type="radio"
+                      name={`${ids}-handling`}
+                      value={k}
+                      checked={o.handling === k}
+                      disabled={busy}
+                      onChange={() => {
+                        setHandling(k);
+                      }}
+                    />
+                    {t(label)}
+                  </label>
+                ))}
               </div>
+              {o.handling === 'size' ? (
+                <div className="print-row">
+                  {sizeSelect}
+                  {o.size === 'custom' ? (
+                    <PercentField
+                      label={t('print.size.percent')}
+                      value={o.percent}
+                      disabled={busy}
+                      onChange={(percent) => {
+                        setOptions({ percent });
+                      }}
+                    />
+                  ) : null}
+                </div>
+              ) : o.handling === 'tile' ? (
+                <>
+                  <div className="print-row">
+                    <PercentField
+                      label={t('print.tile.percent')}
+                      value={o.tilePercent}
+                      disabled={busy}
+                      onChange={(tilePercent) => {
+                        setOptions({ tilePercent });
+                        setSheet(0);
+                      }}
+                    />
+                    <LengthField
+                      label={t('print.tile.overlap', { unit: unitShort })}
+                      pt={o.overlap}
+                      unit={unit}
+                      disabled={busy}
+                      valid={isOverlapValid}
+                      error={t('print.error.overlap', {
+                        max: len(OVERLAP_MAX, unit === 'mm' ? 0 : 1),
+                        unit: unitShort,
+                      })}
+                      onChange={(overlap) => {
+                        setOptions({ overlap });
+                      }}
+                    />
+                  </div>
+                  <div className="print-row">
+                    {check(t('print.tile.cutMarks'), o.cutMarks, (cutMarks) => {
+                      setOptions({ cutMarks });
+                    })}
+                    {check(t('print.tile.labels'), o.tileLabels, (tileLabels) => {
+                      setOptions({ tileLabels });
+                    })}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="print-row">
+                    {perSheetSelect}
+                    {orderSelect}
+                  </div>
+                  {check(t('print.multiple.border'), o.border, (border) => {
+                    setOptions({ border });
+                  })}
+                </>
+              )}
             </fieldset>
 
             <fieldset>
@@ -491,7 +592,13 @@ function PrintDialogBody({ docId }: { docId: string }) {
                   value={o.paper}
                   disabled={busy}
                   onChange={(e) => {
-                    setOptions({ paper: e.currentTarget.value as PaperChoice });
+                    const paper = e.currentTarget.value as PaperChoice;
+                    // Match page size has no smaller paper to tile on: one page per sheet again.
+                    setOptions(
+                      paper === 'match' && o.handling === 'tile'
+                        ? { paper, handling: 'size' }
+                        : { paper },
+                    );
                     setSheet(0);
                   }}
                 >
@@ -548,7 +655,7 @@ function PrintDialogBody({ docId }: { docId: string }) {
                   label={t('print.margins', { unit: unitShort })}
                   pt={o.margin}
                   unit={unit}
-                  disabled={busy || match}
+                  disabled={busy || (match && !multiple)}
                   valid={isMarginValid}
                   error={t('print.error.margin', { max: len(MARGIN_MAX, 1), unit: unitShort })}
                   onChange={(margin) => {
@@ -563,7 +670,8 @@ function PrintDialogBody({ docId }: { docId: string }) {
                 (autoRotate) => {
                   setOptions({ autoRotate });
                 },
-                match || o.orientation === 'auto',
+                // Multiple turns each page in its cell; otherwise only on paper of a fixed orientation.
+                !multiple && (match || o.orientation === 'auto'),
               )}
               {check(
                 t('print.autoCentre'),
@@ -571,7 +679,7 @@ function PrintDialogBody({ docId }: { docId: string }) {
                 (autoCentre) => {
                   setOptions({ autoCentre });
                 },
-                match,
+                match || multiple,
               )}
             </fieldset>
 
@@ -597,6 +705,8 @@ function PrintDialogBody({ docId }: { docId: string }) {
         <SheetPreview
           printId={ready ? session.printId : null}
           sheet={sheet}
+          label={tileLabel(sheet)}
+          tileMap={tileMap}
           index={shown}
           total={sheets.length}
           gray={o.gray}
@@ -640,6 +750,43 @@ function PrintDialogBody({ docId }: { docId: string }) {
         </div>
       </form>
     </Dialog>
+  );
+}
+
+/** A scale in percent, checked against the dialog's range. */
+function PercentField({
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  label: string;
+  value: number;
+  disabled: boolean;
+  onChange: (percent: number) => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <TextField
+      className="print-short"
+      label={label}
+      type="number"
+      min={PERCENT_MIN}
+      max={PERCENT_MAX}
+      value={Number.isFinite(value) ? String(value) : ''}
+      disabled={disabled}
+      error={
+        isPercentValid(value)
+          ? undefined
+          : t('print.error.percent', {
+              min: format.number(PERCENT_MIN, 0),
+              max: format.number(PERCENT_MAX, 0),
+            })
+      }
+      onChange={(e) => {
+        onChange(e.target.valueAsNumber);
+      }}
+    />
   );
 }
 

@@ -2,7 +2,9 @@
 // Work worker builds it. Flatten by Print what (form fields print with
 // markups on: the 1.2.0 bug), one form per page on its sheets, grayscale, the
 // document's security kept, the viewer's copy without the open password, and
-// the print-ready copy (Match page size, actual size) as before.
+// the print-ready copy (Match page size, actual size) as before. M16-11: tiles
+// with cut marks and labels in a shipped font, several pages per sheet, on
+// turned and cropped pages.
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -12,12 +14,20 @@ import { PdfiumNative } from '@embedpdf/engines/pdfium';
 import { init, type WrappedPdfiumModule } from '@embedpdf/pdfium';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { hasQpdf, qpdfEncrypt } from '../../e2e/fixtures/encrypted';
-import { fullFormPdf, printPdf } from '../../e2e/fixtures/generate';
+import { buildPdf, fullFormPdf, printPdf } from '../../e2e/fixtures/generate';
 import { isDict, type PdfValue } from '../../src/model/pdf/objects';
 import { PdfReader } from '../../src/model/pdf/reader';
-import { PAPERS, layoutSheets, type LayoutOptions } from '../../src/model/print/layout';
+import {
+  PAPERS,
+  applyAffine,
+  layoutSheets,
+  mm,
+  type LayoutOptions,
+} from '../../src/model/print/layout';
 import { prunePrintReady, PrintReadyFormatError, removeKey } from '../../src/model/printReady';
+import { FaceStore } from '../../src/workers/render/commentFonts/faces';
 import { docPtrOf, rawCall } from '../../src/workers/render/pdfium';
+import { extractPageText } from '../../src/workers/work/search';
 import {
   buildSheetPdf,
   flattenForSheets,
@@ -28,6 +38,13 @@ import {
 } from '../../src/workers/work/printSheets';
 
 const require = createRequire(import.meta.url);
+const VENDOR = join(import.meta.dirname, '..', '..', 'vendor', 'fonts', 'files');
+const faces = new FaceStore({
+  harfbuzz: () => import('harfbuzzjs'),
+  subsetWasm: () =>
+    Promise.resolve(readFileSync(require.resolve('harfbuzzjs/dist/harfbuzz-subset.wasm'))),
+  fontFile: (file) => Promise.resolve(new Uint8Array(readFileSync(join(VENDOR, file)))),
+});
 let mod: WrappedPdfiumModule;
 let native: PdfiumNative;
 let seq = 0;
@@ -59,7 +76,12 @@ async function sheetPdf(
   bytes: Uint8Array,
   layout: LayoutOptions,
   what: PrintWhat = 'on',
-  o: { gray?: boolean; password?: string; raw?: boolean } = {},
+  o: {
+    gray?: boolean;
+    password?: string;
+    raw?: boolean;
+    label?: (s: { pageIndex: number; row: number; col: number }) => string;
+  } = {},
 ) {
   const doc = await native
     .openDocumentBuffer(
@@ -80,11 +102,13 @@ async function sheetPdf(
       (p) => steps.push(p.done),
     );
     const sheets = layoutSheets(sizes, layout);
+    const label = o.label;
     const out = await buildSheetPdf(mod, flat, sheets, {
       gray: o.gray ?? false,
       markupsOnly: what === 'only',
       password: o.password,
       raw: o.raw ?? false,
+      ...(label ? { labels: sheets.map((s) => (s.tile ? label(s.tile) : null)), faces } : {}),
     });
     return { out, sheets, steps };
   } finally {
@@ -261,6 +285,119 @@ describe('sheet PDF', () => {
     const { out } = await sheetPdf(src, A4_FIT);
     expect(facts(out)).toMatchObject({ sheets: 1, annots: [0], formType: 0 });
     expect(qpdfCheck(out)).toBe(0);
+  });
+});
+
+/** Each sheet's text as PDFium extracts it. */
+async function sheetTexts(bytes: Uint8Array, password = ''): Promise<string[]> {
+  const doc = await native
+    .openDocumentBuffer(
+      { id: `t${String(++seq)}`, content: bytes.slice().buffer },
+      password ? { password } : {},
+    )
+    .toPromise();
+  try {
+    return doc.pages.map((p) => extractPageText(mod, native, doc, p.index));
+  } finally {
+    await native.closeDocument(doc).toPromise();
+  }
+}
+
+describe('M16-11 tiles and several pages per sheet', () => {
+  const margins = { top: mm(10), right: mm(10), bottom: mm(10), left: mm(10) };
+  const TILE_A5: LayoutOptions = {
+    paper: PAPERS.A5,
+    orientation: 'auto',
+    margins,
+    handling: { mode: 'tile', percent: 100, overlap: mm(10), cutMarks: true, labels: true },
+    autoRotate: true,
+    autoCentre: true,
+  };
+  const label = (t: { pageIndex: number; row: number; col: number }) =>
+    `Page ${String(t.pageIndex + 1)}, row ${String(t.row)}, column ${String(t.col)}`;
+
+  it('tiles the turned page as shown, with cut marks and labels set in a shipped font', async () => {
+    const { out, sheets } = await sheetPdf(printPdf(), TILE_A5, 'on', { label });
+    // Every page is larger than A5: four tiles each. Page 3 (/Rotate 90) is shown 842 × 595.
+    expect(sheets).toHaveLength(12);
+    expect(
+      sheets.slice(8).map((s) => s.tile && [s.tile.pageIndex, s.tile.row, s.tile.col]),
+    ).toEqual([
+      [2, 1, 1],
+      [2, 1, 2],
+      [2, 2, 1],
+      [2, 2, 2],
+    ]);
+    // Its black square, top left as shown, lands top left of its first tile, inside the margin.
+    const first = printed(out, 8);
+    expect(first.width).toBe(Math.round(PAPERS.A5.height));
+    const m = Math.round(mm(10));
+    expect(first.at(m + 100, m + 100)).toEqual(BLACK);
+    // A cut mark in the top margin, at the tile's left edge.
+    expect(sheets[8]?.cutMarks.length).toBeGreaterThan(0);
+    expect(first.at(Math.round(mm(10)), Math.round(mm(5)))).not.toEqual(WHITE);
+    const texts = await sheetTexts(out);
+    expect(texts.slice(8).map((t) => t.trim())).toEqual([
+      'Page 3, row 1, column 1',
+      'Page 3, row 1, column 2',
+      'Page 3, row 2, column 1',
+      'Page 3, row 2, column 2',
+    ]);
+    const raw = text(out);
+    expect(raw).toMatch(/\/BaseFont\s*\/[A-Z]{6}\+NotoSans/);
+    expect(raw).not.toContain('Helvetica');
+    // One font for the whole file.
+    expect(raw.match(/\/Subtype\s*\/Type0/g)).toHaveLength(1);
+    expect(qpdfCheck(out)).toBe(hasQpdf() ? 0 : null);
+  });
+
+  it.runIf(hasQpdf())(
+    'an encrypted file keeps its security with the label font in it',
+    async () => {
+      const src = qpdfEncrypt(printPdf(), 'u', 'o', ['256', '--modify=none']);
+      const { out } = await sheetPdf(src, TILE_A5, 'on', { password: 'u', label });
+      expect(text(out)).toContain('/Encrypt');
+      expect(qpdfCheck(out, 'u')).toBe(0);
+      expect((await sheetTexts(out, 'u'))[11]?.trim()).toBe('Page 3, row 2, column 2');
+    },
+  );
+
+  it('puts a cropped page and a turned page two to a sheet, each in its cell with a border', async () => {
+    // A page cropped to 300 × 400 pt with a black square in the crop's top-left corner.
+    const cropped = buildPdf([
+      '<< /Type /Catalog /Pages 2 0 R >>',
+      '<< /Type /Pages /Kids [3 0 R 5 0 R] /Count 2 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /CropBox [100 100 400 500] /Contents 4 0 R /Resources << >> >>',
+      { dict: '<< >>', stream: '0 g 100 450 50 50 re f 0 0 600 80 re f' },
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Rotate 90 /Contents 6 0 R /Resources << >> >>',
+      { dict: '<< >>', stream: '0 g 50 50 100 100 re f' },
+    ]);
+    const { out, sheets } = await sheetPdf(cropped, {
+      ...A4_FIT,
+      handling: { mode: 'multiple', perSheet: 2, order: 'across', border: true },
+    });
+    expect(sheets).toHaveLength(1);
+    expect(facts(out).sheets).toBe(1);
+    const p = printed(out);
+    const [left, right] = sheets[0]?.placements ?? [];
+    if (!left || !right) throw new Error('two pages');
+    /** The printed pixel at a point of a page as shown (points, y up). */
+    const at = (pl: typeof left, x: number, y: number) => {
+      const [sx, sy] = applyAffine(pl.matrix, x, y);
+      return p.at(Math.round(sx), Math.round(p.height - sy));
+    };
+    // The cropped page fills its cell's width; its square is in the crop's top-left corner.
+    expect(left.cell.width).toBeCloseTo(300 * left.scale, 1);
+    expect(at(left, 25, 375)).toEqual(BLACK);
+    expect(at(left, 150, 200)).toEqual(WHITE);
+    // The strip below the crop box is not drawn.
+    expect(p.ink(0, p.height - 15, Math.round(left.cell.width) - 2, p.height)).toBe(0);
+    // The turned page (shown 842 × 595) is turned again to fit its portrait cell.
+    expect(right.turned).toBe(true);
+    expect(at(right, 100, 495)).toEqual(BLACK);
+    // A thin border round each page as placed: here along the foot of the cropped page.
+    expect(sheets[0]?.borders).toHaveLength(2);
+    expect(at(left, 150, 0)).not.toEqual(WHITE);
   });
 });
 
