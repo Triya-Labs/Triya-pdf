@@ -16,7 +16,7 @@ import {
 } from '../features/settings/profile/profileStore';
 import { annotationCapability, annotationState } from '../features/annotate/selection';
 import { ownFieldsOf } from '../features/forms/ownFacts';
-import { capability, hostStore } from '../features/view/host';
+import { capability, hostStore, renderEngine } from '../features/view/host';
 import { diagnostics } from '../app/diagnostics';
 import { ensurePage, rtts, snapStore } from '../features/measure/snapping';
 import { loupeStats } from '../features/view/loupe/loupeModel';
@@ -113,6 +113,13 @@ export function registerAnnotateProbe(hook: TestHook): void {
     selectMany: (docId: string, ids: string[]) => {
       annotationCapability()?.forDocument(docId).setSelection(ids);
     },
+    /** A page's annotation ids in the plugin's order (drawn and hit-tested in it; M16-05). */
+    pageOrder: (docId: string, page: number) => annotationState(docId)?.pages[page] ?? null,
+    /** A page's /Annots order in the Render worker (Arrange, M16-05). */
+    annotOrder: async (docId: string, page: number) =>
+      (await renderEngine().rpc.call('annotOrder', { docId, pageIndex: page }).promise).order.map(
+        (e) => e.key,
+      ),
     /** The full plugin objects (all fields), for property checks. */
     objects: (docId: string) => {
       const st = annotationState(docId);

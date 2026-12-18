@@ -63,6 +63,7 @@ import {
 import type { PdfReader } from '../../model/pdf/reader';
 import { parseStableId, stableAnnotId } from '../shared/annotId';
 import { catalog, dictCopy, type Edit } from './pageContent/edit';
+import { hasScript } from './redact/sanitize';
 import { decodeImage, MAX_IMAGE_SIDE, writeImage } from './pageMarks';
 
 /** Field flags (ISO 32000-1 tables 221, 226). */
@@ -852,6 +853,71 @@ async function remove(e: Edit, items: { id: string; page: number }[]): Promise<n
   return page;
 }
 
+/**
+ * Duplicate (M16-05, D-94) of Buttons and Image fields: each copy is a new
+ * field drawn with the original's look, label, picture, tooltip, flags and
+ * action. A script is never copied (rule 4): an Image field's copy gets the
+ * fixed picture marker, and a button's script action is left out.
+ */
+async function duplicate(
+  e: Edit,
+  items: Extract<OwnFieldOp, { op: 'duplicate' }>['items'],
+): Promise<number> {
+  let page = -1;
+  const taken = await takenNames(e);
+  const res = { resolve: (v: PdfValue | undefined) => e.resolve(v) };
+  for (const item of items) {
+    const name = item.name.trim();
+    if (!name || name.includes('.')) throw new RpcError('field-name', 'Not a field name');
+    if (taken.has(name)) throw new RpcError('field-name-taken', 'The name is taken');
+    taken.add(name);
+    const w = await widgetAt(e, item.page, item.id);
+    const ff = numOf(await inherited(res, w.dict, 'Ff')) ?? 0;
+    if (nameOf(await inherited(res, w.dict, 'FT')) !== 'Btn' || !(ff & FF_PUSH_BUTTON))
+      throw new RpcError('field-kind', 'Not a button');
+    let action = w.dict.get('A');
+    const act = await e.resolve(action);
+    const image =
+      isDict(act) &&
+      nameOf(act.get('S')) === 'JavaScript' &&
+      isImageMarker(text(await e.resolve(act.get('JS'))));
+    if (action === undefined) {
+      const aa = await e.resolve(w.dict.get('AA'));
+      if (isDict(aa)) action = aa.get('U');
+    }
+    const p = await pageAt(e, item.page);
+    const tooltip = text(await inherited(res, w.dict, 'TU'));
+    const d = D({
+      Type: N('Annot'),
+      Subtype: N('Widget'),
+      FT: N('Btn'),
+      Ff: ff & (FF_PUSH_BUTTON | FF_READ_ONLY),
+      T: S(name),
+      NM: S(item.nm),
+      Rect: [...item.rect],
+      F: numOf(await e.resolve(w.dict.get('F'))) ?? flagsOf('shown'),
+      P: p.ref,
+    });
+    if (tooltip) d.set('TU', S(tooltip));
+    if (image) d.set('A', D({ Type: N('Action'), S: N('JavaScript'), JS: S(IMAGE_PICK) }));
+    else if (action !== undefined && !(await hasScript(e, action))) d.set('A', action);
+    const now = await lookOf(res, w.dict, image);
+    await drawWidget(
+      e,
+      d,
+      item.rect,
+      now.look,
+      now.caption,
+      now.label,
+      image ? now.picture : null,
+      image,
+    );
+    await attach(e, item.page, e.add(d), now.caption.font);
+    page = item.page;
+  }
+  return page;
+}
+
 /** One change of Field Properties, the tools or the field menu. Returns the page it is on. */
 export async function editOwnField(e: Edit, op: OwnFieldOp): Promise<number> {
   switch (op.op) {
@@ -865,5 +931,7 @@ export async function editOwnField(e: Edit, op: OwnFieldOp): Promise<number> {
       return picture(e, op.id, op.page, null);
     case 'delete':
       return remove(e, op.items);
+    case 'duplicate':
+      return duplicate(e, op.items);
   }
 }

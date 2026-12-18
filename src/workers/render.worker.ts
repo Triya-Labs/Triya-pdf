@@ -68,6 +68,9 @@ import { secureCopy } from './render/security';
 import { listNotePopups, placeNotePopup, removePopupOf } from './render/notePopups';
 import { CONTENT_METHODS, LAYER_METHODS, THIN_METHODS } from '../engine/mutations';
 import { ViewCopies, type ViewPage } from './render/viewCopies';
+import { TextFitter } from './render/textFit';
+import { stampLook } from './render/stampLook';
+import { annotOrder, placeAnnots } from './render/annotOrder';
 
 const FPDF_PAGEOBJ_PATH = 2;
 /** `FPDF_GetFormType` for a dynamic (full) XFA form: nothing to fill (M2-14). */
@@ -81,6 +84,8 @@ let tracker: SaveTracker | undefined;
 /** View copies for Thin Lines and drawing layers (M13-05, M15-03; ADR-036 Amendment 1). */
 let viewCopies: ViewCopies | undefined;
 const annotBoxCache = new AnnotBoxCache();
+/** Fit Box by Text Content's measurer (M16-05), made on first use. */
+let textFitter: TextFitter | undefined;
 const overlayTiles = new OverlayTiles();
 /** Layer copies the overlay draws from (comparison layer switches, D-59, Q24). */
 const layerCopies = new Map<string, PdfDocumentObject>();
@@ -603,6 +608,40 @@ const handlers: Handlers<RenderApi> = {
     t.recordMutation('updatePageAnnotation', [doc, page, { id: noteId }]);
     t.recordMutation('updatePageAnnotation', [doc, page, { id: r.popupId }]);
     t.stagePatch(docId, { page: pageIndex, annot: r.popupId }, new Map([['Open', open]]));
+    return r;
+  },
+
+  fitText: async ({ specs }) => {
+    const { mod: m, native: n } = ready();
+    textFitter ??= new TextFitter(m, n, commentFaces);
+    const fits = [];
+    for (const spec of specs) fits.push(await textFitter.measure(spec));
+    return { fits };
+  },
+
+  stampLook: ({ docId, pageIndex, id }) => {
+    const { mod: m, native: n } = ready();
+    const data = stampLook(m, n, docId, pageIndex, id);
+    return new Transfer({ data }, [data]);
+  },
+
+  annotOrder: ({ docId, pageIndex }) => {
+    const { mod: m, native: n } = ready();
+    return { order: annotOrder(m, n, docId, pageIndex) };
+  },
+
+  arrangeAnnots: async ({ docId, pageIndex, order, units }) => {
+    const { mod: m, native: n, tracker: t } = ready();
+    // Rule 9: the order of the markups is part of them.
+    t.checkAllowed('updatePageAnnotation', docId);
+    await t.securityReady(docId);
+    const r = placeAnnots(m, n, docId, pageIndex, order, units);
+    if (r.moved) {
+      const doc = { id: docId, normalizedRotation: isNormalized(n, docId) };
+      // The page's /Annots (the page dictionary, or the array it points to).
+      t.recordMutation('updatePageAnnotation', [doc, pageInfo(m, n, docId, pageIndex), {}]);
+      annotBoxCache.drop(docId);
+    }
     return r;
   },
 

@@ -138,6 +138,12 @@
       "togglePrintable": "Printable",
       "toggleMarked": "Marked",
       "makeDefault": "Make Current Properties Default",
+      "fitToText": "Fit Box by Text Content",
+      "arrange": "Arrange",
+      "bringToFront": "Bring to Front",
+      "bringForward": "Bring Forward",
+      "sendBackward": "Send Backward",
+      "sendToBack": "Send to Back",
       "stylesPalette": "Comment Styles",
       "flatten": "Flatten Comments",
       "flattenSelected": "Flatten Selected Comments",
@@ -261,6 +267,7 @@
       "cut": "Cut",
       "copy": "Copy",
       "paste": "Paste",
+      "duplicate": "Duplicate",
       "selectAll": "Select All",
       "searchSelection": "Search for Selected Text",
       "copyImage": "Copy Image",
@@ -1625,6 +1632,7 @@
       "noPicture": "The image field has no picture."
     },
     "deleting": "Deleting form fields",
+    "duplicating": "Duplicating form fields",
     "ownFailed": "The form field could not be changed."
   },
   "print": {
@@ -1807,6 +1815,8 @@
   },
   "annotate": {
     "noneSelected": "Select a comment first",
+    "fitNoText": "Select a text box, callout or typewriter comment first",
+    "arrangeNone": "Select a comment or measurement first",
     "nothingToUndo": "Nothing to undo",
     "nothingToRedo": "Nothing to redo",
     "selectedOne": "{{type}} by {{author}} on page {{page}}, selected",

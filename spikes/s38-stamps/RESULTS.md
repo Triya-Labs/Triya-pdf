@@ -8,8 +8,8 @@ route (`spikes/s36-page-content/edit.ts`, `session.ts`) as they are. The owner's
 [`Synthetic PDF Corpus/stamps/interop/`](../../Synthetic%20PDF%20Corpus/stamps/README.md), and the
 checklist is [OWNER-CHECK.md](OWNER-CHECK.md) (Part B of the M16 owner pack).
 
-**Verdict: works, with findings for the tasks. Waiting for the owner's check** (the S38 owner gate
-before M16-13). Stamps drawn by the Render worker's writer are standard Stamp annotations with a
+**Verdict: works, with findings for the tasks. The owner's check passed on 2026-12-18** (the S38
+owner gate before M16-13: "Everything works well"). Stamps drawn by the Render worker's writer are standard Stamp annotations with a
 vector appearance: sharp at any zoom, a few kB each, one font object per face in the file. Their
 words go into `/Name`, `/Subj` and `/Contents`; their design and values into the page's
 `/PieceInfo` keyed by `/NM`, so a value changed later redraws only that stamp. Sixty sheets take

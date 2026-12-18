@@ -251,6 +251,23 @@ describe('the field writer on a sheet set', () => {
     ]);
     // Only the Image field's fixed marker: Triya writes no other script (D-96).
     expect(await scripts(bytes)).toEqual([IMAGE_PICK]);
+
+    // Duplicate (M16-05): copies with the same label, action and look, new names.
+    await d.edit({
+      op: 'duplicate',
+      items: [
+        { id: 'btn-1', page: 0, nm: 'btn-2', name: 'Button2', rect: [50, 30, 170, 56] },
+        { id: 'img-1', page: 0, nm: 'img-2', name: 'Image2', rect: [210, 30, 354, 138] },
+      ],
+    });
+    const again = await d.save();
+    const copies = (await readOwnFields(await PdfReader.open(again, inflateStream))).slice(2);
+    expect(copies.map((f) => [f.id, f.name, f.kind, f.label, f.action, f.tooltip])).toEqual([
+      ['btn-2', 'Button2', 'button', 'Go to sheet 3', { kind: 'goto', page: 2 }, 'Next'],
+      ['img-2', 'Image2', 'image', '', { kind: 'none' }, ''],
+    ]);
+    expect(await scripts(again)).toEqual([IMAGE_PICK, IMAGE_PICK]);
+    expect(qpdfOk(again)).toBe(true);
   });
 
   it('puts a JPG in as it is, clears it, and changes, renames and deletes the fields', async () => {

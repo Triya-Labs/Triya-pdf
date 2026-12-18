@@ -195,6 +195,48 @@ export async function createOwnField(
   return null;
 }
 
+/**
+ * Duplicate (M16-05, D-94) of Buttons and Image fields: copies at the given
+ * boxes (view space, as the originals' moved boxes), one undo step, then
+ * selected with `also` (the other copies Duplicate made). Resolves the copies' ids.
+ */
+export async function duplicateOwnFields(
+  docId: string,
+  items: readonly { id: string; page: number; name: string; rect: Rect }[],
+  also: readonly string[] = [],
+): Promise<string[]> {
+  const first = items[0];
+  if (!first) return [];
+  releaseHeld();
+  const copies = items.map((i) => {
+    const box = boxFromPoints(docId, i.page, i.rect.origin, {
+      x: i.rect.origin.x + i.rect.size.width,
+      y: i.rect.origin.y + i.rect.size.height,
+    });
+    const rect: UserRect = [box[0], box[1], box[2], box[3]];
+    return { id: i.id, page: i.page, nm: uuidV4(), name: i.name, rect };
+  });
+  try {
+    const ok = await edit(
+      docId,
+      { op: 'duplicate', items: copies },
+      msg('forms.duplicating'),
+      first.page,
+    );
+    if (!ok) return [];
+  } catch (err) {
+    recordError('forms.ownDuplicate', err);
+    showPagesError(msg('forms.ownFailed'));
+    return [];
+  }
+  const ids = copies.map((c) => c.nm);
+  if (await whenPresent(docId, ids[0] ?? ''))
+    annotationCapability()
+      ?.forDocument(docId)
+      .setSelection([...ids, ...also]);
+  return ids;
+}
+
 /** Field Properties' change of a Button or Image field; the field stays selected. */
 export async function updateOwnField(
   docId: string,

@@ -281,7 +281,7 @@ test('Button and Image fields: make them, run each action, put a picture in, Ctr
   await expect(props(page).getByLabel('Page or sheet number')).toHaveValue('2');
 });
 
-test('Button from the keyboard: placed with Enter, reached with Tab, deleted and undone', async ({
+test('Button from the keyboard: placed with Enter, deleted and undone, duplicated, run with Enter', async ({
   page,
 }) => {
   await page.goto('/');
@@ -305,6 +305,13 @@ test('Button from the keyboard: placed with Enter, reached with Tab, deleted and
   await page.keyboard.press('Control+z');
   await expect.poll(async () => (await widgets(page, id)).map((w) => w.name)).toEqual(['Button1']);
   await landed(page, id, 'Button1', 'goto');
+  // Duplicate (Ctrl+D): a new field with the same label and action, selected.
+  await page.getByTestId('document-view').focus();
+  await page.keyboard.press('Control+d');
+  await landed(page, id, 'Button2', 'goto');
+  await expect(props(page).getByLabel('Name', { exact: true })).toHaveValue('Button2');
+  await page.keyboard.press('Control+z');
+  await expect.poll(async () => (await widgets(page, id)).map((w) => w.name)).toEqual(['Button1']);
   // Filling: Tab reaches the button and Enter runs it.
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');

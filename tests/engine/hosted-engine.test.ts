@@ -34,6 +34,12 @@ function executorWith(
     contentBox: () => null,
     imageAt: () => null,
     pageCost: () => ({ objects: 0, segments: 0 }),
+    fitText: () => ({ fits: [] }),
+    stampLook: () => {
+      throw new Error('unused');
+    },
+    annotOrder: () => ({ order: [] }),
+    arrangeAnnots: () => ({ moved: false, order: [] }),
     saveIncremental: () => {
       throw new Error('not used');
     },

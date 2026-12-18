@@ -79,7 +79,12 @@ export type OwnFieldOp =
   | { op: 'update'; id: string; page: number; props: OwnFieldProps }
   | { op: 'picture'; id: string; page: number; image: ArrayBuffer }
   | { op: 'clearPicture'; id: string; page: number }
-  | { op: 'delete'; items: { id: string; page: number }[] };
+  | { op: 'delete'; items: { id: string; page: number }[] }
+  /** Duplicate (M16-05): a copy of each at `rect`, named `name`, with the id `nm`. */
+  | {
+      op: 'duplicate';
+      items: { id: string; page: number; nm: string; name: string; rect: UserRect }[];
+    };
 
 /** A new Button: grey, raised, black 11 pt Helvetica (spike S37's first button). */
 export const BUTTON_LOOK: OwnLook = {

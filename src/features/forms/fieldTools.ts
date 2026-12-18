@@ -18,6 +18,7 @@
 // the Render worker refuses independently (tracker.checkAllowed).
 import type { PluginRegistry } from '@embedpdf/core';
 import {
+  PDF_FORM_FIELD_TYPE,
   PdfAnnotationSubtype,
   uuidV4,
   type PdfAnnotationObject,
@@ -45,6 +46,7 @@ import {
 } from './fieldModel';
 import { fieldsChanged } from './formStore';
 import { installOwnFieldTools, placeOwnAtCentre } from './ownTools';
+import { copyFieldName } from '../annotate/duplicateModel';
 
 const PREFIX_KEYS = {
   text: msg('forms.design.prefix.text'),
@@ -148,6 +150,46 @@ export function adaptField(
     exportValue: id,
     field: { ...anno.field, name, alternateName: '' },
   };
+}
+
+/** Names and ids a batch of field copies has taken so far (M16-05). */
+export interface FieldCopyNames {
+  names: Set<string>;
+  ids: Set<string>;
+}
+
+/** The document's field names and annotation ids, for `fieldCopy`. */
+export const fieldCopyNames = (docId: string): FieldCopyNames => ({
+  names: takenNames(docId),
+  ids: takenIds(docId),
+});
+
+/**
+ * Duplicate (M16-05, D-94, owner Q2) of a field in the design tools: the copy
+ * takes the next free name of its kind ("Text3" → "Text4"); a radio button's
+ * copy is a new choice of the same group (a new id and export value, off),
+ * joining it on commit as the radio tool's buttons do.
+ */
+export function fieldCopy(
+  w: PdfWidgetAnnoObject,
+  copy: PdfWidgetAnnoObject,
+  taken: FieldCopyNames,
+): PdfWidgetAnnoObject {
+  if (w.field.type === PDF_FORM_FIELD_TYPE.RADIOBUTTON) {
+    const id = nextChoiceId(taken.ids);
+    taken.ids.add(id);
+    joining.set(id, w.id);
+    // Its own name until it joins (a second field under the group's name would split it).
+    return {
+      ...copy,
+      id,
+      exportValue: id,
+      field: { ...copy.field, name: `${w.field.name}_${id}`, alternateName: '' },
+    };
+  }
+  const name = copyFieldName(w.field.name, taken.names);
+  taken.names.add(name);
+  return { ...copy, field: { ...copy.field, name } };
 }
 
 /** Called once the plugin registry is up (DocumentHost). */
