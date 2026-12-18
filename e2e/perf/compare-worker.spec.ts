@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { corpusBytes, corpusPair } from '../fixtures/comparison-corpus/index.ts';
 import { cap, drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M12-07 (D-66, rule 1): a running comparison — signatures, positioned text
 // and 150 dpi analysis rasters of the two large-format sheets of corpus pair
@@ -98,7 +99,7 @@ test('a running comparison adds no long task and does not delay search @smoke', 
   }
   // Search is interactive work: it takes over the Work worker at the comparison's next band.
   expect(during.length).toBeGreaterThan(0);
-  expect(slowest).toBeLessThan(1000);
+  expectWithinTarget('search beside a comparison, slowest first hit', slowest, 1000);
   expect(slowest).toBeLessThan((baseline.firstHitMs ?? 0) + 500);
   // The material was held in the Compare worker, and closing gave it back.
   expect(memory.running).toBe(true);

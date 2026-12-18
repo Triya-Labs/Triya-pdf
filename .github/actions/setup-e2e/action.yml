@@ -6,7 +6,7 @@ description: >
 runs:
   using: composite
   steps:
-    - uses: actions/setup-node@v4
+    - uses: actions/setup-node@v7
       with:
         node-version-file: .nvmrc
         cache: npm
@@ -15,7 +15,7 @@ runs:
     # The browser download (about 170 MB) took 21 to 39 s, and once 5 min when the
     # download host was slow. A cache hit skips it; --with-deps still installs the
     # system packages, which are not in the cache.
-    - uses: actions/cache@v4
+    - uses: actions/cache@v6
       with:
         path: ~/.cache/ms-playwright
         key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}

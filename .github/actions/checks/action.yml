@@ -1,0 +1,48 @@
+name: Checks shared by CI and Release
+description: >
+  Node from .nvmrc with the npm cache, npm ci and qpdf, then typecheck, lint, format, unit tests,
+  the license gate, the build and the checks of the built files. CI's checks job and Release's
+  build job both run these steps from here, so the two cannot drift apart again (M16-01, D-93).
+  Run actions/checkout first.
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .nvmrc
+        cache: npm
+    - run: npm ci
+      shell: bash
+    - name: Install qpdf (the save matrix checks every saved file; not a dependency)
+      run: sudo apt-get install -y qpdf
+      shell: bash
+    - name: Typecheck
+      run: npm run typecheck
+      shell: bash
+    - name: Lint
+      # Typed linting of the whole tree needs more than Node's default heap on the runner (about
+      # 2 GB): it ran out of memory in CI from 2026-11-19 and in Release on 2026-12-18. The
+      # runners have 16 GB.
+      env:
+        NODE_OPTIONS: --max-old-space-size=6144
+      run: npm run lint
+      shell: bash
+    - name: Format
+      run: npm run format:check
+      shell: bash
+    - name: Unit tests
+      run: npm run test
+      shell: bash
+    - name: License gate (D-12)
+      run: npm run licenses
+      shell: bash
+    # Compare is on in release builds from 1.1.0 (M13-09): VITE_COMPARE=off is not set.
+    - name: Build
+      run: npm run build
+      shell: bash
+    - name: No test hook or other forbidden strings in the build (M1-02)
+      run: npm run check:dist
+      shell: bash
+    - name: Static asset limits and root files (D-11)
+      run: npm run check:pages
+      shell: bash

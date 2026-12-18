@@ -46,8 +46,19 @@ async function at(page: Page, x: number, y: number) {
   return { x: box.x + x * s, y: box.y + (842 - y) * s };
 }
 
-/** Drags over "Page 1" (72, 740; 36 pt Helvetica). */
+/**
+ * Drags over "Page 1" (72, 740; 36 pt Helvetica). Once page 1's text geometry has arrived: a
+ * press before it lands starts no selection (the selection plugin needs the glyphs), which is
+ * what failed on slow runners for the protected file, read by the Work worker after the password.
+ */
 async function selectPageOne(page: Page): Promise<void> {
+  await expect
+    .poll(
+      async () =>
+        ((await cap(page, 'view', 'selection')) as { geometryPages: number[] } | null)
+          ?.geometryPages ?? [],
+    )
+    .toContain(0);
   const from = await at(page, 66, 752);
   const to = await at(page, 190, 752);
   await page.mouse.move(from.x, from.y);

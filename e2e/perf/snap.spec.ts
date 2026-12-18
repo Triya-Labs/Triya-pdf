@@ -1,5 +1,6 @@
 import { cap, drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M3-18 (ADR-008): snap round trips on the dense A0 sheet stay ≤ 16 ms at p95,
 // also while the Work worker is busy with another page's geometry, and the
@@ -47,5 +48,5 @@ test('snap RTT p95 ≤ 16 ms on the dense A0 sheet, also during another extracti
   const sorted = [...all].sort((a, b) => a - b);
   const p95 = sorted[Math.floor(sorted.length * 0.95)] ?? 0;
   test.info().annotations.push({ type: 'snap-rtt-p95-ms', description: p95.toFixed(2) });
-  expect(p95).toBeLessThanOrEqual(16);
+  expectWithinTarget('snap query round trip p95', p95, 16, { atMost: true });
 });

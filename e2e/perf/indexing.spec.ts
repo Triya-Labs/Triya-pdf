@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { NEEDLE } from '../fixtures/generate.ts';
 import { cap, drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M2-06 (ADR-006 decision 3): background indexing starts after open, pauses
 // while the user scrolls, never blocks the main thread (perf guard), costs
@@ -66,7 +67,7 @@ test('2,000-page stand-in: indexing while scrolling, then a rare term far away',
   expect(afterScroll - before).toBeLessThan(200);
   // ADR-006: rare term anywhere < 1 s once indexed (warm).
   expect(rare.summary.totalHits).toBe(3);
-  expect(rare.firstHitMs).toBeLessThan(1000);
+  expectWithinTarget('rare term first hit', rare.firstHitMs, 1000);
   // Tiles while indexing is paused vs idle. Medians, as the ADR-012 pane-load
   // gate: a p95 of ~55 tiles in a 3 s window is one or two outliers, and CI
   // runners showed 160 ms p95 with nothing in the background at all. The p95

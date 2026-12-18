@@ -64,7 +64,8 @@ Do these once, before the first tag. Steps 1–3 are in the Cloudflare dashboard
    - `git tag v1.0.0 <commit> && git push origin v1.0.0`.
 3. GitHub → Actions → **Release**: the build job checks the tag (format, `package.json`
    version, on `main`, release notes present) and runs typecheck, lint, format, unit tests,
-   licenses, build and the dist checks. The deploy job then **waits for your approval**: open the
+   licenses, build and the dist checks: CI's own steps, from the shared action
+   `.github/actions/checks` (D-93). The deploy job then **waits for your approval**: open the
    run → **Review deployments** → `production` → **Approve and deploy**.
 4. The deploy job uploads the Worker, checks that both domains answer with the app and its
    security headers (it waits up to ~10 minutes for a new certificate and warns if not), and
@@ -72,6 +73,18 @@ Do these once, before the first tag. Steps 1–3 are in the Cloudflare dashboard
 
 The workflow refuses a tag that does not match `package.json`, a commit that is not on `main`,
 and a version without release notes.
+
+**A dry run.** GitHub → Actions → Release → **Run workflow** → `tag` = an existing tag, tick
+**Checks only**. It runs the build job (tag checks, the checks, the build) and skips the deploy
+job, so nobody is asked for an approval. The checks come from the shared action of the
+workflow's own commit (the branch picked under "Use workflow from"), so a dry run on an older
+tag runs today's checks on that tag's code.
+
+**When the release fails** (D-93, 2026-12-18): the release of that day stopped at Lint, out of
+memory, because `release.yml` ran ESLint without the heap CI gives it. Both now run the same
+action, which sets `NODE_OPTIONS=--max-old-space-size=6144` for lint. If a check fails in a
+release but passed in CI, compare the two runs' logs of `.github/actions/checks`; a fix goes
+there, once.
 
 **Features in preview.** A build with `VITE_COMPARE=off` leaves out every command marked
 `preview` in `src/app/commands.ts` (the Compare ribbon tab and Compare with…) and Help's Compare

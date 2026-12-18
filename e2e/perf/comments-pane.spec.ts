@@ -1,5 +1,6 @@
 import { cap, drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
+import { expectWithinTarget } from '../support/speed.ts';
 
 // M3-11, cards since M6-05: the Comments pane on the 2,000-page stand-in with
 // 10,000 markups — first cards in < 1 s once the comments are loaded, no long
@@ -65,5 +66,5 @@ test('comments pane: 10,000 comments, first rows < 1 s, no long tasks', async ({
   test
     .info()
     .annotations.push({ type: 'm3-comments-first-rows-ms', description: String(firstRowsMs) });
-  expect(firstRowsMs).toBeLessThan(1000);
+  expectWithinTarget('comments pane first rows', firstRowsMs, 1000);
 });
