@@ -1,4 +1,6 @@
+import { Checkmark16Regular } from '@fluentui/react-icons/svg/checkmark';
 import { ChevronRight16Regular } from '@fluentui/react-icons/svg/chevron-right';
+import { Subtract16Regular } from '@fluentui/react-icons/svg/subtract';
 import * as CM from '@radix-ui/react-context-menu';
 import * as DM from '@radix-ui/react-dropdown-menu';
 import { useId, type ReactElement } from 'react';
@@ -9,7 +11,14 @@ import { useCommandStates } from '../../app/commands/useCommandState';
 import { shortcutText } from '../../app/keys/labels';
 import { msg } from '../../i18n';
 import { CommandIcon } from '../icons/CommandIcon';
-import { menuItems, menuRuns, type ContextMenuEntry, type MenuItemView } from './contextMenuModel';
+import {
+  hasTicks,
+  isCheckbox,
+  menuItems,
+  menuRuns,
+  type ContextMenuEntry,
+  type MenuItemView,
+} from './contextMenuModel';
 
 export type { ContextMenuEntry, MenuChoice } from './contextMenuModel';
 
@@ -156,19 +165,35 @@ function Body({
     (id) => stateOf?.(id) ?? states[id] ?? NOT_READY,
     (id) => shortcutText(id, t),
   );
+  // A menu with a checkbox item keeps a tick column on every item, so labels line up (M16-05).
+  const ticks = hasTicks(items);
   return menuRuns(items).map((run) =>
     run.kind === 'radio' ? (
       // One of a group (the page menu's tools, M11-06): the current one checked.
       <kit.RadioGroup key={`radio-${run.group}`} value={run.items.find((i) => i.pressed)?.id ?? ''}>
         {run.items.map((item) => (
-          <Item key={item.id} kit={kit} item={item} args={args} />
+          <Item key={item.id} kit={kit} item={item} args={args} ticks={ticks} />
         ))}
       </kit.RadioGroup>
     ) : run.item.kind === 'separator' ? (
       <kit.Separator key={run.item.key} className="ui-menu-separator" />
     ) : (
-      <Item key={run.item.id} kit={kit} item={run.item} args={args} />
+      <Item key={run.item.id} kit={kit} item={run.item} args={args} ticks={ticks} />
     ),
+  );
+}
+
+/** A checkbox item's tick (on), dash (mixed) or nothing; the space alone on other items. */
+function Tick({ item }: { item: Exclude<MenuItemView, { kind: 'separator' }> }) {
+  const check = isCheckbox(item);
+  return (
+    <span className="ui-menu-check" aria-hidden="true">
+      {check && item.mixed ? (
+        <Subtract16Regular />
+      ) : check && item.pressed ? (
+        <Checkmark16Regular />
+      ) : null}
+    </span>
   );
 }
 
@@ -176,10 +201,12 @@ function Item({
   kit: M,
   item,
   args,
+  ticks,
 }: {
   kit: MenuKit;
   item: Exclude<MenuItemView, { kind: 'separator' }>;
   args: CommandArgs | undefined;
+  ticks: boolean;
 }) {
   const { t } = useTranslation();
   const reasonId = useId();
@@ -198,8 +225,10 @@ function Item({
   };
   const content = (
     <>
+      {ticks ? <Tick item={item} /> : null}
       <span className="ui-menu-icon">
-        <CommandIcon id={item.id} pressed={item.pressed} />
+        {/* A checkbox says its state with the tick: its icon stays Regular (M16-05, D-94). */}
+        <CommandIcon id={item.id} pressed={item.pressed && !isCheckbox(item)} />
       </span>
       <span className="ui-menu-label">{t(item.label, item.values as TOptions)}</span>
       {item.shortcut ? (
@@ -235,7 +264,7 @@ function Item({
           <M.SubContent className="ui-menu ui-context-menu" collisionPadding={8} loop>
             {item.choices.map((c) => (
               <M.Item key={c.key} className="ui-menu-item" onSelect={c.onSelect}>
-                <span className="ui-menu-icon" />
+                <span className="ui-menu-icon">{c.icon ? <CommandIcon id={c.icon} /> : null}</span>
                 <span className="ui-menu-label">{t(c.label)}</span>
               </M.Item>
             ))}
@@ -250,7 +279,11 @@ function Item({
           {content}
         </M.RadioItem>
       ) : item.toggle ? (
-        <M.CheckboxItem {...props} checked={item.pressed} onSelect={onSelect}>
+        <M.CheckboxItem
+          {...props}
+          checked={item.mixed ? 'indeterminate' : item.pressed}
+          onSelect={onSelect}
+        >
           {content}
         </M.CheckboxItem>
       ) : (

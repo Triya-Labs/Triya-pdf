@@ -78,7 +78,7 @@ export function pageSizeOf(docId: string, page: number): Size | null {
  * plus the view's rotation, as the page is drawn (DocumentView). The document
  * store keeps the view's rotation in degrees.
  */
-function turnsOf(docId: string, page: number): number {
+export function turnsOf(docId: string, page: number): number {
   const core = hostStore.getState().registry?.getStore().getState().core.documents[docId];
   const own = core?.document?.pages[page]?.rotation ?? 0;
   const view = core?.rotation ?? 0;

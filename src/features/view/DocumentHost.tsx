@@ -30,6 +30,7 @@ import { installMarkupEvents } from '../collab/markupEvents';
 import { installAuthors } from '../collab/authors';
 import { installMarkupLayers } from '../layers/markupLayerStore';
 import { installLinks } from '../links/linkActions';
+import { installArrange } from '../annotate/arrange';
 import { capability, setRegistry, useHost } from './host';
 import { installHandlerBatch } from './handlerBatch';
 import { installKeyedTiles } from './keyedTiles';
@@ -70,6 +71,8 @@ const onInitialized = (registry: Parameters<typeof setRegistry>[0]): Promise<voi
     installLinks(registry);
     // Markup layers: auto layers for new items; hidden and locked layers out of reach (M15-05, D-81).
     installMarkupLayers(registry);
+    // Arrange: the plugin's page list follows a new /Annots order (M16-05, D-94).
+    installArrange(registry);
     // Marquee, Shift+click (M7-04), the comment just drawn stays selected (B9)
     // and a change made during a commit is written too (B13).
     installCommentSelection(registry);

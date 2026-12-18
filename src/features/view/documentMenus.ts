@@ -2,7 +2,10 @@
 // menu a right click opens, and the keyboard's way in. The component is
 // DocumentMenu.tsx.
 import { PdfAnnotationState, type PdfAnnotationObject } from '@embedpdf/models';
-import type { PagePoint } from '../../app/commands/dispatch';
+import { commandLabelKey } from '../../app/commandLabels';
+import { runCommand, type PagePoint } from '../../app/commands/dispatch';
+import { ARRANGE_COMMANDS, arrangeTargets } from '../annotate/arrange';
+import { fitTargets } from '../annotate/fitText';
 import type { ContextMenuEntry, MenuChoice } from '../../ui/components';
 import { objectsOf } from '../annotate/comments/commentsStore';
 import { selectedAttachment } from '../attachments/attachFile';
@@ -49,6 +52,8 @@ export function commentMenu(docId: string): ContextMenuEntry[] {
     ...(selectedNote(docId) ? [cmd('comment.openPopup'), sep('popup')] : []),
     cmd('edit.cut'),
     cmd('edit.copy'),
+    // Duplicate (M16-05, D-94, Q2): below Copy, Ctrl+D.
+    cmd('edit.duplicate'),
     cmd('edit.paste'),
     cmd('comment.pasteToOriginal'),
     cmd('comment.delete'),
@@ -60,6 +65,12 @@ export function commentMenu(docId: string): ContextMenuEntry[] {
     sep('flags'),
     cmd('comment.toggleLocked'),
     cmd('comment.togglePrintable'),
+    // Arrange (Q26) for comments and measurements; Fit Box (Q3) for text boxes (M16-05, D-94).
+    sep('arrange'),
+    ...(arrangeTargets(docId).length > 0
+      ? [{ kind: 'submenu', id: 'comment.arrange', choices: arrangeChoices() } as const]
+      : []),
+    ...(fitTargets(docId).length > 0 ? [cmd('comment.fitToText')] : []),
     sep('style'),
     cmd('comment.copyStyle'),
     cmd('comment.applyStyle'),
@@ -70,6 +81,18 @@ export function commentMenu(docId: string): ContextMenuEntry[] {
     sep('properties'),
     cmd('edit.properties'),
   ];
+}
+
+/** Arrange's four orders, each with its command's icon and label (M16-05). */
+function arrangeChoices(): MenuChoice[] {
+  return ARRANGE_COMMANDS.map(([id]) => ({
+    key: id,
+    label: commandLabelKey(id),
+    icon: id,
+    onSelect: () => {
+      void runCommand(id);
+    },
+  }));
 }
 
 /** A picture of the page content under the pointer (M11-08·O6): its items above the page menu's. */

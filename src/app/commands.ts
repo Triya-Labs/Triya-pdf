@@ -2250,6 +2250,16 @@ export const COMMANDS: readonly CommandDef[] = [
     milestone: 'M6',
     shipped: true, // M6-02: Ctrl+V, the menus (at the pointer)
   },
+  // Duplicate (M16-05, D-94, owner Q2): Ctrl+D, below Copy in the comment menu.
+  {
+    id: 'edit.duplicate',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'CopyAdd',
+    milestone: 'M6',
+    shipped: true, // M16-05: comments, measurements, form fields (design tools), links
+  },
   {
     id: 'edit.selectAll',
     tab: 'menu',
@@ -2411,6 +2421,61 @@ export const COMMANDS: readonly CommandDef[] = [
     fluent: 'PaintBrushArrowDown',
     milestone: 'M6',
     shipped: true, // M6-06: the comment's style becomes its tool's defaults
+  },
+  // Fit Box by Text Content and Arrange in the comment menu (M16-05, D-94, owner Q3, Q26).
+  {
+    id: 'comment.fitToText',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'ResizeSmall',
+    milestone: 'M6',
+    shipped: true, // M16-05: text box, callout, typewriter
+  },
+  {
+    id: 'comment.arrange',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'Stack',
+    milestone: 'M6',
+    shipped: true, // M16-05: the submenu (comments and measurements; S38's /Annots route)
+  },
+  {
+    id: 'comment.bringToFront',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'PositionToFront',
+    milestone: 'M6',
+    shipped: true, // M16-05: Arrange
+  },
+  {
+    id: 'comment.bringForward',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'PositionForward',
+    milestone: 'M6',
+    shipped: true, // M16-05: Arrange
+  },
+  {
+    id: 'comment.sendBackward',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'PositionBackward',
+    milestone: 'M6',
+    shipped: true, // M16-05: Arrange
+  },
+  {
+    id: 'comment.sendToBack',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'PositionToBack',
+    milestone: 'M6',
+    shipped: true, // M16-05: Arrange
   },
   // The Bookmarks pane's toolbar and menu (M6-11, §7.15, ADR-022 decision 5).
   {

@@ -57,7 +57,7 @@ import {
 import { defaultToolOf, makeCurrentDefault } from './properties/toolProperties';
 import { openStylesDialog } from './tools/commentStylesStore';
 import { isStyleTool } from './tools/toolDefaults';
-import type { Flag } from './properties/model';
+import { hasFlag, type Flag } from './properties/model';
 import { commentsStore } from './comments/commentsStore';
 import { deleteComments, startReply } from './comments/threadActions';
 import { MARKUP_TOOLS } from './tools/markupModel';
@@ -76,6 +76,9 @@ import { flattenBlocked, transferBlocked } from '../pages/pageOps';
 import { flattenSelected, flattenSelectedBlocked, openFlatten } from './flatten/flatten';
 import { picksComments } from './pointerModes';
 import { canEditMarkup } from '../collab/authors';
+import { ARRANGE_COMMANDS, arrangeBlocked, arrangeSelected } from './arrange';
+import { duplicateBlocked, duplicateSelected } from './duplicate';
+import { fitBlocked, fitSelectedText } from './fitText';
 
 const activeId = (): string | null => selectActive(documentStore.getState())?.meta.id ?? null;
 
@@ -140,7 +143,10 @@ const withMovable: Pick<CommandHandler, 'requires' | 'disabledReason'> = {
   },
 };
 
-/** Locked / Printable in the comment menu (M6-06, D-38 f): a tick for the whole selection. */
+/**
+ * Locked / Printable in the comment menu (M6-06, D-38 f): a tick when the whole
+ * selection has the flag, a dash when it disagrees (M16-05, D-94).
+ */
 function flagCommand(f: Flag): CommandHandler {
   return {
     requires: 'annotate',
@@ -155,6 +161,10 @@ function flagCommand(f: Flag): CommandHandler {
       const id = activeId();
       return id ? allFlagged(flagTargets(id), f) : false;
     },
+    isMixed: () => {
+      const id = activeId();
+      return mixed(id ? flagTargets(id).map((a) => hasFlag(a, f)) : []);
+    },
     run: () => {
       const id = activeId();
       if (!id) return;
@@ -163,6 +173,9 @@ function flagCommand(f: Flag): CommandHandler {
     },
   };
 }
+
+/** Some on, some off: the menu's dash (M16-05, D-94). */
+const mixed = (on: readonly boolean[]): boolean => on.some(Boolean) && !on.every(Boolean);
 
 /** 1 pt per arrow key, 10 with Shift (§8.1 conventions). */
 const STEP = 1;
@@ -721,6 +734,10 @@ export function registerAnnotateCommands(): () => void {
         const marks = id ? marksOf(id, flagTargets(id)) : [];
         return marks.length > 0 && marks.every(Boolean);
       },
+      isMixed: () => {
+        const id = activeId();
+        return mixed(id ? marksOf(id, flagTargets(id)) : []);
+      },
       run: async () => {
         const id = activeId();
         if (!id) return;
@@ -745,6 +762,41 @@ export function registerAnnotateCommands(): () => void {
           );
       },
     }),
+    // Fit Box by Text Content (M16-05, D-94, Q3): text boxes, callouts and typewriters take
+    // the size of their text as it is wrapped now; one undo step.
+    registerCommand('comment.fitToText', {
+      requires: 'annotate',
+      disabledReason: () => fitBlocked(activeId()),
+      run: async () => {
+        const id = activeId();
+        if (id) await fitSelectedText(id);
+      },
+    }),
+    // Duplicate (M16-05, D-94, Q2): Ctrl+D, below Copy; the copies selected, one undo step.
+    registerCommand('edit.duplicate', {
+      requires: 'annotate',
+      disabledReason: () => duplicateBlocked(activeId()),
+      run: async () => {
+        const id = activeId();
+        if (id) await duplicateSelected(id);
+      },
+    }),
+    // Arrange (M16-05, D-94, Q26): the submenu, and its four orders.
+    registerCommand('comment.arrange', {
+      requires: 'annotate',
+      disabledReason: () => arrangeBlocked(activeId()),
+      run: () => undefined,
+    }),
+    ...ARRANGE_COMMANDS.map(([command, how]) =>
+      registerCommand(command, {
+        requires: 'annotate',
+        disabledReason: () => arrangeBlocked(activeId()),
+        run: async () => {
+          const id = activeId();
+          if (id) await arrangeSelected(id, how);
+        },
+      }),
+    ),
     registerCommand('annotation.next', cycle(1)),
     registerCommand('annotation.prev', cycle(-1)),
     registerCommand('annotation.nudgeLeft', {

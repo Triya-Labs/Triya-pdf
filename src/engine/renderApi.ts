@@ -15,6 +15,8 @@ import type { DeviceRect, PageInfo } from '../workers/render/pdfium';
 import type { DocDigest } from '../workers/render/save/digest';
 import type { MarkupAssignment, MarkupLayerRequest } from '../workers/render/save/tracker';
 import type { SecureAction } from '../workers/render/security';
+import type { TextFitResult, TextFitSpec } from '../workers/render/textFit';
+import type { OrderEntry } from '../model/arrange';
 import type { MethodSpec } from './protocol';
 
 export interface DocumentInfo {
@@ -263,6 +265,30 @@ export interface RenderApi {
     { popupId: string; created: boolean }
   >;
   /** What a render of this page costs (M1-17 cost model): objects and path segments. */
+  /**
+   * Fit Box by Text Content (M16-05, D-94): how each text comment's text is
+   * wrapped now and the text area that keeps that wrap, measured as it is
+   * drawn (D-52: our layout for a library font, PDFium's for a standard one).
+   * Reads nothing of the document; null for a comment with no text.
+   */
+  fitText: MethodSpec<{ specs: TextFitSpec[] }, { fits: (TextFitResult | null)[] }>;
+  /**
+   * Duplicate (M16-05, D-94): a stamp's look, upright, as a one-page PDF for
+   * its copy's create call (a picture, a status stamp, a visual signature).
+   */
+  stampLook: MethodSpec<{ docId: string; pageIndex: number; id: string }, { data: ArrayBuffer }>;
+  /** Arrange (M16-05, D-94): the page's annotations in /Annots order (later = on top). */
+  annotOrder: MethodSpec<{ docId: string; pageIndex: number }, { order: OrderEntry[] }>;
+  /**
+   * Arrange (M16-05, D-94; S38 §5): the page's annotations put in `order`,
+   * only `units` moving (each a markup and its pop-ups), by PDFium's
+   * EPDFPage_MoveAnnots. Needs the annotate permission (rule 9); saved with
+   * the next Ctrl+S. Returns whether anything moved and the order after.
+   */
+  arrangeAnnots: MethodSpec<
+    { docId: string; pageIndex: number; order: string[]; units: string[][] },
+    { moved: boolean; order: string[] }
+  >;
   pageCost: MethodSpec<{ docId: string; pageIndex: number }, { objects: number; segments: number }>;
   /**
    * Progressive render of a whole page at `scale` (M1-17): RGBA pixels,
