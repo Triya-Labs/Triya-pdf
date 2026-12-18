@@ -160,3 +160,62 @@ What Triya PDF has today:
 - **Out of scope**, by the owner's answers: certificate signing, Submit buttons, running
   scripts, barcode fields, an icon on a Button, Booklet printing, print presets, a free stamp
   canvas, a second look for every built-in stamp.
+
+## Amendment 1 — S37: Signature, Date, Image and Button fields (M16-02, 2026-12-18)
+
+- **Status:** **Accepted** on 2026-12-18 after the owner's check (the M16-02 owner gate before
+  M16-09): Part A of the M16 owner pack was checked in the owner's other PDF viewers, and
+  "everything works well". The recommended visual-signature route (b) stands.
+- **Evidence:** [spikes/s37-form-fields/RESULTS.md](../../spikes/s37-form-fields/RESULTS.md), the
+  pack `Synthetic PDF Corpus/forms/interop/S37_1` … `S37_5`, the checklist
+  [OWNER-CHECK.md](../../spikes/s37-form-fields/OWNER-CHECK.md), and 8 tests in
+  `spikes/s37-form-fields/s37.test.ts`. `npm run spike:s37` rebuilds the pack and the numbers.
+
+**Findings.** The object layer writes the four kinds as standard AcroForm fields, which PDFium reads
+as other readers do: push buttons (buttons and image fields), signature fields, and text fields
+with their date scripts, read back exactly. Each change is one narrow incremental Ctrl+S (2 to
+8 kB) and never rewrites page content. PDFium with its form drawing, Poppler, the print-ready
+flatten and the Chrome viewer draw them alike. Combine Files keeps every kind, script, action and
+picture. An independent signer certificate-signs both visual-signature routes, and Triya's
+signature check reports both signatures unchanged. Chrome's viewer runs the date scripts (it
+refuses a wrong date).
+
+**Decisions (D-96 detail):**
+
+1. **Writing.** The Work worker builds one merged field and widget per field, listed in `/Annots`
+   and `/AcroForm /Fields`, and joins it with `SaveTracker.applyObjects` (the S36 route). Every
+   widget gets our own appearance. Labels use the form's `/Helv` (standard Helvetica, WinAnsi) in
+   `/DR`; a label outside WinAnsi is drawn with a subset of a shipped font, `/DA` staying `/Helv`.
+2. **Button.** Push button (`/Ff` bit 17) with `/MK /CA /BG /BC`, `/BS` (`/S` flat, `/B` raised,
+   bevel drawn in the appearance), `/TU` tooltip, read-only bit 1, `/F` 4 shown, 2 hidden, 0 not
+   printed. One `/A`: `/ResetForm` (no `/Fields`), `/GoTo [page /XYZ null top null]` (top of the
+   page, zoom kept), `/URI` (http and https only), `/Named /Print`.
+3. **Image.** Icon-only push button (`/MK /TP 1`, `/IF` proportional, centred), the picture as an
+   image XObject in an icon form (`/MK /I`), drawn fitted in the appearance; an empty field draws
+   its box only. `/A` is the one fixed pick-a-picture script. A JPEG is embedded as it is.
+4. **Date.** Text field with the fixed `AFDate_FormatEx` and `AFDate_KeystrokeEx` scripts for one
+   of the four formats; the value is the formatted text, `dd mmm yyyy` in English month
+   abbreviations. Triya shows its own calendar (`Intl`) and never runs the scripts.
+5. **Signature.** An empty `/FT /Sig` field. The visual signature is **route (b)**: the picture is
+   the field's own appearance, so a certificate signer elsewhere replaces it cleanly (a stamp on
+   top, route (a), stays and overlaps). Triya data on the page names the field and route. A field
+   with a `/V` signature dictionary is signed: Triya ignores its visual data and offers no Clear
+   Signature.
+6. **Reading files from elsewhere.** `/A`, then `/AA /U`; `/Next` ignored; ResetForm with
+   `/Fields`; GoTo with a named destination; other actions are kept and shown as not run. A script
+   counts as a date or image marker only when its text is exactly a fixed string (any `d m y`
+   pattern, or the numbered form); a time pattern stays a text field.
+7. **Clicks.** Never forwarded to PDFium (it would run Reset form without asking). Triya reads the
+   action and runs its own, asking first for Reset form and Open web link.
+
+**What the tasks must fix along the way:**
+
+- **M16-09:** today's app draws no push button, image or signature widget (tiles render without
+  `withForms`, and the Form layer draws only the kinds it fills). The Form layer draws those
+  widgets' own appearances as images. Redaction must strip every widget `/AA` and JavaScript `/A`
+  (today it keeps them); a date field becomes a text field and an image field a plain button.
+- **M16-10:** `signatureCount` counts empty signature fields (`FPDF_GetSignatureCount`), so a form
+  with a signature box reads as signed (banner, Save Optimized, redaction, Print-Ready, password,
+  authors). Count only fields with a `/V` signature dictionary.
+- **M16-08:** Print with markups on drops every form field (`renderBand` never draws widgets);
+  Print as image must call `FPDF_FFLDraw` with markups on too. A 1.2.0 bug for every form.
