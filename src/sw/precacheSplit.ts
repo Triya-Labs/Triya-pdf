@@ -1,7 +1,7 @@
 // Offline precache split (§9, D-17, ADR-003 decision 3): what the service
 // worker caches at install (the core: shell, UI and its Inter font, Render worker, PDFium WASM,
 // Latin/Arabic/Hebrew fonts) and what it caches in the background after the
-// first render (Work and Snap workers, CJK fonts, ExcelJS, PDF Oxide, the Word
+// first render (Work, Snap and Compare workers, CJK fonts, ExcelJS, PDF Oxide, the Word
 // builder, the OCR worker with its WASM and data) and the third-party notices with About's license list (File → About), and the sample comparisons (M13-01). Shared by the service worker and its unit test.
 
 export interface PrecacheEntry {
@@ -21,6 +21,9 @@ const BACKGROUND = [
   /(^|\/)assets\/work\.worker-[\w-]+\.js$/,
   // Snapping needs the Work worker's geometry anyway (M3-18, ADR-008).
   /(^|\/)assets\/snap\.worker-[\w-]+\.js$/,
+  // Comparing needs the Work worker's material anyway (M12-07); background since M16-07, whose
+  // second look took the core past its budget (ADR-039 Amendment 4).
+  /(^|\/)assets\/compare\.worker-[\w-]+\.js$/,
   // The CRS workbook library (M3-19, ADR-015 d2): only for an export.
   /(^|\/)assets\/exceljs[\w.-]*\.js$/,
   // PDF Oxide (M4-04, ADR-009 d1): glue chunk and WASM, only for exports.

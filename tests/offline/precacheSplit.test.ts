@@ -17,6 +17,7 @@ describe('precache split (§9, ADR-003 decision 3)', () => {
     'assets/encoder.worker-Ij90.js',
     'assets/work.worker-Kl12.js',
     'assets/snap.worker-Op56.js',
+    'assets/compare.worker-Cm12.js',
     'assets/exceljs.min-Qr78.js',
     'assets/pdf_oxide-St90.js',
     'assets/pdf_oxide_bg-Uv12.wasm',
@@ -63,10 +64,11 @@ describe('precache split (§9, ADR-003 decision 3)', () => {
     ]);
   });
 
-  it('background: the Work and Snap workers, ExcelJS, PDF Oxide, the Word builder, OCR, the CJK and signature fonts, the sample comparisons', () => {
+  it('background: the Work, Snap and Compare workers, ExcelJS, PDF Oxide, the Word builder, OCR, the CJK and signature fonts, the sample comparisons', () => {
     expect(urls(background)).toEqual([
       'assets/work.worker-Kl12.js',
       'assets/snap.worker-Op56.js',
+      'assets/compare.worker-Cm12.js',
       'assets/exceljs.min-Qr78.js',
       'assets/pdf_oxide-St90.js',
       'assets/pdf_oxide_bg-Uv12.wasm',

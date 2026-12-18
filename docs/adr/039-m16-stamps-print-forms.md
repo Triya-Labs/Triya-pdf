@@ -391,6 +391,10 @@ controls report nothing, every 1.2.0 entry of the 21 overlay pairs stays with it
    it ticks all. **Presets** keep Group nearby (Normal for one saved before 1.3.0). **The
    comparison file** keeps it in `options.diff.group`; a file without it (before 1.3.0) opens
    ungrouped ("Off (as saved)", offered only then), so its entries and ticks are as saved.
+5. **Precache.** The second look took the core precache 12 kB past its 9.5 MB budget (M1-27).
+   The Compare worker moves to the background precache, as the Snap worker did: a comparison
+   needs the Work worker, which is background, anyway (D-17's core is the shell, UI, Render
+   worker, PDFium and base fonts).
 
 ## Amendment 5 — Ribbon tab order (2026-12-18)
 

@@ -164,6 +164,8 @@ interop is in the M6 pack (CHECKLIST §M6 R1–R4). Rev 0 (M0–M4) is complete 
     screenshots in /mnt/project-files/M16-07/); pair 01 e2e counts updated for grouped entries.
   - Perf (in the app, `compare-acceptance.spec.ts`): A1 sheet 1.33 s listed (1.31 s in 1.2.0),
     typical sheets 0.25 to 0.35 s, first sheet at most 0.7 s; ARCH D/E pair 3.4 s (3.0 s).
+  - Precache: the Compare worker moved to the background precache (the second look took the
+    core 12 kB past its 9.5 MB budget); core now 9.42 MB, and offline comparing still works.
 
 - **M16-06 — Hide all comments (plan [M16](plan/M16.md) §6, D-95, ADR-039).**
   - One switch per open document (`src/features/annotate/hideAll/hideAll.ts`): never written,
