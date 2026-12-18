@@ -4069,6 +4069,48 @@ textarea.form-field {
   outline: var(--focus-width) solid var(--color-focus);
 }
 
+/*
+ * Buttons, image and signature fields (M16-09): their own appearance, drawn
+ * by the Render worker, fills the box. Highlight Fields tints them from above.
+ */
+.form-own {
+  position: absolute;
+  padding: var(--space-0);
+  background: transparent;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.form-own-static {
+  pointer-events: none;
+}
+
+.form-layer[data-highlight] .form-own {
+  background: transparent;
+}
+
+.form-layer[data-highlight] .form-own:not(.form-own-static)::after {
+  position: absolute;
+  inset: var(--space-0);
+  content: '';
+  background: var(--color-form-field);
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.form-own[aria-disabled='true'] {
+  cursor: default;
+}
+
+.form-own-look {
+  position: absolute;
+  inset: var(--space-0);
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  user-select: none;
+}
+
 .form-reset-status {
   position: fixed;
   right: var(--space-4);

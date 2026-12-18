@@ -17,6 +17,7 @@ import { PDFIUM_ERROR_PREFIX, type RenderApi } from '../engine/renderApi';
 import { PdfName } from '../model/pdf/objects';
 import { fromJson } from '../model/pdf/wire';
 import { serve, type Handlers } from './rpc-host';
+import { isOwnWidgetCall, updateOwnWidget } from './render/ownWidgets';
 import { CallOrder } from './render/callOrder';
 import {
   acquirePage,
@@ -259,7 +260,10 @@ const handlers: Handlers<RenderApi> = {
     if (replacing) await copies.replacing(docId);
     let value: unknown;
     try {
-      if (typeof docId === 'string' && isFileAttachmentCall(method, callArgs)) {
+      if (typeof docId === 'string' && isOwnWidgetCall(method, callArgs)) {
+        // Buttons, Image and Signature fields (M16-09, D-96): EmbedPDF can't update them.
+        value = await updateOwnWidget(m, n, callArgs);
+      } else if (typeof docId === 'string' && isFileAttachmentCall(method, callArgs)) {
         // Attach File (M6-10, ADR-022 d1): EmbedPDF can't create or update this subtype.
         value =
           method === 'createPageAnnotation'

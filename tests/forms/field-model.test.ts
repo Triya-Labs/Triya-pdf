@@ -8,11 +8,14 @@ import {
   hasFlag,
   isDesignTool,
   isFieldTool,
+  isOwnFieldTool,
   kindOfType,
   namePrefix,
   nextChoiceId,
   nextName,
+  OWN_FIELD_TOOLS,
   optionsWith,
+  PLUGIN_FIELD_TOOLS,
   parseOptions,
   rowsOf,
   tabOrderOf,
@@ -23,9 +26,13 @@ import { isFieldDesign } from '../../src/engine/mutations';
 // Form field design (M6-14, ADR-021 D-39, ADR-022 decision 4, §7.10).
 
 describe('field tools', () => {
-  it('every Form tab field command turns on one of the plugin’s five tools', () => {
+  it('every Form tab field command turns on one of the field tools', () => {
     expect(Object.values(FIELD_COMMANDS).sort()).toEqual([...FIELD_TOOLS].sort());
-    for (const t of FIELD_TOOLS) expect(KIND_OF_TOOL[t]).toBeTruthy();
+    for (const t of PLUGIN_FIELD_TOOLS) expect(KIND_OF_TOOL[t]).toBeTruthy();
+    // Button and Image (M16-09) are ours, after Dropdown.
+    expect(FIELD_TOOLS.slice(-2)).toEqual([...OWN_FIELD_TOOLS]);
+    expect(isOwnFieldTool('formButton')).toBe(true);
+    expect(isOwnFieldTool('formTextField')).toBe(false);
   });
 
   it('fields are designed with Select Fields or a field tool; filled with the others', () => {

@@ -24,6 +24,7 @@ import { PdfReader, inflateStream } from '../../src/model/pdf/reader';
 import { docPtrOf, rawCall } from '../../src/workers/render/pdfium';
 import { combine, type CombinePart } from '../../src/workers/work/combine';
 import { readOutline } from '../../src/workers/work/outline';
+import { readOwnFields } from '../../src/workers/work/formFields';
 import { readSheetNames } from '../../src/workers/work/sheetNames';
 
 const require = createRequire(import.meta.url);
@@ -197,6 +198,25 @@ describe('combine (Work worker)', () => {
     expect(isDict(cat) && cat.has('AcroForm')).toBe(false);
     expect(await annots(dr)).toHaveLength(0);
     expect(qpdfOk(dropped.bytes)).toBe(true);
+  });
+
+  it('renames clashing buttons and keeps their actions, each copy going to its own pages (M16-09)', async () => {
+    const buttons = new Uint8Array(
+      readFileSync(
+        new URL('../../Synthetic PDF Corpus/forms/interop/S37_1_buttons.pdf', import.meta.url),
+      ),
+    );
+    const r = await run([await part(buttons, 'A'), await part(buttons, 'B')]);
+    expect(qpdfOk(r.bytes)).toBe(true);
+    expect(r.renamed.map((x) => `${x.from}→${x.to}`)).toEqual(
+      expect.arrayContaining(['ResetForm→ResetForm_2', 'GoToPage2→GoToPage2_2']),
+    );
+    const own = await readOwnFields(await PdfReader.open(r.bytes, inflateStream));
+    const go = own.filter((f) => f.name.startsWith('GoToPage2'));
+    expect(go.map((f) => [f.name, f.page, f.action])).toEqual([
+      ['GoToPage2', 0, { kind: 'goto', page: 1 }],
+      ['GoToPage2_2', 2, { kind: 'goto', page: 3 }],
+    ]);
   });
 
   it('drops comments but keeps links', async () => {

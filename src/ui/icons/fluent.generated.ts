@@ -47,6 +47,7 @@ import { Cloud20Filled, Cloud20Regular } from '@fluentui/react-icons/svg/cloud';
 import { CloudCheckmark20Regular } from '@fluentui/react-icons/svg/cloud-checkmark';
 import { Color20Regular } from '@fluentui/react-icons/svg/color';
 import { CommentMultiple20Filled, CommentMultiple20Regular } from '@fluentui/react-icons/svg/comment-multiple';
+import { ControlButton20Filled, ControlButton20Regular, ControlButton24Filled, ControlButton24Regular } from '@fluentui/react-icons/svg/control-button';
 import { Copy20Regular } from '@fluentui/react-icons/svg/copy';
 import { Crop20Regular, Crop32Regular } from '@fluentui/react-icons/svg/crop';
 import { CropInterim20Filled, CropInterim20Regular, CropInterim24Filled, CropInterim24Regular } from '@fluentui/react-icons/svg/crop-interim';
@@ -89,9 +90,11 @@ import { FullScreenMinimize20Regular } from '@fluentui/react-icons/svg/full-scre
 import { HandLeft20Filled, HandLeft20Regular } from '@fluentui/react-icons/svg/hand-left';
 import { Highlight20Filled, Highlight20Regular, Highlight24Filled, Highlight24Regular } from '@fluentui/react-icons/svg/highlight';
 import { History20Regular, History32Regular } from '@fluentui/react-icons/svg/history';
+import { Image20Filled, Image20Regular, Image32Filled, Image32Regular } from '@fluentui/react-icons/svg/image';
 import { ImageAdd20Regular, ImageAdd32Regular } from '@fluentui/react-icons/svg/image-add';
 import { ImageCopy20Regular } from '@fluentui/react-icons/svg/image-copy';
 import { ImageMultiple20Regular, ImageMultiple32Regular } from '@fluentui/react-icons/svg/image-multiple';
+import { ImageOff20Regular } from '@fluentui/react-icons/svg/image-off';
 import { Info20Regular, Info32Regular } from '@fluentui/react-icons/svg/info';
 import { InkingTool20Filled, InkingTool20Regular } from '@fluentui/react-icons/svg/inking-tool';
 import { Keyboard20Regular, Keyboard24Regular } from '@fluentui/react-icons/svg/keyboard';
@@ -372,6 +375,10 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'form.radioButton': { regular: { small: RadioButton20Regular, large: RadioButton24Regular, largeNative: 24 }, filled: { small: RadioButton20Filled, large: RadioButton24Filled, largeNative: 24 } },
   'form.listBox': { regular: { small: TextBulletListSquare20Regular, large: TextBulletListSquare32Regular, largeNative: 32 }, filled: { small: TextBulletListSquare20Filled, large: TextBulletListSquare32Filled, largeNative: 32 } },
   'form.dropdown': { regular: { small: TextboxMore20Regular, large: TextboxMore24Regular, largeNative: 24 }, filled: { small: TextboxMore20Filled, large: TextboxMore24Filled, largeNative: 24 } },
+  'form.button': { regular: { small: ControlButton20Regular, large: ControlButton24Regular, largeNative: 24 }, filled: { small: ControlButton20Filled, large: ControlButton24Filled, largeNative: 24 } },
+  'form.image': { regular: { small: Image20Regular, large: Image32Regular, largeNative: 32 }, filled: { small: Image20Filled, large: Image32Filled, largeNative: 32 } },
+  'form.chooseImage': { regular: { small: ImageAdd20Regular } },
+  'form.clearImage': { regular: { small: ImageOff20Regular } },
   'form.highlightFields': { regular: { small: Highlight20Regular, large: Highlight24Regular, largeNative: 24 }, filled: { small: Highlight20Filled, large: Highlight24Filled, largeNative: 24 } },
   'help.help': { regular: { small: QuestionCircle20Regular, large: QuestionCircle32Regular, largeNative: 32 } },
   'help.shortcuts': { regular: { small: Keyboard20Regular, large: Keyboard24Regular, largeNative: 24 } },

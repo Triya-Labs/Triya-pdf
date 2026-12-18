@@ -50,6 +50,9 @@ export const DRAW_TOOLS = [
   'formRadioButton',
   'formListbox',
   'formCombobox',
+  // Button and Image fields (M16-09): ours, on the Text Field tool (forms/ownTools.ts).
+  'formButton',
+  'formImage',
 ] as const;
 
 /** A drawing tool; the id is also the plugin's tool id and interaction mode. */
@@ -106,6 +109,8 @@ export const KEYBOARD_PLACED: ReadonlySet<DrawTool> = new Set([
   'formRadioButton',
   'formListbox',
   'formCombobox',
+  'formButton',
+  'formImage',
 ]);
 
 /**

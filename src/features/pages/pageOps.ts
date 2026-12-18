@@ -30,7 +30,7 @@ import { remapPageSelection } from './selection';
 import { metaCan } from '../../app/store/capabilities';
 
 /** What objects are, for an undo step that leaves the view where it is. */
-export type ChangeTag = 'bookmarks' | 'sheets' | 'pageMarks' | 'importLayer';
+export type ChangeTag = 'bookmarks' | 'sheets' | 'pageMarks' | 'importLayer' | 'formFields';
 
 /** What one undo step does again on redo: a page operation, or copied objects (M4-20/21). */
 export type Change =

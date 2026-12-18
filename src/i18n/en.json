@@ -294,6 +294,10 @@
       "radioButton": "Radio Button",
       "listBox": "List Box",
       "dropdown": "Dropdown",
+      "button": "Button",
+      "image": "Image",
+      "chooseImage": "Choose Image…",
+      "clearImage": "Clear Image",
       "highlightFields": "Highlight Fields"
     },
     "text": {
@@ -1507,7 +1511,8 @@
       "cancel": "Cancel",
       "progress": "Resetting form fields ({{done}} of {{total}} pages)",
       "noFields": "This document has no form fields.",
-      "stop": "Stop"
+      "stop": "Stop",
+      "someDescription": "Put the fields this button resets back to their default values?"
     },
     "design": {
       "prefix": {
@@ -1515,7 +1520,9 @@
         "checkbox": "Check Box",
         "radio": "Group",
         "list": "List Box",
-        "combo": "Dropdown"
+        "combo": "Dropdown",
+        "button": "Button",
+        "image": "Image"
       }
     },
     "props": {
@@ -1523,7 +1530,8 @@
       "section": {
         "field": "Field",
         "options": "Options",
-        "appearance": "Appearance"
+        "appearance": "Appearance",
+        "action": "Action"
       },
       "type": "Type",
       "kind": {
@@ -1531,9 +1539,13 @@
         "checkbox": "Check box",
         "radio": "Radio button",
         "list": "List box",
-        "combo": "Dropdown"
+        "combo": "Dropdown",
+        "button": "Button",
+        "image": "Image field",
+        "signature": "Signature field"
       },
       "name": "Name",
+      "label": "Label",
       "group": "Group name",
       "nameTaken": "Another field already has this name.",
       "nameInvalid": "A name can't be empty or contain a period.",
@@ -1555,9 +1567,37 @@
       "textColor": "Text color",
       "borderColor": "Border color",
       "noBorder": "No border",
+      "borderWidth": "Border width",
       "fillColor": "Fill color",
       "mixed": "Select one field to see its properties.",
-      "denied": "The document's security settings don't allow changing form fields."
+      "denied": "The document's security settings don't allow changing form fields.",
+      "reading": "Reading the field…",
+      "changing": "Changing the form field",
+      "visibility": {
+        "label": "Visibility",
+        "shown": "Shown",
+        "hidden": "Hidden",
+        "noPrint": "Shown, not printed"
+      },
+      "action": {
+        "label": "On click",
+        "none": "None",
+        "reset": "Reset the form",
+        "resetSome": "Reset some fields",
+        "goto": "Go to a page",
+        "uri": "Open a web link",
+        "print": "Print",
+        "other": "Another action (not run)",
+        "page": "Page or sheet number",
+        "pageInvalid": "No page or sheet has this number.",
+        "address": "Web address",
+        "addressInvalid": "Type a web address that starts with http:// or https://."
+      },
+      "borderStyle": {
+        "label": "Border style",
+        "flat": "Flat",
+        "raised": "Raised"
+      }
     },
     "tabOrder": {
       "title": "Tab order, page {{page}}",
@@ -1570,7 +1610,22 @@
       "noFields": "No form fields on this page.",
       "hint": "Select a field to see its properties. Drag a field to move it; use its handles to resize it.",
       "item": "{{n}}. {{name}}"
-    }
+    },
+    "button": {
+      "defaultLabel": "Button",
+      "adding": "Adding a button"
+    },
+    "image": {
+      "adding": "Adding an image field",
+      "placing": "Placing the picture",
+      "clearing": "Clearing the picture",
+      "clickToChoose": "Click to choose a picture",
+      "tooLarge": "The picture is larger than 25 MB.",
+      "unsupported": "Only PNG and JPG pictures can go in an image field.",
+      "noPicture": "The image field has no picture."
+    },
+    "deleting": "Deleting form fields",
+    "ownFailed": "The form field could not be changed."
   },
   "print": {
     "title": "Print",
@@ -3720,6 +3775,7 @@
     "comment": "Comment",
     "page": "Page",
     "text": "Selected Text",
+    "field": "Image Field",
     "searchFor": "Search for “{{text}}”"
   },
   "textMenu": {

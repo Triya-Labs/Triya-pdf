@@ -48,6 +48,8 @@ type JobMethod =
   | 'listLayers'
   | 'pageViewports'
   | 'formFacts'
+  | 'ownFields'
+  | 'ownFieldEdit'
   | 'printPrepare'
   | 'printPreview'
   | 'printBuild'

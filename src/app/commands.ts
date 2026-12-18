@@ -2037,6 +2037,46 @@ export const COMMANDS: readonly CommandDef[] = [
     shipped: true,
     toggle: true,
   },
+  // Button and Image fields (M16-09, D-96).
+  {
+    id: 'form.button',
+    tab: 'form',
+    group: 'fields',
+    size: 'large',
+    fluent: 'ControlButton',
+    milestone: 'M6',
+    shipped: true, // M16-09
+    toggle: true,
+  },
+  {
+    id: 'form.image',
+    tab: 'form',
+    group: 'fields',
+    size: 'large',
+    fluent: 'Image',
+    milestone: 'M6',
+    shipped: true, // M16-09
+    toggle: true,
+  },
+  // An Image field's menu (M16-09): pick its picture, or clear it.
+  {
+    id: 'form.chooseImage',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'ImageAdd',
+    milestone: 'M6',
+    shipped: true, // M16-09
+  },
+  {
+    id: 'form.clearImage',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'ImageOff',
+    milestone: 'M6',
+    shipped: true, // M16-09
+  },
   {
     id: 'form.highlightFields',
     tab: 'form',

@@ -4,6 +4,7 @@ import type { PdfAnnotationObject, PageTextSlice, PdfPageGeometry } from '@embed
 import type { DocDigest } from '../workers/render/save/digest';
 import type { AttachmentInfo, AttachmentRef } from '../workers/work/attachments';
 import type { FormFacts } from '../model/formFacts';
+import type { OwnFieldFacts, OwnFieldOp } from '../model/formFields/own';
 import type { CombineOptions, FieldRename } from '../model/combine';
 import type { SourceFacts } from '../workers/work/combineSources';
 import type { ImagePageSize } from '../model/imagePages';
@@ -631,6 +632,21 @@ export interface WorkApi {
   >;
   /** Form facts EmbedPDF doesn't give: /Tabs per page, /DV per field (M2-14). */
   formFacts: MethodSpec<{ docId: string }, FormFacts>;
+  /**
+   * Button, Image and Signature fields (M16-09, D-96, ADR-039 Amendment 1):
+   * label, look, action and picture, which EmbedPDF doesn't read, from the
+   * current state (live section synced first).
+   */
+  ownFields: MethodSpec<{ docId: string }, { fields: OwnFieldFacts[] }>;
+  /**
+   * One change to a Button or Image field (make, change, picture, delete),
+   * written by our object layer for the Render worker's `pagesApply`
+   * (capability annotate; a picture needs fillForms). `page`: the page it is on.
+   */
+  ownFieldEdit: MethodSpec<
+    { docId: string; op: OwnFieldOp },
+    { objects: TransferObject[]; firstNew: number; page: number }
+  >;
   /**
    * The Print dialog's sheets (M16-08, D-97, ADR-039 Amendment 3). Prepare:
    * a separate copy of the current revision with the Render worker's unsaved

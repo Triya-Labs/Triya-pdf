@@ -8,6 +8,8 @@ import { SETTLE_MS } from '../view/pageLinks';
 import {
   fieldKey,
   fieldLabel,
+  isHiddenWidget,
+  isOwnWidget,
   isChecked,
   isMultiline,
   isPassword,
@@ -21,6 +23,8 @@ import {
 } from './fields';
 import { isDesignTool } from './fieldModel';
 import { designOf, fill, formFactsOf, useForms, widgetsOf } from './formStore';
+import { useOwnFields } from './ownFacts';
+import { OwnFieldControl } from './OwnFieldControl';
 import { metaCan } from '../../app/store/capabilities';
 
 /** `FPDF_GetFormType`: 0 no AcroForm; 2 a dynamic XFA form, which is not filled (§7.10). */
@@ -50,7 +54,8 @@ function moveFocus(e: KeyboardEvent<HTMLElement>): void {
 /**
  * AcroForm fields of one page as HTML controls over their widgets (M2-14,
  * D-26): text, checkbox, radio, combo and list, named by /TU or /T (rule 12),
- * in the page's tab order. Read-only fields, and every field when the
+ * in the page's tab order; buttons, image and signature fields as their own
+ * appearance (M16-09). Read-only fields, and every field when the
  * document forbids filling (rule 9), stay focusable but can't be changed.
  */
 export function FormLayer({
@@ -79,6 +84,8 @@ export function FormLayer({
   const settled = useRef(false);
 
   const hasForm = formType !== NO_FORM && formType !== XFA_FULL;
+  // Button, Image and Signature fields: what the Work worker reads of them (M16-09).
+  const own = useOwnFields(documentId, hasForm && !designing);
   useEffect(() => {
     // No AcroForm: no Render-worker call for any page (most documents).
     if (!hasForm) return;
@@ -114,7 +121,11 @@ export function FormLayer({
   }, [loaded]);
 
   if (!hasForm || !loaded || designing) return null;
-  const fillable = loaded.widgets.filter((w) => kindOf(w) !== null);
+  // Fillable fields, and Buttons, Image and Signature fields drawn from their
+  // appearance (M16-09), all in the page's tab order.
+  const fillable = loaded.widgets.filter(
+    (w) => kindOf(w) !== null || (isOwnWidget(w) && !isHiddenWidget(w)),
+  );
   if (fillable.length === 0) return null;
   const order = tabOrder(fillable, loaded.tabs);
   const denied = canFill ? null : t('forms.fillDenied');
@@ -148,6 +159,18 @@ export function FormLayer({
               (w.fontSize > 0 ? w.fontSize : Math.min(12, w.rect.size.height * 0.7)) * scale,
           },
         };
+        if (isOwnWidget(w))
+          return (
+            <OwnFieldControl
+              key={`${String(i)}|${w.field.name}`}
+              docId={documentId}
+              pageIndex={pageIndex}
+              scale={scale}
+              widget={w}
+              fact={own?.find((f) => f.id === w.id)}
+              common={common}
+            />
+          );
         return (
           <Field
             // /Annots position and name: stable across reloads, so focus stays put.

@@ -7,6 +7,9 @@
 // structure tree (/ActualText, /Alt), JavaScript, embedded files, private
 // application data, form fields whose widgets were removed, and bookmarks
 // whose destination lies in a redacted rectangle. Encryption is kept (M4-Q4).
+// Annotations and form fields lose their scripts too (M16-09, spike S37
+// finding): every /AA, and an /A that is a script (a date field becomes a
+// plain text field, an image field a plain button).
 import {
   isDict,
   nameOf,
@@ -94,10 +97,12 @@ export async function sanitize(
     }
   }
   await pruneOutlines(r, catalog, rectsByPageObj, out, report);
+  await stripScripts(r, catalog, out, report);
   out.set(rootRef.num, catalog);
   // Pages: thumbnails (the unredacted picture), private data, structure links.
   for (const { num, dict } of await r.pages()) {
-    const d = new Map(dict);
+    // A page whose inline annotations lost their scripts is already in `out`.
+    const d = new Map((out.get(num) as PdfDict | undefined) ?? dict);
     let changed = false;
     for (const k of PAGE_DROP)
       if (d.delete(k)) {
@@ -139,6 +144,97 @@ export async function sanitize(
   xref += `trailer\n<< /Size ${String(infoNum + 1)} /Root ${String(rootRef.num)} ${String(rootRef.gen)} R /Info ${String(infoNum)} 0 R /Prev ${prev?.[1] ?? '0'}${extra} >>\nstartxref\n${String(at)}\n%%EOF\n`;
   chunks.push(enc.encode(xref));
   return { bytes: concatBytes(chunks), report };
+}
+
+/** Whether an action (or one it chains with /Next) is a script. */
+export async function hasScript(
+  r: Pick<PdfReader, 'resolve'>,
+  action: PdfValue | undefined,
+  depth = 0,
+): Promise<boolean> {
+  const a = await r.resolve(action);
+  if (depth > MAX_ACTION_DEPTH) return false;
+  if (Array.isArray(a)) {
+    for (const x of a) if (await hasScript(r, x, depth + 1)) return true;
+    return false;
+  }
+  if (!isDict(a)) return false;
+  if (nameOf(a.get('S')) === 'JavaScript') return true;
+  return hasScript(r, a.get('Next'), depth + 1);
+}
+
+const MAX_ACTION_DEPTH = 32;
+const MAX_FIELD_DEPTH = 32;
+
+/** An annotation's or a field's dictionary without its scripts; null when it had none. */
+async function withoutScripts(r: PdfReader, d: PdfDict): Promise<PdfDict | null> {
+  const copy = new Map(d);
+  let changed = copy.delete('AA');
+  if (await hasScript(r, copy.get('A'))) changed = copy.delete('A') || changed;
+  return changed ? copy : null;
+}
+
+/**
+ * Every annotation's /AA and script /A, on every page, and the same on the
+ * form's fields (a field's /AA holds its keystroke, format and calculate
+ * scripts, M16-09).
+ */
+async function stripScripts(
+  r: PdfReader,
+  catalog: PdfDict,
+  out: Map<number, PdfValue>,
+  report: SanitizeReport,
+): Promise<void> {
+  let stripped = 0;
+  const strip = async (ref: PdfRef): Promise<void> => {
+    const d = out.get(ref.num) ?? (await r.get(ref));
+    if (!isDict(d)) return;
+    const copy = await withoutScripts(r, d);
+    if (!copy) return;
+    out.set(ref.num, copy);
+    stripped++;
+  };
+  for (const { num, dict } of await r.pages()) {
+    const annotsV = dict.get('Annots');
+    const annots = await r.resolve(annotsV);
+    if (!Array.isArray(annots)) continue;
+    let inline = false;
+    const list: PdfValue[] = [];
+    for (const a of annots) {
+      if (a instanceof PdfRef) {
+        await strip(a);
+        list.push(a);
+      } else if (isDict(a)) {
+        const copy = await withoutScripts(r, a);
+        if (copy) {
+          inline = true;
+          stripped++;
+        }
+        list.push(copy ?? a);
+      } else list.push(a);
+    }
+    if (!inline) continue;
+    if (annotsV instanceof PdfRef) out.set(annotsV.num, list);
+    else {
+      const page = new Map((out.get(num) as PdfDict | undefined) ?? dict);
+      page.set('Annots', list);
+      out.set(num, page);
+    }
+  }
+  // The field tree: parents carry field keys, /AA included.
+  const acro = await r.resolve(catalog.get('AcroForm'));
+  const fields = isDict(acro) ? await r.resolve(acro.get('Fields')) : undefined;
+  const seen = new Set<number>();
+  const walk = async (v: PdfValue, depth: number): Promise<void> => {
+    if (!(v instanceof PdfRef) || seen.has(v.num) || depth > MAX_FIELD_DEPTH) return;
+    seen.add(v.num);
+    await strip(v);
+    const d = await r.get(v);
+    const kids = isDict(d) ? await r.resolve(d.get('Kids')) : undefined;
+    for (const k of Array.isArray(kids) ? kids : []) await walk(k, depth + 1);
+  };
+  for (const f of Array.isArray(fields) ? fields : []) await walk(f, 0);
+  if (stripped > 0) report.removed.push('/Annot/AA', '/Annot/A/JavaScript');
 }
 
 /** Bookmarks (every level) whose destination point lies in a redacted rectangle are unlinked. */

@@ -9,6 +9,7 @@ import { cancelReset, resetForm, stopReset, useForms } from './formStore';
 export function ResetFormDialog() {
   const { t } = useTranslation();
   const docId = useForms((s) => s.confirmReset);
+  const only = useForms((s) => s.resetOnly);
   const resetting = useForms((s) => s.resetting);
   const cancelRef = useRef<HTMLButtonElement>(null);
   return (
@@ -19,7 +20,7 @@ export function ResetFormDialog() {
           if (!open) cancelReset();
         }}
         title={t('forms.reset.title')}
-        description={t('forms.reset.description')}
+        description={only ? t('forms.reset.someDescription') : t('forms.reset.description')}
         closeIcon={<Dismiss20Regular />}
         initialFocus={cancelRef}
         footer={
@@ -28,7 +29,7 @@ export function ResetFormDialog() {
               label={t('forms.reset.confirm')}
               variant="primary"
               onClick={() => {
-                if (docId) void resetForm(docId).catch(() => undefined);
+                if (docId) void resetForm(docId, only).catch(() => undefined);
               }}
             />
             <Button ref={cancelRef} label={t('forms.reset.cancel')} onClick={cancelReset} />

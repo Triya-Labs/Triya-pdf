@@ -36,6 +36,17 @@ export function kindOf(w: PdfWidgetAnnoObject): FieldKind | null {
   }
 }
 
+/**
+ * A push button or signature widget (M16-09): drawn from its own appearance
+ * by the form layer, not as an HTML control; written by the Work worker.
+ */
+export const isOwnWidget = (w: Pick<PdfWidgetAnnoObject, 'field'>): boolean =>
+  w.field.type === PDF_FORM_FIELD_TYPE.PUSHBUTTON || w.field.type === PDF_FORM_FIELD_TYPE.SIGNATURE;
+
+/** Hidden widgets are neither drawn nor clicked. */
+export const isHiddenWidget = (w: Pick<PdfWidgetAnnoObject, 'flags'>): boolean =>
+  !!w.flags?.some((f) => f === 'hidden' || f === 'invisible' || f === 'noView');
+
 export const isReadOnly = (w: PdfWidgetAnnoObject): boolean =>
   (w.field.flag & PDF_FORM_FIELD_FLAG.READONLY) !== 0;
 export const isRequired = (w: PdfWidgetAnnoObject): boolean =>

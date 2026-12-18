@@ -146,8 +146,8 @@ export async function decodeImage(bytes: ArrayBuffer): Promise<DecodedImage> {
   }
 }
 
-/** An image XObject (and its soft mask) for a decoded image. */
-function writeImage(e: Edit, img: DecodedImage): PdfRef {
+/** An image XObject (and its soft mask) for a decoded image (form fields' pictures too, M16-09). */
+export function writeImage(e: Edit, img: DecodedImage): PdfRef {
   const flate = (data: Uint8Array) => zlibSync(data, { level: 6 });
   const base = {
     Type: N('XObject'),

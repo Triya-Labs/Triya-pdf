@@ -2,6 +2,8 @@
 // needs fill permission (rule 9). Form tab (M6-14, ADR-021 D-36 / D-39):
 // Select Fields, the five field tools and Highlight Fields; designing fields
 // needs modify + annotate (ADR-022 d4), the Render worker refuses independently.
+// Button and Image (M16-09) are two more field tools; an Image field's menu
+// has Choose Image… and Clear Image.
 import { notify, registerCommand, type CommandHandler } from '../../app/commands/dispatch';
 import { appStore } from '../../app/store/appStore';
 import { documentStore, selectActive } from '../../app/store/documentStore';
@@ -9,6 +11,9 @@ import type { Capability } from '../../model/permissions';
 import { msg } from '../../i18n';
 import { FIELD_COMMANDS } from './fieldModel';
 import { askReset, formStore } from './formStore';
+import { choosePicture, clearPicture, menuFieldFacts, pictureBlocked } from './ownFields';
+
+const activeDoc = (): string | null => selectActive(documentStore.getState())?.meta.id ?? null;
 
 /** `FPDF_GetFormType`: 0 no form; 2 full XFA (not filled). */
 const NO_FORM = 0;
@@ -62,6 +67,36 @@ export function registerFormCommands(): () => void {
     ...Object.entries(FIELD_COMMANDS).map(([command, tool]) =>
       registerCommand(command, toolCommand(tool)),
     ),
+    // An Image field's menu (M16-09): Choose Image… and Clear Image (fill-forms, rule 9).
+    registerCommand('form.chooseImage', {
+      requiresDocument: true,
+      requires: 'fillForms',
+      disabledReason: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        return !id || !f ? msg('forms.image.noPicture') : pictureBlocked(id, f);
+      },
+      run: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        if (id && f) void choosePicture(id, f);
+      },
+    }),
+    registerCommand('form.clearImage', {
+      requiresDocument: true,
+      requires: 'fillForms',
+      disabledReason: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        if (!id || !f?.hasPicture) return msg('forms.image.noPicture');
+        return pictureBlocked(id, f);
+      },
+      run: () => {
+        const id = activeDoc();
+        const f = id ? menuFieldFacts(id) : undefined;
+        if (id && f) void clearPicture(id, f);
+      },
+    }),
     registerCommand('form.highlightFields', {
       isPressed: () => formStore.getState().highlight,
       run: () => {

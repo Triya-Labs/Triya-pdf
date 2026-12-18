@@ -33,6 +33,7 @@ import { Activity, indexDocument } from './work/indexer';
 import { SearchEngine } from './work/search';
 import { listAttachments, readAttachment } from './work/attachments';
 import { readFormFacts } from '../model/formFacts';
+import { editOwnField, readOwnFields } from './work/formFields';
 import { MARKUP_HEADING, readLayers, readMarkupLayers } from '../model/ocg';
 import { readViewports } from './work/viewports';
 import { PrintSessions } from './work/printSession';
@@ -1438,6 +1439,32 @@ serve<WorkApi>(self, {
 
   formFacts: ({ docId }, ctx) =>
     scheduler.run('interactive', ctx.signal, () => readFormFacts(docs.bytes(docId), inflate)),
+
+  ownFields: ({ docId }, ctx) =>
+    scheduler.run('interactive', ctx.signal, async () => ({
+      fields: await readOwnFields(await liveReader(docId)),
+    })),
+
+  // Push buttons, image and signature fields (M16-09, D-96): whole objects on
+  // the live file, applied as one undo step by the main thread. Designing
+  // needs modify + annotate, filling a picture needs fill-forms (rule 9).
+  ownFieldEdit: ({ docId, op }, ctx) =>
+    scheduler.run('interactive', ctx.signal, async () => {
+      if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
+      const { doc } = await docs.get(docId);
+      const security = securityOf(mod, docPtrOf(need(), doc.id));
+      if (op.op === 'picture' || op.op === 'clearPicture') requireCapability(security, 'fillForms');
+      else {
+        requireCapability(security, 'modify');
+        requireCapability(security, 'annotate');
+      }
+      const e = new Edit(await liveReader(docId));
+      const page = await editOwnField(e, op);
+      const objects = e.objects();
+      return new Transfer({ objects, firstNew: e.firstNew, page }, [
+        ...new Set(objects.map((o) => o.bytes.buffer as ArrayBuffer)),
+      ]);
+    }),
 
   printPrepare: ({ docId, piece, layers, what, pages }, ctx) =>
     scheduler.run('interactive', ctx.signal, async (slice) => {

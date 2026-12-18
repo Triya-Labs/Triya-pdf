@@ -2,9 +2,16 @@
 // with its thread (M3-12). The reviewer profile comes first (M3-07); every
 // change needs the annotate permission (commands, the pane's fieldset and the
 // Render worker, rule 9).
-import { uuidV4, type PdfAnnotationObject, type PdfAnnotationState } from '@embedpdf/models';
+import {
+  PdfAnnotationSubtype,
+  uuidV4,
+  type PdfAnnotationObject,
+  type PdfAnnotationState,
+} from '@embedpdf/models';
 import { createStore, useStore } from 'zustand';
 import { t } from '../../../i18n';
+import { isOwnWidget } from '../../forms/fields';
+import { deleteOwnFields } from '../../forms/ownFields';
 import { requestProfile } from '../../settings/profile/profileStore';
 import { currentAuthor } from '../authoring';
 import { joinStep } from '../historyJoin';
@@ -120,10 +127,24 @@ function planDelete(docId: string, targets: readonly PdfAnnotationObject[]): Del
   return { deep, tops, replies: under.size };
 }
 
+/**
+ * Buttons, Image and Signature fields (M16-09): the annotation plugin can't
+ * make them again on Undo, so the Work worker's field writer deletes them, as
+ * one undo step of its own.
+ */
+const isOwnField = (a: PdfAnnotationObject): boolean =>
+  a.type === PdfAnnotationSubtype.WIDGET && isOwnWidget(a);
+
 /** Deletes a plan's comments and their threads as one undo step (M7-04: a selected group). */
 function remove(docId: string, plan: DeletePlan): void {
   const sc = scope(docId);
-  const [first, ...rest] = [...plan.deep, ...plan.tops];
+  const own = plan.tops.filter(isOwnField);
+  if (own.length > 0)
+    void deleteOwnFields(
+      docId,
+      own.map((a) => ({ id: a.id, page: a.pageIndex })),
+    );
+  const [first, ...rest] = [...plan.deep, ...plan.tops.filter((a) => !isOwnField(a))];
   if (!first || !sc) return;
   sc.deleteAnnotation(first.pageIndex, first.id);
   joinStep(() => {
