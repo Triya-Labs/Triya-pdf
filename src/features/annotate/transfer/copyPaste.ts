@@ -30,6 +30,7 @@ import { announceTransfer } from './transferAnnounce';
 import { fixedReason } from '../properties/flagActions';
 import { tick } from './clipboardClock';
 import { metaCan } from '../../../app/store/capabilities';
+import { showForWork } from '../hideAll/hideAll';
 
 export interface Clip {
   /** The clipboard PDF: empty pages with the copied comments. */
@@ -293,8 +294,11 @@ export async function pasteComments(
       count = r.counts.roots;
       return { objects: r.objects, firstNew: r.firstNew };
     });
-    if (ok) announceTransfer(docId, t('transfer.pasted', { count }));
-    else if (count === 0 && mode === 'original') showPagesError(msg('transfer.paste.noPages'));
+    if (ok) {
+      announceTransfer(docId, t('transfer.pasted', { count }));
+      // Pasted comments are not pasted out of sight (M16-06, D-95).
+      showForWork(docId);
+    } else if (count === 0 && mode === 'original') showPagesError(msg('transfer.paste.noPages'));
     return ok;
   } catch (err) {
     recordError('transfer.paste', err);

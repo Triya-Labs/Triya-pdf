@@ -5,6 +5,7 @@ import { XfaBanner } from '../forms/XfaBanner';
 import { OldMeasurementsBar } from '../measure/OldMeasurementsBar';
 import { ScaleNoteBar } from '../measure/ScaleNoteBar';
 import { PageMarksNote } from '../pageMarks/PageMarksNote';
+import { ShownAgainNote } from '../annotate/hideAll/HiddenComments';
 import { SignatureBanner } from '../signatures/SignatureBanner';
 import { FindBar } from '../search/FindBar';
 import { ScalePrompt } from '../measure/ScalePrompt';
@@ -80,6 +81,8 @@ export function DocumentArea() {
               <ScaleNoteBar documentId={activeId} />
               {/* "Page numbers … updated" after a page operation (M15-12), floating too. */}
               <PageMarksNote documentId={activeId} />
+              {/* "Hidden comments are shown again" after work showed them (M16-06), floating too. */}
+              <ShownAgainNote documentId={activeId} />
             </div>
           </div>
         ) : (

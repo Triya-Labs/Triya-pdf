@@ -82,6 +82,8 @@ import { ImageStampDialog, StampDialog } from '../features/stamps/StampDialogs';
 import { CalibrateDialog, SetScaleDialog } from '../features/measure/ScaleDialogs';
 import { ViewportDialog } from '../features/measure/ViewportDialog';
 import { SnapStatus } from '../features/measure/SnapStatus';
+import { registerHideAllCommands } from '../features/annotate/hideAll/commands';
+import { HiddenCommentsStatus } from '../features/annotate/hideAll/HiddenComments';
 import { ThinLinesStatus } from '../features/view/ThinLinesStatus';
 import { MousePresetStatus } from '../features/view/MousePresetStatus';
 import { CrsDialog } from '../features/crs/CrsDialog';
@@ -193,6 +195,7 @@ export function App() {
   useEffect(() => registerReportCommands(), []);
   useEffect(() => registerSelectionCommands(), []);
   useEffect(() => registerAnnotateCommands(), []);
+  useEffect(() => registerHideAllCommands(), []);
   useEffect(() => registerLinkCommands(), []);
   useEffect(() => registerFindCommands(), []);
   useEffect(() => installRecovery(), []);
@@ -225,6 +228,7 @@ export function App() {
             app: (
               <>
                 <SaveStatus />
+                <HiddenCommentsStatus />
                 <RedactionStatus />
                 <OfflineStatus />
                 <ToolHint />

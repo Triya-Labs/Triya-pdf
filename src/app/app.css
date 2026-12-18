@@ -2689,6 +2689,23 @@ body {
   white-space: nowrap;
 }
 
+/* "Comments hidden" with Show (M16-06, D-95): a quiet outlined chip, the markup icon colour. */
+.hidden-comments-status {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  padding-inline-start: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-m);
+  white-space: nowrap;
+}
+
+.hidden-comments-icon {
+  flex: none;
+  color: var(--color-icon-markup);
+}
+
 /* "Ready offline" (M10-06, review R11): a small green pill. A border, so forced-colors
    draws its outline. */
 .offline-status--ready {
@@ -4763,24 +4780,29 @@ textarea.form-field {
   background: var(--color-hover);
 }
 
-/* On a hidden layer (M15-07, D-81): listed, dimmed. Muted text keeps its contrast (axe);
-   the icon and the colour bar fade. */
-.comment-option.is-on-hidden-layer > .comment-row {
+/* On a hidden layer (M15-07, D-81), or every comment hidden (M16-06, D-95): listed,
+   dimmed. Muted text keeps its contrast (axe); the icon and the colour bar fade. */
+.comment-option.is-on-hidden-layer > .comment-row,
+.comments-pane[data-comments-hidden] .comment-option > .comment-row {
   border-inline-start-style: dashed;
   background: var(--color-surface-sunken);
   color: var(--color-text-muted);
 }
 
-.comment-option.is-on-hidden-layer .comment-card-icon {
+.comment-option.is-on-hidden-layer .comment-card-icon,
+.comments-pane[data-comments-hidden] .comment-card-icon {
   opacity: 0.5;
 }
 
 .comment-option.is-on-hidden-layer .comment-card-text,
-.comment-option.is-on-hidden-layer .comment-reply-text {
+.comment-option.is-on-hidden-layer .comment-reply-text,
+.comments-pane[data-comments-hidden] .comment-card-text,
+.comments-pane[data-comments-hidden] .comment-reply-text {
   font-style: italic;
 }
 
-.comment-option.is-on-hidden-layer .comment-card-type {
+.comment-option.is-on-hidden-layer .comment-card-type,
+.comments-pane[data-comments-hidden] .comment-card-type {
   font-weight: var(--font-weight-regular);
 }
 

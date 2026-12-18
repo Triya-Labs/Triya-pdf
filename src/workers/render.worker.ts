@@ -479,7 +479,7 @@ const handlers: Handlers<RenderApi> = {
     const boxes = annotBoxCache.get(docId, req.pageIndex, () => {
       const ref = acquirePage(n, docId, req.pageIndex);
       try {
-        return annotBoxes(m, ref.pagePtr, frame);
+        return annotBoxes(m, ref.pagePtr, frame, { pageIndex: req.pageIndex });
       } finally {
         ref.release();
       }

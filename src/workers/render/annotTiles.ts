@@ -9,6 +9,7 @@
 // space is top-left, in points, relative to the crop box's lower-left corner.
 import type { PdfiumNative } from '@embedpdf/engines/pdfium';
 import type { WrappedPdfiumModule } from '@embedpdf/pdfium';
+import { stableAnnotId } from '../shared/annotId';
 import { acquirePage, rawCall } from './pdfium';
 
 interface Heap {
@@ -67,18 +68,26 @@ function isReply(mod: WrappedPdfiumModule, annot: number): boolean {
   return true;
 }
 
-const readNm = (mod: WrappedPdfiumModule, annot: number): string =>
-  readAnnotString(mod, annot, 'NM');
+/**
+ * The annotation's id as the app knows it: its /NM, else the stable id the Work
+ * worker lists it by (`obj-<n>`, ADR-014 decision 2), so an `exclude` (a
+ * selection, Hide all comments, M16-06) also finds a markup without /NM.
+ */
+function idOf(mod: WrappedPdfiumModule, annot: number, pageIndex: number, index: number): string {
+  const nm = readAnnotString(mod, annot, 'NM');
+  return nm || stableAnnotId(rawCall(mod, 'EPDFAnnot_GetObjectNumber', annot), pageIndex, index);
+}
 
 /**
  * The drawable annotations of a page, with their boxes (cached by the caller).
  * `widgets`: form fields too (a snapshot draws them; the tiles leave them to the form layer).
+ * `pageIndex`: the page's index, for the stable id of a direct annotation without /NM.
  */
 export function annotBoxes(
   mod: WrappedPdfiumModule,
   pagePtr: number,
   frame: PageFrame,
-  opts: { widgets?: boolean } = {},
+  opts: { widgets?: boolean; pageIndex?: number } = {},
 ): AnnotBox[] {
   const heap = mod.pdfium as unknown as Heap;
   const buf = heap.wasmExports.malloc(16);
@@ -99,7 +108,7 @@ export function annotBoxes(
         const [left, top, right, bottom] = [f(0), f(1), f(2), f(3)];
         out.push({
           index: i,
-          nm: readNm(mod, a),
+          nm: idOf(mod, a, opts.pageIndex ?? -1, i),
           x0: Math.min(left, right) - frame.originX,
           x1: Math.max(left, right) - frame.originX,
           y0: frame.height - (Math.max(top, bottom) - frame.originY),

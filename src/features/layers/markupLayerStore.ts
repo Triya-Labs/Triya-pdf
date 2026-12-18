@@ -66,6 +66,7 @@ import {
   setMarkupLayersSource,
 } from './layerViewStore';
 import { autoLayersStore } from './layerSettings';
+import { commentsHidden, hideAllStore, isHideable } from '../annotate/hideAll/hideAll';
 
 export interface DocMarkup {
   tree: MarkupLayerTree;
@@ -281,8 +282,33 @@ layerViewStore.subscribe((s, prev) => {
   if (s.docs !== prev.docs) bump('');
 });
 
-/** The ids of a page's markups the view hides (left out of the annotation tiles). */
+// Hide all comments switched for a document (M16-06, D-95): the same way as a hidden layer.
+hideAllStore.subscribe((s, prev) => {
+  if (s.hidden === prev.hidden) return;
+  for (const id of new Set([...Object.keys(s.hidden), ...Object.keys(prev.hidden)]))
+    if (s.hidden[id] !== prev.hidden[id]) bump(id);
+});
+
+/**
+ * Out of sight as a view (called per markup per draw): Hide all comments is on
+ * and the Comments pane lists it (M16-06, D-95), or it is on a hidden or locked
+ * markup layer (D-81).
+ */
+export function isOutOfReach(docId: string, a: PdfAnnotationObject): boolean {
+  return (commentsHidden(docId) && isHideable(a)) || isMarkupOutOfReach(docId, a.id);
+}
+
+/**
+ * The ids of a page's markups the view hides (left out of the annotation tiles
+ * and the loupe): every listed markup while Hide all comments is on (M16-06),
+ * else those on hidden markup layers.
+ */
 export function hiddenOnPage(docId: string, pageIndex: number): string[] {
+  if (commentsHidden(docId))
+    return annotationsOf(docId)
+      .filter((a) => a.pageIndex === pageIndex && isHideable(a))
+      .map((a) => a.id)
+      .sort();
   const hidden = reachOf(docId)?.hidden;
   if (!hidden?.size) return [];
   const assign = docMarkup(docId).assign;
@@ -851,14 +877,14 @@ export function installMarkupLayers(registry: PluginRegistry): () => void {
   } catch {
     return () => undefined;
   }
-  // A markup on a hidden or locked layer can't be picked up (selected, moved, changed).
+  // A markup on a hidden or locked layer, or hidden with every comment (M16-06),
+  // can't be picked up (selected, moved, changed).
   const plugin = registry.getPlugin('annotation') as unknown as {
     isAnnotationInteractive?: (a: PdfAnnotationObject, documentId: string) => boolean;
   } | null;
   if (plugin && typeof plugin.isAnnotationInteractive === 'function') {
     const interactive = plugin.isAnnotationInteractive.bind(plugin);
-    plugin.isAnnotationInteractive = (a, doc) =>
-      interactive(a, doc) && !isMarkupOutOfReach(doc, a.id);
+    plugin.isAnnotationInteractive = (a, doc) => interactive(a, doc) && !isOutOfReach(doc, a);
   }
   setMarkupLockSource(isMarkupLocked);
   const offEvents = cap.onAnnotationEvent((e) => {

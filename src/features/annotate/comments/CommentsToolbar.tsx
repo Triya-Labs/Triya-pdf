@@ -1,7 +1,8 @@
 // The Comments pane's toolbar (M6-05, B1): one row — the Options menu (sort,
-// group, filters, expand / collapse, numbers on the page, import, export),
-// Reply, Set status, Previous / Next comment and Delete. Replaces M3-11's five
-// stacked fields. A toolbar with one tab stop (arrows move, rule 12).
+// group, filters, expand / collapse, Show / Hide All Comments (M16-06), numbers
+// on the page, import, export), Reply, Set status, Previous / Next comment and
+// Delete. Replaces M3-11's five stacked fields. A toolbar with one tab stop
+// (arrows move, rule 12).
 import { ArrowCollapseAll20Regular } from '@fluentui/react-icons/svg/arrow-collapse-all';
 import { ArrowExpandAll20Regular } from '@fluentui/react-icons/svg/arrow-expand-all';
 import { ArrowExport20Regular } from '@fluentui/react-icons/svg/arrow-export';
@@ -11,6 +12,8 @@ import { ArrowSort20Regular } from '@fluentui/react-icons/svg/arrow-sort';
 import { CheckmarkCircle20Regular } from '@fluentui/react-icons/svg/checkmark-circle';
 import { ChevronDown20Regular } from '@fluentui/react-icons/svg/chevron-down';
 import { ChevronUp20Regular } from '@fluentui/react-icons/svg/chevron-up';
+import { Comment20Regular } from '@fluentui/react-icons/svg/comment';
+import { CommentOff20Regular } from '@fluentui/react-icons/svg/comment-off';
 import { Delete20Regular } from '@fluentui/react-icons/svg/delete';
 import { Filter20Regular } from '@fluentui/react-icons/svg/filter';
 import { GroupList20Regular } from '@fluentui/react-icons/svg/group-list';
@@ -47,6 +50,8 @@ const GROUPS: readonly { value: CommentGroup; key: MessageKey }[] = [
 
 const REPLY = 'comment.reply';
 const DELETE = 'comment.delete';
+const SHOW_ALL = 'comment.showAllComments';
+const HIDE_ALL = 'view.hideAllComments';
 
 /** The statuses Set status offers (as the page's menu, M6-02). */
 const SETTABLE = [
@@ -95,7 +100,10 @@ export function CommentsToolbar({
     'comment.importComments',
     'comment.exportAnnotations',
     'comment.autoNumber',
+    SHOW_ALL,
+    HIDE_ALL,
   ]);
+  const hiddenNow = cmds[HIDE_ALL]?.pressed ?? false;
   const setFilter = (filter: CommentsView['filter']): void => {
     setView(docId, { filter });
   };
@@ -255,6 +263,25 @@ export function CommentsToolbar({
       },
     },
     { kind: 'separator', id: 'sep-numbers' },
+    {
+      // Hide all comments (M16-06, D-95): the two ends of the View tab's switch.
+      id: 'show-all',
+      label: t(commandLabelKey(SHOW_ALL)),
+      icon: <Comment20Regular />,
+      disabled: !(cmds[SHOW_ALL]?.enabled ?? false),
+      onSelect: () => {
+        void runCommand(SHOW_ALL);
+      },
+    },
+    {
+      id: 'hide-all',
+      label: t(commandLabelKey(HIDE_ALL)),
+      icon: <CommentOff20Regular />,
+      disabled: hiddenNow || !(cmds[HIDE_ALL]?.enabled ?? false),
+      onSelect: () => {
+        void runCommand(HIDE_ALL);
+      },
+    },
     {
       kind: 'checkbox',
       id: 'numbers',
