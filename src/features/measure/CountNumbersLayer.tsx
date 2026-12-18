@@ -2,7 +2,8 @@
 // on, each count's number as a small label beside its symbol wherever the
 // saved number is drawn smaller than that on screen (countNumbers.ts). An
 // in-app overlay only, never written to the file; pointer-transparent and
-// hidden from assistive tech (the count's own text says the same).
+// hidden from assistive tech (the count's own text says the same). Hidden with
+// the comments (M16-06, D-95).
 import { useMemo } from 'react';
 import { DEFAULT_COUNT_SIZE, NUMBER_GAP } from '../../model/measureCount';
 import { CAPTION_SIZE } from '../../model/measureMarkup';
@@ -10,6 +11,7 @@ import { useAnnotationMap } from '../annotate/comments/commentsStore';
 import { countsOf } from './countGroups';
 import { labelPx, useCountNumbers } from './countNumbers';
 import { format } from '../../i18n';
+import { useCommentsHidden } from '../annotate/hideAll/hideAll';
 
 export function CountNumbersLayer({
   documentId,
@@ -20,7 +22,9 @@ export function CountNumbersLayer({
   pageIndex: number;
   scale: number;
 }) {
-  const on = useCountNumbers();
+  const numbers = useCountNumbers();
+  const hidden = useCommentsHidden(documentId);
+  const on = numbers && !hidden;
   const px = labelPx(CAPTION_SIZE, scale);
   // Re-read whenever the document's annotations change.
   const byUid = useAnnotationMap(on && px !== null ? documentId : null);

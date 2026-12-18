@@ -304,7 +304,7 @@ test('Comments: a Measurements filter hides them; Export CRS leaves them out by 
   await expect(comments).toContainText('2.00 m');
   await expect(comments).toContainText('Check the wall');
   await comments.getByRole('button', { name: 'Options' }).click();
-  await page.getByRole('menuitem', { name: 'Show' }).click();
+  await page.getByRole('menuitem', { name: 'Show', exact: true }).click();
   await page.getByRole('menuitemcheckbox', { name: 'Measurements' }).click();
   await page.keyboard.press('Escape');
   await expect(comments).not.toContainText('2.00 m');

@@ -41,6 +41,7 @@ import { trackEdit } from '../../save/pendingEdits';
 import { afterV3Import, beforeV3Import } from './jsonV3Import';
 import type { V3Parts } from './jsonV3';
 import { announceTransfer } from './transferAnnounce';
+import { showForWork } from '../hideAll/hideAll';
 
 export interface SummaryComment {
   page: number;
@@ -330,6 +331,8 @@ export async function runImport(o: ImportOptions): Promise<void> {
         ? await importJson(docId, source, o)
         : await importPdf(docId, source, o);
     if (roots !== null) {
+      // Imported comments are not imported out of sight (M16-06, D-95).
+      showForWork(docId);
       const kept = keptScales.get(docId) ?? 0;
       keptScales.delete(docId);
       announceTransfer(

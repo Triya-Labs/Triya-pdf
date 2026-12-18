@@ -44,6 +44,7 @@ import { stagePageData } from '../pageData';
 import { countedEntries } from '../pane/measureEntries';
 import { loadScales, scaleStore } from '../scaleStore';
 import { metaCan } from '../../../app/store/capabilities';
+import { showForWork } from '../../annotate/hideAll/hideAll';
 
 /** Ids of the summaries known in this session (made here, or read from a file's Triya data). */
 const known = new Set<string>();
@@ -192,6 +193,8 @@ export async function placeSummary(docId: string, scope: SummaryScope): Promise<
     return null;
   }
   if (!registry) return null;
+  // The summary is a markup: hidden comments are shown again (M16-06, D-95).
+  showForWork(docId);
   await loadScales(docId);
   const d = documentStore.getState().docs[docId];
   if (!d) return null;

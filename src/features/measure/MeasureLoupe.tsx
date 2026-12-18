@@ -10,6 +10,7 @@ import { Loupe, type LoupeJob } from '../view/loupe/Loupe';
 import { LOUPE_SIDES, loupeShown, type LoupeRegion } from '../view/loupe/loupeModel';
 import { useThinLines } from '../view/thinLines';
 import { viewLayersFor } from '../view/viewLayers';
+import { hiddenOnPage, useLayerReachVersion } from '../layers/markupLayerStore';
 import { useLoupeSettings } from './loupeSettings';
 import { LOUPE_TOOLS, pageFrame, useLoupeEditing, useLoupePointer } from './loupePointer';
 import { useSnapping } from './snapping';
@@ -65,6 +66,7 @@ export function MeasureLoupe() {
       : null;
   const page = pointer?.page ?? 0;
   const thin = useThinLines();
+  const reach = useLayerReachVersion();
   const draw = useCallback(
     (r: LoupeRegion): LoupeJob => {
       const f = docId ? pageFrame(docId, page) : null;
@@ -91,6 +93,8 @@ export function MeasureLoupe() {
         // The page content as the view draws it (Thin Lines, M13-05; drawing layers, M15-03).
         ...(thin ? { thin } : {}),
         ...layerOption(docId),
+        // The markups as the view draws them: none while hidden (M16-06), none of a hidden layer.
+        exclude: hiddenOnPage(docId, page),
       });
       return {
         promise: j.promise.then((x) => x.bitmap),
@@ -101,7 +105,8 @@ export function MeasureLoupe() {
     },
     [docId, page, thin],
   );
-  const key = `${docId ?? ''}/${String(page)}/${String(version)}/${String(frame?.rotation ?? 0)}/${String(thin)}`;
+  // `reach`: what the view hides changed (Hide all comments, a markup layer's switch).
+  const key = `${docId ?? ''}/${String(page)}/${String(version)}/${String(frame?.rotation ?? 0)}/${String(thin)}/${String(reach)}`;
   if (!frame || !pointer) return null;
   const zoom = Math.min(MAX_ZOOM, frame.zoom * settings.mag);
   const center = laidToDisplayed(frame.rotation, frame.width, frame.height, pointer.pos);

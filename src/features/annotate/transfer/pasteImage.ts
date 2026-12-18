@@ -35,6 +35,7 @@ import {
   seenAt,
 } from './clipboardClock';
 import { clipboardStore, pasteComments } from './copyPaste';
+import { showForWork } from '../hideAll/hideAll';
 
 /** The first image a paste event carries (read while the event runs; null: none). */
 export function imageOf(data: DataTransfer | null): File | null {
@@ -131,6 +132,8 @@ export async function pasteImage(docId: string, blob: Blob, at?: PagePoint): Pro
     pos,
   );
   if (!id) return false;
+  // A pasted picture is a stamp: hidden comments are shown again (M16-06, D-95).
+  showForWork(docId);
   annotationCapability()?.forDocument(docId).selectAnnotation(pageIndex, id);
   showStatusToast(docId, t('paste.image.done'), true);
   return true;

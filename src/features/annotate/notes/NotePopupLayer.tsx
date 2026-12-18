@@ -11,6 +11,7 @@ import { NotePopup } from './NotePopup';
 import { popupsOf, readPagePopups, useNotePopups } from './notePopupStore';
 import { leader, popupToView, rectToView, type PageFrame } from './popupGeometry';
 import { metaCan } from '../../../app/store/capabilities';
+import { useCommentsHidden } from '../hideAll/hideAll';
 
 export function NotePopupLayer({
   documentId,
@@ -28,7 +29,11 @@ export function NotePopupLayer({
     if (hasNotes) void readPagePopups(documentId, pageIndex);
   }, [documentId, pageIndex, hasNotes]);
   const any = useNotePopups((s) => Object.keys(popupsOf(s, documentId).open).length > 0);
-  return any ? <OpenWindows documentId={documentId} pageIndex={pageIndex} frame={frame} /> : null;
+  // Open windows go with their notes while every comment is hidden (M16-06, D-95).
+  const hidden = useCommentsHidden(documentId);
+  return any && !hidden ? (
+    <OpenWindows documentId={documentId} pageIndex={pageIndex} frame={frame} />
+  ) : null;
 }
 
 const notePages = new WeakMap<ByUid, Set<number>>();

@@ -36,6 +36,8 @@ import { STATUS_KEYS } from './statusLabels';
 import { buildThread, childrenOf, type Thread } from './thread';
 import { metaCan } from '../../../app/store/capabilities';
 import { OffPageFlag } from './OffPageFlag';
+import { showForWork, useCommentsHidden } from '../hideAll/hideAll';
+import { PaneHiddenNote } from '../hideAll/HiddenComments';
 
 const NO_THREAD: Thread = { replies: [], states: [], history: [] };
 
@@ -56,6 +58,8 @@ export function CommentsPane() {
     return metaCan(meta, 'annotate');
   });
   const selected = useSelectedAnnotations(docId);
+  // Hide all comments (M16-06, D-95): the list stays, dimmed.
+  const allHidden = useCommentsHidden(docId);
 
   const all = useMemo(() => (byUid ? objectsOf(byUid) : []), [byUid]);
   // Each comment's markup layer (M15-07): a hidden layer's are dimmed, the Layer filter.
@@ -135,6 +139,8 @@ export function CommentsPane() {
   if (!docId || !view || !layout) return <p className="pane-empty">{t('comments.noDocument')}</p>;
 
   const open = (a: PdfAnnotationObject): void => {
+    // Going to a comment shows hidden comments again (M16-06, D-95), so it can be selected.
+    showForWork(docId);
     goToPoint(a.pageIndex, a.rect.origin.x, a.rect.origin.y);
     annotationCapability()?.forDocument(docId).selectAnnotation(a.pageIndex, a.id);
   };
@@ -153,7 +159,11 @@ export function CommentsPane() {
   };
 
   return (
-    <div className="comments-pane" data-testid="comments-pane">
+    <div
+      className="comments-pane"
+      data-testid="comments-pane"
+      data-comments-hidden={allHidden || undefined}
+    >
       <CommentsToolbar
         docId={docId}
         view={view}
@@ -165,6 +175,7 @@ export function CommentsPane() {
         onNext={step(1)}
         page={page}
       />
+      <PaneHiddenNote docId={docId} />
       <OffPageFlag docId={docId} comments={comments} />
       <FindBox docId={docId} filter={view.filter} paneFocus={layout.rows.length === 0} />
       {isFiltered(view.filter) ? (

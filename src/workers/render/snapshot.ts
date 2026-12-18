@@ -1,9 +1,10 @@
 // Snapshot (M6-09, ADR-021 D-38 e): a region of a page as the screen shows it.
 // The page content is drawn without PDFium's annotation flag, then each
 // annotation the view draws (the annotation tiles' set: no replies, pop-ups,
-// links or hidden markups; form fields included) is drawn over it from its own
-// appearance stream, through the same matrix. PDFium's annotation flag would
-// also draw what the view leaves out, such as reply note icons.
+// links or hidden markups, nor the request's `exclude`: what Hide all comments
+// and hidden markup layers leave out; form fields included) is drawn over it
+// from its own appearance stream, through the same matrix. PDFium's annotation
+// flag would also draw what the view leaves out, such as reply note icons.
 //
 // Coordinates follow EmbedPDF's (pages loaded rotation-normalized): device
 // space is top-left, in points, relative to the crop box's lower-left corner.
@@ -30,6 +31,11 @@ export interface SnapshotRequest {
   scale: number;
   /** Quarter turns clockwise: the page's /Rotate plus the view's. */
   rotation: Rotation;
+  /**
+   * Markups (by /NM) the view leaves out: every comment while Hide all comments
+   * is on (M16-06, D-95), and those on hidden markup layers (D-81).
+   */
+  exclude?: readonly string[];
 }
 
 export interface SnapshotPixels {
@@ -81,7 +87,13 @@ export function renderSnapshot(
     rawCall(mod, 'FPDF_RenderPageBitmapWithMatrix', bmp, content, m, clip, RGBA);
     const x1 = rect.origin.x + rect.size.width;
     const y1 = rect.origin.y + rect.size.height;
-    for (const b of annotBoxes(mod, ref.pagePtr, req.frame, { widgets: true })) {
+    const skip = new Set(req.exclude);
+    const boxes = annotBoxes(mod, ref.pagePtr, req.frame, {
+      widgets: true,
+      pageIndex: req.pageIndex,
+    });
+    for (const b of boxes) {
+      if (skip.has(b.nm)) continue;
       if (b.x1 < rect.origin.x || b.x0 > x1 || b.y1 < rect.origin.y || b.y0 > y1) continue;
       const a = rawCall(mod, 'FPDFPage_GetAnnot', ref.pagePtr, b.index);
       if (!a) continue;
