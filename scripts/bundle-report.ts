@@ -30,8 +30,12 @@ export const INSTALL_BUDGET = 60 * MB;
  * Raised to 9.5 MB in M14-05 (2026-11-28): the measuring overhaul's tools
  * live in the core UI and Render worker; with Angle, Radius and Diameter the
  * core measured 9.01 MB, and M14 still adds Volume, Cutout and Count.
+ * Raised to 9.75 MB in M16-10 (2026-12-18): the core measured 9.49 MB after
+ * M16-09 and 9.51 MB with the Signature and Date fields (their Form layer
+ * controls, the calendar and Sign Document's field mode, +20 KB); M16 still
+ * adds print layouts, the comment summary and the stamp palette to the core UI.
  */
-export const CORE_BUDGET = 9.5 * MB;
+export const CORE_BUDGET = 9.75 * MB;
 
 export type ModuleId =
   | 'app'

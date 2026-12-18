@@ -41,6 +41,9 @@ never changed. `signatureCount` now counts only signatures with contents (`signe
 `src/workers/render/pdfium.ts`). The calendar is `src/features/forms/DateCalendar.tsx`, the date
 control `DateField.tsx`, the pure date and calendar logic `src/model/formFields/markers.ts` and
 `calendar.ts`. For M16-16: Help and What's new still need Signature and Date fields.
+Bundle budget (M1-27): the core precache measured 9.49 MB after M16-09 and 9.51 MB with
+M16-10 (+20 KB), past the 9.50 MB budget, so `CORE_BUDGET` is now 9.75 MB
+(`scripts/bundle-report.ts`), with room for the rest of M16's core UI.
 
 **Earlier next (lane 2):** M16-09 (Button and Image fields) is done. Lane 2 continued in plan order with
 M16-10 (Signature and Date fields). For M16-10: the field writer is
