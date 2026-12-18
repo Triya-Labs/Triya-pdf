@@ -6,17 +6,30 @@ import { PDF_FORM_FIELD_FLAG, PDF_FORM_FIELD_TYPE } from '@embedpdf/models';
 import type { TabOrder } from '../../model/formFacts';
 
 /** The plugin's field tools (also our appStore tools and interaction modes). */
-export const FIELD_TOOLS = [
+export const PLUGIN_FIELD_TOOLS = [
   'formTextField',
   'formCheckbox',
   'formRadioButton',
   'formListbox',
   'formCombobox',
 ] as const;
+export type PluginFieldTool = (typeof PLUGIN_FIELD_TOOLS)[number];
+
+/**
+ * Button and Image (M16-09, D-96): tools of ours on the annotation plugin,
+ * whose fields the Work worker writes (ownTools.ts), after Dropdown.
+ */
+export const OWN_FIELD_TOOLS = ['formButton', 'formImage'] as const;
+export type OwnFieldTool = (typeof OWN_FIELD_TOOLS)[number];
+
+export const FIELD_TOOLS = [...PLUGIN_FIELD_TOOLS, ...OWN_FIELD_TOOLS] as const;
 export type FieldTool = (typeof FIELD_TOOLS)[number];
 
 export const isFieldTool = (t: string): t is FieldTool =>
   (FIELD_TOOLS as readonly string[]).includes(t);
+
+export const isOwnFieldTool = (t: string): t is OwnFieldTool =>
+  (OWN_FIELD_TOOLS as readonly string[]).includes(t);
 
 /** Form tab command → field tool. */
 export const FIELD_COMMANDS: Record<string, FieldTool> = {
@@ -25,6 +38,8 @@ export const FIELD_COMMANDS: Record<string, FieldTool> = {
   'form.radioButton': 'formRadioButton',
   'form.listBox': 'formListbox',
   'form.dropdown': 'formCombobox',
+  'form.button': 'formButton',
+  'form.image': 'formImage',
 };
 
 /** Tools in which fields are designed, not filled: the fill controls step aside. */
@@ -32,7 +47,7 @@ export const isDesignTool = (t: string): boolean => t === 'selectFields' || isFi
 
 export type FieldKindName = 'text' | 'checkbox' | 'radio' | 'list' | 'combo';
 
-export const KIND_OF_TOOL: Record<FieldTool, FieldKindName> = {
+export const KIND_OF_TOOL: Record<PluginFieldTool, FieldKindName> = {
   formTextField: 'text',
   formCheckbox: 'checkbox',
   formRadioButton: 'radio',

@@ -42,8 +42,13 @@ export function nameAnnotations(
   return named;
 }
 
-/** Executor methods that read every annotation of the page in their second argument. */
-const READS_PAGE = new Set(['getPageAnnotations', 'getPageAnnotationsRaw']);
+/**
+ * Executor methods that read every annotation of the page in their second
+ * argument. The form layer's widget read too (M16-09): it would otherwise
+ * write a random /NM into a widget without one, and a button's id would no
+ * longer be the one the annotation plugin and the Work worker know it by.
+ */
+const READS_PAGE = new Set(['getPageAnnotations', 'getPageAnnotationsRaw', 'getPageAnnoWidgets']);
 
 /** Executor methods whose third argument is an annotation addressed by id. */
 const BY_ID = new Set(['updatePageAnnotation', 'removePageAnnotation', 'renderPageAnnotation']);

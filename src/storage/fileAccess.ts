@@ -91,12 +91,15 @@ export async function pickPdfFiles(
   );
 }
 
-/** Images to PDF and Insert from Image (M11-08·O8): JPG and PNG files. Resolves [] when cancelled. */
-export async function pickImageFiles(win: Window = window): Promise<File[]> {
+/**
+ * Images to PDF and Insert from Image (M11-08·O8): JPG and PNG files; one
+ * file for an Image field (M16-09). Resolves [] when cancelled.
+ */
+export async function pickImageFiles(win: Window = window, multiple = true): Promise<File[]> {
   if (accessStrategy(win) === 'fsa') {
     try {
       const handles = await (win as PickerWindow).showOpenFilePicker?.({
-        multiple: true,
+        multiple,
         types: IMAGE_TYPES,
         id: 'pdftools-images',
       });
@@ -109,7 +112,7 @@ export async function pickImageFiles(win: Window = window): Promise<File[]> {
   const picked = await pickWithInput(
     win.document,
     '.jpg,.jpeg,.jfif,image/jpeg,.png,image/png',
-    true,
+    multiple,
   );
   return picked.map((p) => p.file);
 }

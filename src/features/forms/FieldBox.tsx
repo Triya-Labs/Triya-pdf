@@ -1,9 +1,13 @@
 // A form field's box while fields are designed (M6-14): see fieldDesign.tsx.
-import type { PdfWidgetAnnoObject } from '@embedpdf/models';
+import { PDF_FORM_FIELD_TYPE, type PdfWidgetAnnoObject } from '@embedpdf/models';
 import type { AnnotationRendererProps } from '@embedpdf/plugin-annotation/react';
 import { useTranslation } from 'react-i18next';
+import { useStore } from 'zustand';
 import { useApp } from '../../app/store/appStore';
 import { isDesignTool, kindOfType } from './fieldModel';
+import { ownFactsStore, useOwnFields } from './ownFacts';
+import { isOwnWidget } from './fields';
+import { AppearanceImage } from './OwnFieldControl';
 
 const KIND_KEYS = {
   text: 'forms.props.kind.text',
@@ -11,21 +15,46 @@ const KIND_KEYS = {
   radio: 'forms.props.kind.radio',
   list: 'forms.props.kind.list',
   combo: 'forms.props.kind.combo',
+  button: 'forms.props.kind.button',
+  image: 'forms.props.kind.image',
+  signature: 'forms.props.kind.signature',
 } as const;
 
 export function FieldBox({
   widget,
+  committed,
   isSelected,
   onClick,
+  documentId,
+  pageIndex,
+  scale,
 }: {
   widget: PdfWidgetAnnoObject;
+  /** The field as written (not moved or resized yet): its appearance is drawn from it. */
+  committed: PdfWidgetAnnoObject;
   isSelected: boolean;
   onClick?: AnnotationRendererProps['onClick'];
+  documentId: string;
+  pageIndex: number;
+  scale: number;
 }) {
   const { t } = useTranslation();
   const design = useApp((s) => isDesignTool(s.tool));
+  const own = isOwnWidget(widget);
+  // Button and Image fields are told apart by what the Work worker reads (M16-09).
+  useOwnFields(documentId, design && own);
+  const ownKind = useStore(ownFactsStore, (s) =>
+    own ? s.facts[documentId]?.find((f) => f.id === widget.id)?.kind : undefined,
+  );
   if (!design) return <></>;
-  const kind = kindOfType(widget.field.type);
+  const kind =
+    kindOfType(widget.field.type) ??
+    ownKind ??
+    (widget.field.type === PDF_FORM_FIELD_TYPE.SIGNATURE
+      ? 'signature'
+      : widget.field.type === PDF_FORM_FIELD_TYPE.PUSHBUTTON
+        ? 'button'
+        : null);
   const toggle = kind === 'checkbox' || kind === 'radio';
   return (
     <div
@@ -37,7 +66,16 @@ export function FieldBox({
       style={{ pointerEvents: !onClick || isSelected ? 'none' : 'auto' }}
       onPointerDown={onClick}
     >
-      {toggle ? null : <span className="field-design-name">{widget.field.name}</span>}
+      {own ? (
+        <AppearanceImage
+          docId={documentId}
+          pageIndex={pageIndex}
+          widget={committed}
+          scale={scale}
+        />
+      ) : null}
+      {/* A button's own look shows its label; its name is in the tooltip. */}
+      {toggle || own ? null : <span className="field-design-name">{widget.field.name}</span>}
     </div>
   );
 }

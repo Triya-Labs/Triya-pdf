@@ -34,15 +34,18 @@ import { centred } from '../annotate/tools/drawModel';
 import { wrapFactory, type HandlerContext } from '../annotate/tools/drawTools';
 import { capability, hostStore } from '../view/host';
 import {
-  FIELD_TOOLS,
+  isOwnFieldTool,
   KIND_OF_TOOL,
   namePrefix,
   nextChoiceId,
   nextName,
+  PLUGIN_FIELD_TOOLS,
   type FieldKindName,
   type FieldTool,
+  type PluginFieldTool,
 } from './fieldModel';
 import { fieldsChanged } from './formStore';
+import { installOwnFieldTools, placeOwnAtCentre } from './ownTools';
 import { copyFieldName } from '../annotate/duplicateModel';
 
 const PREFIX_KEYS = {
@@ -124,7 +127,7 @@ function share(docId: string, id: string, anchorId: string): void {
 
 /** What a field tool commits, with our name and (radio buttons) id. */
 export function adaptField(
-  tool: FieldTool,
+  tool: PluginFieldTool,
   docId: string,
   anno: PdfWidgetAnnoObject,
 ): PdfWidgetAnnoObject {
@@ -197,7 +200,10 @@ export function installFieldTools(registry: PluginRegistry): () => void {
   } catch {
     return () => undefined;
   }
-  for (const id of FIELD_TOOLS) {
+  // Button and Image (M16-09): built on the Text Field tool before it is rewrapped here.
+  const textBase = cap.getTool('formTextField') as AnnotationTool | undefined;
+  if (textBase) installOwnFieldTools(cap, textBase);
+  for (const id of PLUGIN_FIELD_TOOLS) {
     const base = cap.getTool(id) as AnnotationTool | undefined;
     const handler = base?.pointerHandler;
     if (!base || !handler) continue;
@@ -250,6 +256,10 @@ export function placeFieldAtCentre(docId: string, pageIndex: number, tool: Field
     | (AnnotationTool & { clickBehavior?: { defaultSize?: { width: number; height: number } } })
     | undefined;
   if (!cap || !page || !base) return;
+  if (isOwnFieldTool(tool)) {
+    placeOwnAtCentre(docId, pageIndex, tool, page.size);
+    return;
+  }
   const size = base.clickBehavior?.defaultSize ?? { width: 150, height: 24 };
   const draft = {
     ...base.defaults,

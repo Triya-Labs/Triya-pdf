@@ -15,6 +15,7 @@ import {
   saveProfile,
 } from '../features/settings/profile/profileStore';
 import { annotationCapability, annotationState } from '../features/annotate/selection';
+import { ownFieldsOf } from '../features/forms/ownFacts';
 import { capability, hostStore, renderEngine } from '../features/view/host';
 import { diagnostics } from '../app/diagnostics';
 import { ensurePage, rtts, snapStore } from '../features/measure/snapping';
@@ -104,6 +105,8 @@ export function registerAnnotateProbe(hook: TestHook): void {
     },
     selected: (docId: string) =>
       annotationCapability()?.forDocument(docId).getSelectedAnnotationIds() ?? [],
+    /** Button, Image and Signature fields as the Work worker reads them now (M16-09). */
+    ownFields: (docId: string) => ownFieldsOf(docId),
     select: (docId: string, page: number, id: string) => {
       annotationCapability()?.forDocument(docId).selectAnnotation(page, id);
     },

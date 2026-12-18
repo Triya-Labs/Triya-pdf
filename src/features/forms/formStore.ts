@@ -8,7 +8,9 @@ import { documentStore } from '../../app/store/documentStore';
 import type { FormFacts, TabOrder } from '../../model/formFacts';
 import { trackEdit } from '../save/pendingEdits';
 import { hostStore, renderEngine, workClient } from '../view/host';
+import { resetsField } from '../../model/formFields/actions';
 import { fieldKey, resetCalls } from './fields';
+import { dropOwnFields } from './ownFacts';
 
 /**
  * Form design this session (M6-14) that the Work worker's facts (read from
@@ -34,8 +36,16 @@ interface FormState {
   design: Record<string, DesignState>;
   /** The document whose Reset Form confirmation is open. */
   confirmReset: string | null;
+  /** A button's Reset of some fields (M16-09): the fields it names; null: every field. */
+  resetOnly: ResetOnly | null;
   /** A Reset Form in progress: pages done / total. */
   resetting: { docId: string; done: number; total: number } | null;
+}
+
+/** A Reset of some fields (a button made elsewhere): the names it lists, or all but those. */
+export interface ResetOnly {
+  fields: string[];
+  exclude: boolean;
 }
 
 export const formStore = createStore<FormState>()(() => ({
@@ -43,6 +53,7 @@ export const formStore = createStore<FormState>()(() => ({
   highlight: true,
   design: {},
   confirmReset: null,
+  resetOnly: null,
   resetting: null,
 }));
 
@@ -61,6 +72,7 @@ function docObject(docId: string) {
 /** Pages changed (M4-09): widgets are cached by page index. */
 export function dropFormCaches(docId: string): void {
   facts.delete(docId);
+  dropOwnFields(docId);
   for (const k of [...widgets.keys()]) if (k.startsWith(`${docId}|`)) widgets.delete(k);
   formStore.setState((s) => ({ version: { ...s.version, [docId]: (s.version[docId] ?? 0) + 1 } }));
 }
@@ -88,6 +100,8 @@ export function fieldsChanged(docId: string, pageIndex?: number): void {
     updateDesign(docId, (d) => ({ pages: [...d.pages, pageIndex] }));
   const meta = documentStore.getState().docs[docId]?.meta;
   if (meta && !meta.formType) documentStore.getState().setFormType(docId, ACRO_FORM);
+  // Button, Image and Signature fields are read again too (M16-09).
+  dropOwnFields(docId);
   bump(docId);
 }
 
@@ -173,12 +187,13 @@ export async function fill(
   }
 }
 
-export function askReset(docId: string): void {
-  formStore.setState({ confirmReset: docId });
+/** Asks before a Reset Form: of every field, or of the fields a button names (M16-09). */
+export function askReset(docId: string, only: ResetOnly | null = null): void {
+  formStore.setState({ confirmReset: docId, resetOnly: only });
 }
 
 export function cancelReset(): void {
-  formStore.setState({ confirmReset: null });
+  formStore.setState({ confirmReset: null, resetOnly: null });
 }
 
 /**
@@ -186,8 +201,8 @@ export function cancelReset(): void {
  * selected), read-only fields left alone. Page by page with progress; the
  * signal stops it between pages (rule 2).
  */
-export async function resetForm(docId: string): Promise<void> {
-  formStore.setState({ confirmReset: null });
+export async function resetForm(docId: string, only: ResetOnly | null = null): Promise<void> {
+  formStore.setState({ confirmReset: null, resetOnly: null });
   running?.abort();
   const controller = new AbortController();
   running = controller;
@@ -204,6 +219,7 @@ export async function resetForm(docId: string): Promise<void> {
       // Radio buttons: the default one first on, so no other call turns the group off after.
       for (const w of list) {
         if (w.field.flag & 1) continue; // read-only (PDF_FORM_FIELD_FLAG.READONLY)
+        if (only && !resetsField(only, w.field.name)) continue;
         const staged = design.defaults[w.field.name];
         const dv = staged !== undefined ? staged : (f.defaults[Number(fieldKey(w))] ?? null);
         for (const value of resetCalls(w, dv)) {

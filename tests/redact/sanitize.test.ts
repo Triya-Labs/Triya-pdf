@@ -3,7 +3,7 @@
 // and bookmarks (at any level) pointing into a redacted rectangle.
 import { describe, expect, it } from 'vitest';
 import { buildPdf } from '../../e2e/fixtures/generate';
-import { isDict, PdfRef, type PdfDict } from '../../src/model/pdf/objects';
+import { isDict, PdfRef, type PdfDict, type PdfValue } from '../../src/model/pdf/objects';
 import { PdfReader } from '../../src/model/pdf/reader';
 import { sanitize } from '../../src/workers/work/redact/sanitize';
 
@@ -67,5 +67,38 @@ describe('sanitize', () => {
     expect(new TextDecoder('latin1').decode(bytes.subarray(0, src.length))).toBe(
       new TextDecoder('latin1').decode(src),
     );
+  });
+});
+
+// M16-09 (S37 finding): a widget's /AA and a script /A survive nowhere, on the
+// page (by reference or inline) or on a parent field; other actions stay.
+describe('sanitize field scripts', () => {
+  it('strips every widget and field script, keeps a Print button', async () => {
+    // 1 catalog, 2 pages, 3 page, 4 contents, 5 parent field, 6 kid widget,
+    // 7 button with script /A, 8 print button, 9 script action, 10 named print action
+    const src = buildPdf([
+      '<< /Type /Catalog /Pages 2 0 R /AcroForm << /Fields [5 0 R 7 0 R 8 0 R] >> >>',
+      '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+      '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Contents 4 0 R /Thumb 4 0 R /Annots [6 0 R 7 0 R 8 0 R << /Type /Annot /Subtype /Link /Rect [0 0 10 10] /A << /S /JavaScript /JS (x) >> >>] >>',
+      { dict: '<< >>', stream: '' },
+      '<< /FT /Tx /T (date) /Kids [6 0 R] /AA << /F << /S /JavaScript /JS (AFDate_FormatEx("yyyy-mm-dd");) >> >> >>',
+      '<< /Type /Annot /Subtype /Widget /Parent 5 0 R /Rect [10 10 90 30] /P 3 0 R /AA << /U << /S /JavaScript /JS (y) >> >> >>',
+      '<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (b) /Rect [10 40 90 60] /P 3 0 R /A 9 0 R >>',
+      '<< /Type /Annot /Subtype /Widget /FT /Btn /Ff 65536 /T (p) /Rect [10 70 90 90] /P 3 0 R /A 10 0 R >>',
+      '<< /S /URI /URI (https://example.com/) /Next << /S /JavaScript /JS (z) >> >>',
+      '<< /S /Named /N /Print >>',
+    ]);
+    const { bytes, report } = await sanitize(src, new Map(), new Set());
+    const r = await PdfReader.open(bytes);
+    const dict = async (n: number) => (await r.get(n)) as PdfDict;
+    expect((await dict(5)).has('AA')).toBe(false);
+    expect((await dict(6)).has('AA')).toBe(false);
+    expect((await dict(7)).has('A')).toBe(false);
+    expect((await dict(8)).get('A')).toEqual(new PdfRef(10));
+    const [page] = await r.pages();
+    expect(page?.dict.has('Thumb')).toBe(false);
+    const annots = (await r.resolve(page?.dict.get('Annots'))) as PdfValue[];
+    expect(isDict(annots[3]) && annots[3].has('A')).toBe(false);
+    expect(report.removed).toEqual(expect.arrayContaining(['/Annot/AA', '/Annot/A/JavaScript']));
   });
 });

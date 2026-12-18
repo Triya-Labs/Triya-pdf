@@ -1555,7 +1555,7 @@
     },
     "creating-fields": {
       "title": "Creating form fields",
-      "summary": "Add text fields, check boxes, radio buttons, list boxes and dropdowns to any PDF.",
+      "summary": "Add text fields, check boxes, radio buttons, list boxes, dropdowns, buttons and image fields to any PDF.",
       "body": [
         {
           "shot": "creating-fields-1",
@@ -1576,7 +1576,9 @@
           "list": [
             "Radio buttons drawn one after another form one group: only one of them can be on.",
             "For a list box or dropdown, add its items in the Properties pane.",
-            "{{app}} never adds scripts to a form."
+            "A button's <b>On click</b> can reset the form, go to a page, open a web link or print. Choose it in the Properties pane.",
+            "Click an image field to put a PNG or JPG picture in it. Right-click it for <b>Clear Image</b>.",
+            "{{app}} never runs a form's scripts."
           ]
         }
       ]

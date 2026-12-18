@@ -14,7 +14,11 @@
 // - Form fields (the design tools) take the next free name; a radio button's
 //   copy joins its group as a new choice.
 // - Links keep their target.
+// - Buttons and Image fields (M16-09) are copied by the Work worker's field
+//   writer, a step of their own (the plugin can't make them). Signature fields
+//   are left out until M16-10.
 import {
+  PDF_FORM_FIELD_TYPE,
   PdfAnnotationSubtype,
   uuidV4,
   type PdfAnnotationObject,
@@ -27,18 +31,25 @@ import { msg, type MessageKey } from '../../i18n';
 import { BLANK_STAMP_PDF } from '../../model/measureCurve';
 import { metaOf } from '../../model/measureMarkup';
 import { fieldCopy, fieldCopyNames } from '../forms/fieldTools';
+import { isOwnWidget } from '../forms/fields';
+import { duplicateOwnFields } from '../forms/ownFields';
 import { placeLikeOriginal } from '../layers/markupLayerStore';
 import { countsOf, nextCountNumber } from '../measure/countGroups';
 import { withFileMeta } from '../measure/measurements';
 import { renderEngine } from '../view/host';
 import { pageSizeOf, turnsOf } from '../view/pagePoint';
-import { DUPLICATE_STEP, duplicateOffset } from './duplicateModel';
+import { copyFieldName, DUPLICATE_STEP, duplicateOffset } from './duplicateModel';
 import { joinStep } from './historyJoin';
 import { annotationCapability, annotationState } from './selection';
 import { boundsOf } from './transfer/copyPaste';
 
 const isWidget = (a: PdfAnnotationObject): a is PdfWidgetAnnoObject =>
   a.type === PdfAnnotationSubtype.WIDGET;
+
+/** A Button, Image or Signature field: made by the field writer, not the plugin. */
+const isOwn = (a: PdfAnnotationObject): a is PdfWidgetAnnoObject => isWidget(a) && isOwnWidget(a);
+const isSignature = (a: PdfAnnotationObject): boolean =>
+  isOwn(a) && a.field.type === PDF_FORM_FIELD_TYPE.SIGNATURE;
 
 /** What Duplicate copies: the selected annotations (never a pop-up or a reply on its own). */
 export function duplicateTargets(docId: string): PdfAnnotationObject[] {
@@ -48,7 +59,7 @@ export function duplicateTargets(docId: string): PdfAnnotationObject[] {
     .map((uid) => st.byUid[uid]?.object)
     .filter(
       (o): o is PdfAnnotationObject =>
-        !!o && o.type !== PdfAnnotationSubtype.POPUP && !o.inReplyToId,
+        !!o && o.type !== PdfAnnotationSubtype.POPUP && !o.inReplyToId && !isSignature(o),
     );
 }
 
@@ -125,38 +136,56 @@ export async function duplicateSelected(docId: string): Promise<string[]> {
     targets.map((x) => x.a),
   );
   const names = targets.some((x) => isWidget(x.a)) ? fieldCopyNames(docId) : null;
+  // Buttons and Image fields: the field writer's copies, after the plugin's.
+  const own = targets
+    .map((x) => x.a)
+    .filter(isOwn)
+    .map((a) => {
+      const { dx, dy } = moves.get(a.pageIndex) ?? { dx: DUPLICATE_STEP, dy: DUPLICATE_STEP };
+      const name = copyFieldName(a.field.name, names?.names ?? new Set<string>());
+      names?.names.add(name);
+      return {
+        id: a.id,
+        page: a.pageIndex,
+        name,
+        rect: { origin: { x: a.rect.origin.x + dx, y: a.rect.origin.y + dy }, size: a.rect.size },
+      };
+    });
   const counts = targets.some((x) => metaOf(withFileMeta(docId, x.a))?.tool === 'count')
     ? countsOf(docId)
     : [];
   const nextIn = new Map<string, number>();
   const now = new Date();
-  const copies = targets.map(({ a: original, ctx }) => {
-    const a = withFileMeta(docId, original);
-    const { dx, dy } = moves.get(a.pageIndex) ?? { dx: DUPLICATE_STEP, dy: DUPLICATE_STEP };
-    const rect: Rect = {
-      origin: { x: a.rect.origin.x + dx, y: a.rect.origin.y + dy },
-      size: a.rect.size,
-    };
-    // The plugin's own move: vertices, ink, callout lines and turned boxes follow the rect.
-    const moved = cap.transformAnnotation(a, { type: 'move', changes: { rect } });
-    let copy = {
-      ...a,
-      ...moved,
-      id: uuidV4(),
-      created: now,
-      modified: now,
-    } as PdfAnnotationObject;
-    const meta = metaOf(copy);
-    if (meta?.tool === 'count') {
-      // A Count joins its group with the next number (Q11, Q14).
-      const group = meta.group ?? '';
-      const n = nextIn.get(group) ?? nextCountNumber(docId, group, counts);
-      nextIn.set(group, n + 1);
-      copy = { ...copy, measure: { ...meta, n } } as unknown as PdfAnnotationObject;
-    }
-    if (isWidget(original) && names) copy = fieldCopy(original, copy as PdfWidgetAnnoObject, names);
-    return { copy, ctx, from: original.id };
-  });
+  const copies = targets
+    .filter((x) => !isOwn(x.a))
+    .map(({ a: original, ctx }) => {
+      const a = withFileMeta(docId, original);
+      const { dx, dy } = moves.get(a.pageIndex) ?? { dx: DUPLICATE_STEP, dy: DUPLICATE_STEP };
+      const rect: Rect = {
+        origin: { x: a.rect.origin.x + dx, y: a.rect.origin.y + dy },
+        size: a.rect.size,
+      };
+      // The plugin's own move: vertices, ink, callout lines and turned boxes follow the rect.
+      const moved = cap.transformAnnotation(a, { type: 'move', changes: { rect } });
+      let copy = {
+        ...a,
+        ...moved,
+        id: uuidV4(),
+        created: now,
+        modified: now,
+      } as PdfAnnotationObject;
+      const meta = metaOf(copy);
+      if (meta?.tool === 'count') {
+        // A Count joins its group with the next number (Q11, Q14).
+        const group = meta.group ?? '';
+        const n = nextIn.get(group) ?? nextCountNumber(docId, group, counts);
+        nextIn.set(group, n + 1);
+        copy = { ...copy, measure: { ...meta, n } } as unknown as PdfAnnotationObject;
+      }
+      if (isWidget(original) && names)
+        copy = fieldCopy(original, copy as PdfWidgetAnnoObject, names);
+      return { copy, ctx, from: original.id };
+    });
   copies.forEach(({ copy, ctx, from }, i) => {
     placeLikeOriginal(docId, copy.id, from);
     const create = (): void => {
@@ -166,6 +195,9 @@ export async function duplicateSelected(docId: string): Promise<string[]> {
     else joinStep(create);
   });
   const ids = copies.map((c) => c.copy.id);
-  scope.setSelection(ids);
-  return ids;
+  if (own.length === 0) {
+    scope.setSelection(ids);
+    return ids;
+  }
+  return [...ids, ...(await duplicateOwnFields(docId, own, ids))];
 }

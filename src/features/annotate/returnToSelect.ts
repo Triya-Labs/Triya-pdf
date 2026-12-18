@@ -25,6 +25,8 @@ const NOT_ONE_SHOT: ReadonlySet<string> = new Set([
   'formRadioButton',
   'formListbox',
   'formCombobox',
+  'formButton',
+  'formImage',
 ]);
 
 /** Whether `tool` makes markups and so goes back to Select after one, with the setting on. */

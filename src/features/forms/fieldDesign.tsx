@@ -2,6 +2,8 @@
 // tool on, each widget is a box with its field name, which the annotation
 // plugin selects, moves and resizes (Field Properties then edits it). In the
 // other tools a widget has no box here: the form layer fills it (M2-14).
+// Buttons, image and signature fields show their own appearance in the box
+// (M16-09): page tiles don't draw form fields.
 // Drawing a new field previews as a dashed box. Colours are tokens (rule 11).
 import {
   PdfAnnotationSubtype,
@@ -17,8 +19,16 @@ const isWidget = (a: PdfAnnotationObject): a is PdfWidgetAnnoObject =>
 export const FIELD_RENDERER = createRenderer<PdfWidgetAnnoObject, unknown>({
   id: 'formFieldDesign',
   matches: isWidget,
-  render: ({ currentObject, isSelected, onClick }) => (
-    <FieldBox widget={currentObject} isSelected={isSelected} onClick={onClick} />
+  render: ({ annotation, currentObject, isSelected, onClick, documentId, pageIndex, scale }) => (
+    <FieldBox
+      widget={currentObject}
+      committed={annotation.object}
+      isSelected={isSelected}
+      onClick={onClick}
+      documentId={documentId}
+      pageIndex={pageIndex}
+      scale={scale}
+    />
   ),
   matchesPreview: (p) => p.type === PdfAnnotationSubtype.WIDGET,
   renderPreview: ({ bounds, scale }) => (

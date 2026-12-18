@@ -14,6 +14,7 @@ import {
 } from '@embedpdf/models';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useStore } from 'zustand';
 import { documentStore, useDocuments } from '../../app/store/documentStore';
 import { metaCan } from '../../app/store/capabilities';
 import { msg, type MessageKey } from '../../i18n';
@@ -51,8 +52,10 @@ import {
   withFlag,
   type FieldFlag,
 } from './fieldModel';
-import { tabOrder } from './fields';
+import { isOwnWidget, tabOrder } from './fields';
 import { formFactsOf, useForms } from './formStore';
+import { ownFactsStore } from './ownFacts';
+import { OwnFieldProperties } from './OwnFieldProperties';
 
 /** A check box's on-state when the widget has none (PDF 32000-1 §12.7.4.2.3). */
 const CHECKBOX_ON = 'Yes'; // i18n-ignore: a PDF name, not text
@@ -100,7 +103,17 @@ export function FieldDesignProperties({
 }) {
   const { t } = useTranslation();
   const widgets = sel.filter(isWidget);
-  const one = widgets.length === 1 && sel.length === 1 ? widgets[0] : undefined;
+  // A Button or Image field being changed: shown while the page reloads.
+  const held = useStore(ownFactsStore, (s) => (s.held?.docId === docId ? s.held.widget : null));
+  const one =
+    widgets.length === 1 && sel.length === 1
+      ? widgets[0]
+      : sel.length === 0 && held
+        ? held
+        : undefined;
+  // Buttons, Image and Signature fields (M16-09): written by the Work worker.
+  if (one && isOwnWidget(one))
+    return <OwnFieldProperties key={one.id} docId={docId} widget={one} />;
   if (one) return <FieldProperties key={one.id} docId={docId} widget={one} />;
   if (sel.length > 0) return <p className="prop-empty">{t('forms.props.mixed')}</p>;
   return <TabOrderPanel docId={docId} />;

@@ -51,11 +51,19 @@ describe('ribbon layout from the command table (§8, ADR-001 B6, M1-Q2)', () => 
       expect(shown).toContain(id);
     expect(shown).toContain('comment.exportCrs'); // M3-19
     expect(shown).toContain('comment.exportAnnotations'); // M4-08
-    // Form (M6-14): tools, the five field types, Highlight Fields, Reset Form.
+    // Form (M6-14): tools, the field types (Button and Image since M16-09), Highlight Fields, Reset Form.
     const form = m1.tabs.find((t) => t.tab === 'form');
     expect(form?.groups.map((g) => g.commands.map((c) => c.id))).toEqual([
       ['form.selectFields', 'home.hand', 'home.selectText'],
-      ['form.textField', 'form.checkBox', 'form.radioButton', 'form.listBox', 'form.dropdown'],
+      [
+        'form.textField',
+        'form.checkBox',
+        'form.radioButton',
+        'form.listBox',
+        'form.dropdown',
+        'form.button',
+        'form.image',
+      ],
       ['form.highlightFields'],
       ['home.resetForm'],
     ]);

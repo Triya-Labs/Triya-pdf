@@ -8,7 +8,8 @@ import { useTranslation } from 'react-i18next';
 import type { PagePoint } from '../../app/commands/dispatch';
 import { isEditable } from '../../app/keys/useShortcuts';
 import { msg, type MessageKey } from '../../i18n';
-import { ContextMenu } from '../../ui/components';
+import { ContextMenu, type ContextMenuEntry } from '../../ui/components';
+import { setMenuField } from '../forms/ownFields';
 import { TextEditMenu } from '../annotate/TextEditMenu';
 import { textMenuFromEvent } from '../annotate/textMenu';
 import { selectedTextMenu, snippetOf } from '../select/selectedText';
@@ -26,13 +27,26 @@ import {
 } from './documentMenus';
 import { pagePointAt, viewOf } from './pagePoint';
 
-type MenuKind = 'comment' | 'page' | 'text';
+type MenuKind = 'comment' | 'page' | 'text' | 'field';
 
 const MENU_LABEL = {
   comment: msg('contextMenu.comment'),
   page: msg('contextMenu.page'),
   text: msg('contextMenu.text'),
+  field: msg('contextMenu.field'),
 } as const satisfies Record<MenuKind, MessageKey>;
+
+/** An Image field's menu (M16-09). */
+const FIELD_MENU: readonly ContextMenuEntry[] = [
+  { kind: 'command', id: 'form.chooseImage' },
+  { kind: 'command', id: 'form.clearImage' },
+];
+
+/** The Image field a right click (or the keys, from the focused field) is on. */
+function imageFieldOf(e: MouseEvent<HTMLDivElement>): string | null {
+  const from = e.nativeEvent.isTrusted ? (e.target as Element | null) : document.activeElement;
+  return from?.closest<HTMLElement>('[data-own-kind="image"]')?.dataset['ownField'] ?? null;
+}
 
 /** A keyboard open can be followed by the browser's own `contextmenu`: ignored this long. */
 const KEYBOARD_ECHO_MS = 500;
@@ -104,6 +118,13 @@ export function DocumentMenu({
     }
     // A text comment being edited: the text menu (M7-05, B10).
     if (textMenuFromEvent(e.nativeEvent)) return;
+    // An Image field: its own menu (M16-09).
+    const field = imageFieldOf(e);
+    setMenuField(documentId, field);
+    if (field) {
+      setTarget({ kind: 'field', at: pagePointAt(documentId, e.clientX, e.clientY) });
+      return;
+    }
     // A form field keeps the browser's menu (cut/copy/paste text).
     if (isEditable(e.target as Element)) {
       e.stopPropagation();
@@ -156,11 +177,13 @@ export function DocumentMenu({
         entries={
           target.kind === 'text'
             ? selectedTextMenu(snippet)
-            : target.kind === 'comment'
-              ? commentMenu(documentId)
-              : onImage
-                ? [...IMAGE_ITEMS, ...PAGE_MENU]
-                : PAGE_MENU
+            : target.kind === 'field'
+              ? FIELD_MENU
+              : target.kind === 'comment'
+                ? commentMenu(documentId)
+                : onImage
+                  ? [...IMAGE_ITEMS, ...PAGE_MENU]
+                  : PAGE_MENU
         }
         {...(target.at ? { args: { at: target.at } } : {})}
         onCloseAutoFocus={onCloseAutoFocus}

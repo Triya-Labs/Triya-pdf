@@ -18,7 +18,7 @@ import { FPDF_NO_INCREMENTAL, saveWithFlags } from '../../render/save/writer';
 import type { JobSlice } from '../scheduler';
 import { overlaps, type Rect } from './geometry';
 import { emptyRecut, recutPaths, type RecutReport } from './pathRecut';
-import { sanitize, type SanitizeReport } from './sanitize';
+import { hasScript, sanitize, type SanitizeReport } from './sanitize';
 import { Verifier, wordsToSearch, type Leak } from './verify';
 
 const REDACT = 28; // FPDF_ANNOT_REDACT
@@ -257,7 +257,32 @@ export async function structureLeaks(bytes: Uint8Array, password?: string): Prom
   if (isDict(open) && nameOf(open.get('S')) === 'JavaScript') return true;
   const names = await r.resolve(root.get('Names'));
   if (isDict(names) && (names.has('JavaScript') || names.has('EmbeddedFiles'))) return true;
-  for (const { dict } of await r.pages())
+  for (const { dict } of await r.pages()) {
     if (dict.has('Thumb') || dict.has('PieceInfo')) return true;
+    // No annotation keeps a script (M16-09).
+    const annots = await r.resolve(dict.get('Annots'));
+    for (const a of Array.isArray(annots) ? annots : []) {
+      const d = await r.resolve(a);
+      if (isDict(d) && (d.has('AA') || (await hasScript(r, d.get('A'))))) return true;
+    }
+  }
+  // Nor does a form field (a parent's /AA holds the field's scripts).
+  const acro = await r.resolve(root.get('AcroForm'));
+  const fields = isDict(acro) ? await r.resolve(acro.get('Fields')) : undefined;
+  const queue = Array.isArray(fields) ? [...fields] : [];
+  const seen = new Set<number>();
+  while (queue.length > 0 && seen.size < MAX_FIELDS_CHECKED) {
+    const v = queue.pop();
+    if (!(v instanceof PdfRef) || seen.has(v.num)) continue;
+    seen.add(v.num);
+    const d = await r.get(v);
+    if (!isDict(d)) continue;
+    if (d.has('AA') || (await hasScript(r, d.get('A')))) return true;
+    const kids = await r.resolve(d.get('Kids'));
+    if (Array.isArray(kids)) queue.push(...kids);
+  }
   return false;
 }
+
+/** The most form fields the leak check reads (a sane bound on a malformed tree). */
+const MAX_FIELDS_CHECKED = 200_000;
