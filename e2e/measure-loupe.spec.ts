@@ -46,7 +46,11 @@ async function pick(page: Page, name: string): Promise<void> {
   }
 }
 
-/** Moves near the rectangle's corner (400, 450) until the pointer snaps to it. */
+/**
+ * Moves near the rectangle's corner (400, 450) until the pointer snaps to it.
+ * No marker yet (the snap index still building on a slow machine) is a retry:
+ * a throw would end the poll at the first try.
+ */
 async function hoverCorner(page: Page): Promise<void> {
   const a = await at(page, 403, 447);
   await expect
@@ -54,7 +58,10 @@ async function hoverCorner(page: Page): Promise<void> {
       async () => {
         await page.mouse.move(a.x - 12, a.y - 9);
         await page.mouse.move(a.x, a.y, { steps: 3 });
-        return page.getByTestId('measure-loupe-marker').getAttribute('data-kind', { timeout: 500 });
+        return page
+          .getByTestId('measure-loupe-marker')
+          .getAttribute('data-kind', { timeout: 500 })
+          .catch(() => null);
       },
       { timeout: 20_000 },
     )
