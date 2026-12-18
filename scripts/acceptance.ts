@@ -330,10 +330,11 @@ export function evaluate(rows: readonly PerfRow[], factor = 1): TargetResult[] {
       num(m, 'pages-delete-1000-ms'),
       'perf/pages.spec.ts',
     ),
+    // Combine Files replaced Merge Files in M15-09 (D-84): 20 files of 100 pages.
     reported(
-      'Merge 10 files of 200 pages',
-      'merge-10x200-ms',
-      num(m, 'merge-10x200-ms'),
+      'Combine 20 files of 100 pages',
+      'combine-20x100-ms',
+      num(m, 'combine-20x100-ms'),
       'perf/pages.spec.ts',
     ),
     reported(

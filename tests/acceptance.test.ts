@@ -39,7 +39,7 @@ const GOOD: PerfRow[] = [
   }),
   row('perf/tables-review.spec.ts', 'review'),
   row('perf/pages.spec.ts', 'delete', { 'pages-delete-1000-ms': '2100' }),
-  row('perf/pages.spec.ts', 'merge', { 'merge-10x200-ms': '3300' }),
+  row('perf/pages.spec.ts', 'combine', { 'combine-20x100-ms': '3300' }),
   row('perf/comment-transfer.spec.ts', 'import', { 'transfer-import-1000-ms': '5200' }),
   row('perf/redact.spec.ts', 'redact', { 'm4-redact': JSON.stringify({ ms: 9000 }) }),
   row('perf/annotation-export.spec.ts', 'annotation export'),
@@ -136,9 +136,9 @@ describe('M1 … M4 acceptance table (M1-28, M2-19, M3-20, M4-22)', () => {
     const byArea = (rows: PerfRow[]) => new Map(evaluate(rows).map((r) => [r.area, r.verdict]));
     const m4 = (a: string) => a.startsWith('UI responsiveness during M4');
     expect([...byArea(noImages)].find(([a]) => m4(a))?.[1]).toBe('not measured');
-    const failedMerge = GOOD.map((r) => (r.title === 'merge' ? { ...r, status: 'failed' } : r));
-    expect(byArea(failedMerge).get('Merge 10 files of 200 pages')).toBe('missed');
-    expect([...byArea(failedMerge)].find(([a]) => m4(a))?.[1]).toBe('missed');
+    const failedCombine = GOOD.map((r) => (r.title === 'combine' ? { ...r, status: 'failed' } : r));
+    expect(byArea(failedCombine).get('Combine 20 files of 100 pages')).toBe('missed');
+    expect([...byArea(failedCombine)].find(([a]) => m4(a))?.[1]).toBe('missed');
     const noM4Offline = GOOD.filter((r) => !r.title.startsWith('M4 '));
     expect(byArea(noM4Offline).get('Offline proof (M4)')).toBe('not measured');
     // The M4 offline runs are not counted as the M1 proof.

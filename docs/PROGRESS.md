@@ -105,7 +105,9 @@ interop is in the M6 pack (CHECKLIST §M6 R1–R4). Rev 0 (M0–M4) is complete 
   - Actions on Node 24: checkout@v7, setup-node@v7, cache@v6, upload-artifact@v7,
     download-artifact@v8; no dependency cache in the deploy job.
   - Failures on `main`: `annotation-export.spec.ts` expected JSON version 2 since M15-15 made
-    it 3 (red on every full run since 2026-11-30); a bookmark clicked right after a page
+    it 3 (red on every full run since 2026-11-30); the acceptance table still read the
+    merge timing (`merge-10x200-ms`) that M15-09 renamed `combine-20x100-ms`, so its row was
+    "not measured" and the table failed on every full run since 2026-11-30; a bookmark clicked right after a page
     delete followed the outline read before the delete (it led to the page that took the
     deleted one's place): it now waits for the outline to be read again (`currentOutline`,
     `followBookmarkAt`); tests that acted before the app was ready on slow runners:
