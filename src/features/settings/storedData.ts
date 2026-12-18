@@ -17,6 +17,7 @@ import { THIN_LINES_STORAGE_KEY } from '../view/thinLines';
 import { MOUSE_STORAGE_KEY } from '../view/mouseSettings';
 import { COMPARE_TIPS_STORAGE_KEY } from '../compare/tips/tipsKey';
 import { AUTO_LAYERS_STORAGE_KEY } from '../layers/layerSettings';
+import { PRINT_OPTIONS_STORAGE_KEY } from '../print/printKeys';
 import { DB_NAME } from '../../storage/idb';
 import { RECOVERY_DIR } from '../../storage/recoveryTypes';
 
@@ -266,6 +267,14 @@ export const LOCAL_DATA: readonly LocalDataItem[] = [
     location: AUTO_LAYERS_STORAGE_KEY,
     store: AUTO_LAYERS_STORAGE_KEY,
     what: msg('privacy.data.autoLayers'),
+    cleared: true,
+  },
+  {
+    // The Print dialog's choices used last (M16-08, D-97): size, paper, margins and output.
+    kind: 'localStorage',
+    location: PRINT_OPTIONS_STORAGE_KEY,
+    store: PRINT_OPTIONS_STORAGE_KEY,
+    what: msg('privacy.data.printOptions'),
     cleared: true,
   },
   {

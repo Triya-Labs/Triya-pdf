@@ -45,7 +45,6 @@ import { registerBookmarkCommands } from '../features/bookmarks/commands';
 import { BookmarkPropertiesDialog } from '../features/bookmarks/BookmarkPropertiesDialog';
 import { FileDialogs } from '../features/pages/FileDialogs';
 import { PrintDialog } from '../features/print/PrintDialog';
-import { PrintReadyDialog } from '../features/print/PrintReadyDialog';
 import { ExportOverlayDialog } from '../features/compare/overlay/ExportOverlayDialog';
 import { RegisterDialog } from '../features/compare/register/RegisterDialog';
 import { SavePresetDialog } from '../features/compare/presets/SavePresetDialog';
@@ -282,7 +281,6 @@ export function App() {
         <SecurityInfoDialog />
         <ResetFormDialog />
         <PrintDialog />
-        <PrintReadyDialog />
         <ExportOverlayDialog />
         <RegisterDialog />
         <SavePresetDialog />

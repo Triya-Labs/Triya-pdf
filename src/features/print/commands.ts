@@ -1,9 +1,9 @@
 // File → Print, the Quick Access Print button and Ctrl+P (M2-15, D-25):
-// open the print dialog; File → Export Print-Ready PDF opens its dialog (M2-16).
-// Disabled when the document forbids printing (rule 9).
+// open the Print dialog. File → Export Print-Ready PDF (M2-16) opens the same
+// dialog set to Match page size and actual size, Save as PDF first (M16-08,
+// D-97). Disabled when the document forbids printing (rule 9).
 import { registerCommand } from '../../app/commands/dispatch';
 import { documentStore, selectActive } from '../../app/store/documentStore';
-import { openExport } from './exportPrintReady';
 import { openPrint } from './printStore';
 
 export function registerPrintCommands(): () => void {
@@ -24,7 +24,7 @@ export function registerPrintCommands(): () => void {
       requires: 'print',
       run: () => {
         const active = selectActive(documentStore.getState());
-        if (active) openExport(active.meta.id);
+        if (active) openPrint(active.meta.id, 'save');
       },
     }),
   ];

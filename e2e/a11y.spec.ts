@@ -246,6 +246,8 @@ for (const [variant, url] of [
       expect(await run(id)).toBe(true);
       const dialog = page.getByRole('dialog');
       await expect(dialog).toBeVisible();
+      // The Print dialog with its sheet preview drawn (M16-08).
+      if (id.startsWith('file.')) await expect(dialog.locator('[data-sheet="0"]')).toBeVisible();
       await axe(page, `dialog ${id}`);
       await page.keyboard.press('Escape');
       await expect(dialog).toHaveCount(0);

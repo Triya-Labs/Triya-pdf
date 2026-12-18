@@ -1,8 +1,9 @@
-// Print rasters in the Work worker (D-25, §7.13, M2-15, ADR-013 decision 5):
+// Page rasters as printed, in the Work worker (D-25, ADR-013 decision 5):
 // raw FPDF_RenderPageBitmap with FPDF_PRINTING (EmbedPDF renders ignore the
-// Print flag), one band of rows at a time so an A0 sheet at 300 DPI never
-// needs a whole-page bitmap. Pixels are RGBA, transferred to the caller,
-// which has them encoded in the encoder worker.
+// Print flag), one band of rows at a time. The CRS export's snapshots use it
+// (M3); printing itself draws sheets since M16-08 (printSheets.ts). PDFium's
+// FPDF_ANNOT never draws form widgets, so FPDF_FFLDraw adds them in every
+// mode (the 1.2.0 bug found by spike S37: markups on dropped every field).
 import type { WrappedPdfiumModule } from '@embedpdf/pdfium';
 import { RpcError } from '../../engine/errors';
 import type { Markups, Region } from '../../features/print/options';
@@ -72,7 +73,7 @@ function renderOnce(
   try {
     rawCall(mod, 'FPDFBitmap_FillRect', bmp, 0, 0, width, rows, WHITE);
     rawCall(mod, 'FPDF_RenderPageBitmap', bmp, page, x, y, w, h, 0, flags);
-    // Form fields are printed with the document even without markups (as Acrobat's "Document").
+    // Form fields print with the document (FPDF_ANNOT leaves widgets out).
     if (withForms && form) rawCall(mod, 'FPDF_FFLDraw', form, bmp, page, x, y, w, h, 0, flags);
     const buf = rawCall(mod, 'FPDFBitmap_GetBuffer', bmp);
     // HEAPU8 is read after the render (the heap may have grown); slice copies out.
@@ -84,15 +85,14 @@ function renderOnce(
 }
 
 /**
- * Renders one band. Markups on: the page with its printable annotations
- * (widgets included). Off: the page and its form fields only. Only: what
- * annotations add (pixels that differ from the "off" render), on white.
+ * Renders one band. Markups on: the page with its printable annotations and
+ * form fields. Off: the page and its form fields only. Only: what annotations
+ * other than fields add (pixels that differ from the "off" render), on white.
  */
 export function renderBand(mod: WrappedPdfiumModule, docPtr: number, req: BandRequest): Band {
   const page = rawCall(mod, 'FPDF_LoadPage', docPtr, req.pageIndex);
   if (!page) throw new RpcError('page-not-loaded', 'The page could not be loaded');
-  const needForms = req.markups !== 'on';
-  const info = needForms ? rawCall(mod, 'PDFiumExt_OpenFormFillInfo') : 0;
+  const info = rawCall(mod, 'PDFiumExt_OpenFormFillInfo');
   const form = info ? rawCall(mod, 'PDFiumExt_InitFormFillEnvironment', docPtr, info) : 0;
   if (form) rawCall(mod, 'FORM_OnAfterLoadPage', page, form);
   try {
@@ -114,10 +114,11 @@ export function renderBand(mod: WrappedPdfiumModule, docPtr: number, req: BandRe
     const annots = FPDF_PRINTING | FPDF_REVERSE_BYTE_ORDER | FPDF_ANNOT;
     const plain = FPDF_PRINTING | FPDF_REVERSE_BYTE_ORDER;
     let data: Uint8ClampedArray<ArrayBuffer>;
-    if (req.markups === 'on') data = renderOnce(mod, page, form, geometry, annots, false);
+    if (req.markups === 'on') data = renderOnce(mod, page, form, geometry, annots, true);
     else if (req.markups === 'off') data = renderOnce(mod, page, form, geometry, plain, true);
     else {
-      const withMarkups = renderOnce(mod, page, form, geometry, annots, false);
+      // Fields are in both renders, so only what other annotations add is kept.
+      const withMarkups = renderOnce(mod, page, form, geometry, annots, true);
       const without = renderOnce(mod, page, form, geometry, plain, true);
       data = markupsOnly(withMarkups, without);
     }

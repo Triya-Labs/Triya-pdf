@@ -1,6 +1,6 @@
-// Spike S39 (M16-04, D-97): the sheet layout, written test-first. Which page
-// lands where on which sheet is pure code; M16-08 and M16-11 move it into
-// /src with these tests. Every case is a realistic print: an A3 drawing on A4,
+// The print sheet layout (D-97; spike S39, M16-04), written test-first. Which page
+// lands where on which sheet is pure code (src/model/print/layout.ts, moved
+// there by M16-08). Every case is a realistic print: an A3 drawing on A4,
 // a contract four to a sheet, an A0 plan tiled on A4, turned and cropped pages.
 /* eslint-disable @typescript-eslint/non-nullable-type-assertion-style -- test sheets known to exist */
 import { describe, expect, it } from 'vitest';
@@ -15,7 +15,7 @@ import {
   type Rect,
   type Sheet,
   type SourcePage,
-} from './layout.ts';
+} from '../../src/model/print/layout';
 
 const A4 = PAPERS.A4;
 const A3L: SourcePage = { pageIndex: 0, width: 1190.55, height: 841.89 };

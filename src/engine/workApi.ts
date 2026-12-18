@@ -8,8 +8,9 @@ import type { CombineOptions, FieldRename } from '../model/combine';
 import type { SourceFacts } from '../workers/work/combineSources';
 import type { ImagePageSize } from '../model/imagePages';
 import type { PageVp } from '../workers/work/viewports';
-import type { Band, BandRequest } from '../workers/work/print';
-import type { FlattenOptions } from '../workers/work/flatten';
+import type { Sheet } from '../model/print/layout';
+import type { BuildTarget } from '../workers/work/printSession';
+import type { PrintWhat } from '../workers/work/printSheets';
 import type { LayerList } from '../model/ocg';
 import type { LayerStates } from '../workers/shared/layerCopy';
 import type { VectorOverlayRequest, VectorOverlayStats } from '../workers/work/vectorOverlay';
@@ -631,35 +632,58 @@ export interface WorkApi {
   /** Form facts EmbedPDF doesn't give: /Tabs per page, /DV per field (M2-14). */
   formFacts: MethodSpec<{ docId: string }, FormFacts>;
   /**
-   * Printing (M2-15): a separate copy of the current revision, with the
-   * Render worker's unsaved edits (`piece`, a narrow tail) appended. `layers`:
-   * print the drawing layers as shown (M15-03, D-80; object number → shown),
-   * never-print layers staying out; absent: the file's default layers.
+   * The Print dialog's sheets (M16-08, D-97, ADR-039 Amendment 3). Prepare:
+   * a separate copy of the current revision with the Render worker's unsaved
+   * edits (`piece`, a narrow tail) appended, the drawing layers as shown
+   * (`layers`, M15-03, D-80; absent: the file's default), `pages` flattened by
+   * Print what and kept until printRelease. Progress counts pages; rule 9:
+   * `print-denied` when the document forbids printing.
    */
-  printOpen: MethodSpec<
-    { docId: string; piece?: ArrayBuffer; layers?: Record<number, boolean> },
-    { printId: string }
-  >;
-  /** Displayed size (points, /Rotate applied) and rotation of each page. */
-  printPages: MethodSpec<
-    { printId: string; pages: number[] },
-    { width: number; height: number; rotation: number }[]
-  >;
-  /** One band of a printed page, RGBA, transferred. */
-  printBand: MethodSpec<{ printId: string } & BandRequest, Band>;
-  printClose: MethodSpec<{ printId: string }, null>;
-  /**
-   * Export Print-Ready PDF (M2-16, ADR-013 decision 6): a copy of the current
-   * revision plus `piece` (unsaved edits) with annotations and form fields
-   * flattened, rewritten in full, /AcroForm dropped. Progress counts pages;
-   * cancellable between pages. The kept copy is untouched. `layers`: as for
-   * printOpen (M15-03).
-   */
-  printReady: MethodSpec<
-    { docId: string; piece?: ArrayBuffer; layers?: Record<number, boolean> } & FlattenOptions,
-    { bytes: ArrayBuffer },
+  printPrepare: MethodSpec<
+    {
+      docId: string;
+      piece?: ArrayBuffer;
+      layers?: Record<number, boolean>;
+      what: PrintWhat;
+      pages: number[];
+    },
+    { printId: string },
     { done: number; total: number }
   >;
+  /** One sheet as it prints, fitted in `width` × `height` pixels (the dialog's preview). */
+  printPreview: MethodSpec<
+    {
+      printId: string;
+      sheet: Sheet;
+      gray: boolean;
+      label: string | null;
+      width: number;
+      height: number;
+    },
+    { bitmap: ImageBitmap }
+  >;
+  /**
+   * Every sheet as one PDF: `file` (Save as PDF, the document's security),
+   * `viewer` (the browser's viewer: no open password), or `pictures` (kept
+   * open for printBand; no bytes). Progress counts sheets.
+   */
+  printBuild: MethodSpec<
+    {
+      printId: string;
+      sheets: Sheet[];
+      gray: boolean;
+      labels?: (string | null)[];
+      target: BuildTarget;
+    },
+    { bytes: ArrayBuffer | null },
+    { done: number; total: number }
+  >;
+  /** Rows of a built sheet (Print as image), RGBA, transferred. */
+  printBand: MethodSpec<
+    { printId: string; sheet: number; scale: number; top: number; rows: number },
+    { data: Uint8ClampedArray<ArrayBuffer>; width: number; height: number }
+  >;
+  printRelease: MethodSpec<{ printId: string }, null>;
   /**
    * An attachment's content as a Blob made here (never parsed or run): the
    * main thread gets a handle, never a copy of a large file (rule 1).

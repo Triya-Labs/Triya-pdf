@@ -222,9 +222,10 @@ refuses a wrong date).
 
 ## Amendment 2 — S38: Stamps (M16-03, 2026-12-18)
 
-- **Status:** **Proposed**, waiting for the owner's check (the M16-03 owner gate before M16-13 …
-  M16-15): Part B of the M16 owner pack in Adobe Acrobat Reader, a second desktop PDF editor and
-  the Chrome or Edge viewer. M16-05 (Arrange) uses decision 6 without waiting.
+- **Status:** **Accepted** on 2026-12-18 after the owner's check (the M16-03 owner gate before
+  M16-13 … M16-15): Part B of the M16 owner pack in Adobe Acrobat Reader, a second desktop PDF
+  editor and the Chrome or Edge viewer, "Everything works well". M16-05 (Arrange) used decision 6
+  without waiting.
 - **Evidence:** [spikes/s38-stamps/RESULTS.md](../../spikes/s38-stamps/RESULTS.md), the pack
   `Synthetic PDF Corpus/stamps/interop/S38_1` … `S38_4`, the checklist
   [OWNER-CHECK.md](../../spikes/s38-stamps/OWNER-CHECK.md), and 15 tests in
