@@ -15,6 +15,10 @@
 //   (`wrangler deploy --env production`), from a version tag, after approval.
 //   Workers Builds never touches it, so a push to `main` cannot reach the
 //   release domains.
+// A third Worker, `triyapdf` (env `preview`), is the owner's preview site,
+// triyapdf.shubhampatil650.workers.dev: the newest `main` to hand-check before a
+// tag. It is its own Git-connected Worker in the dashboard (deploy command
+// `npx wrangler deploy --env preview`); nothing else deploys it.
 // See docs/deploy/release.md.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -48,6 +52,21 @@
   // "vars": { "REPORT_MAIL_FROM": "reports@example.com", "REPORT_MAIL_TO": "you@example.com" }
 
   "env": {
+    // The owner's preview of `main` (workers.dev only, no custom domain).
+    "preview": {
+      "name": "triyapdf",
+      "workers_dev": true,
+      "preview_urls": false,
+      "assets": {
+        "directory": "./dist",
+        "binding": "ASSETS",
+        "not_found_handling": "single-page-application",
+        "html_handling": "auto-trailing-slash",
+      },
+      "observability": {
+        "enabled": false,
+      },
+    },
     // The release Worker (D-28). Bindings are not inherited by an environment:
     // when error reports are switched on, repeat the D1/email/vars here too.
     "production": {

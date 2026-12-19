@@ -14,6 +14,18 @@ recent files and recovery data are kept per domain.
 with the two Custom Domains. wrangler is not a dependency (ADR-003); the workflow runs a pinned
 version with `npx`.
 
+## The owner's preview Worker `triyapdf`
+
+`triyapdf.shubhampatil650.workers.dev` shows the newest `main`, to hand-check a version before
+its tag. It is `env.preview` in `wrangler.jsonc` and its own Git-connected Worker. Set it up once
+in the Cloudflare dashboard:
+
+1. Workers & Pages → **Create** → **Import a repository** → `Triya-Labs/Triya-pdf` (install the
+   Cloudflare GitHub app on the `Triya-Labs` organization if the repository is not listed).
+2. Project name: `triyapdf`. Build command: `npm run build`. Deploy command:
+   `npx wrangler deploy --env preview`. Production branch: `main`.
+3. Save and deploy. Every later push to `main` rebuilds it.
+
 ## One-time setup
 
 Do these once, before the first tag. Steps 1–3 are in the Cloudflare dashboard, 4–5 on GitHub.
