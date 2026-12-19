@@ -31,7 +31,7 @@ describe('tools that show hidden comments again (Q5)', () => {
       'highlight',
       'textComment',
       'square',
-      'dynamicStamp',
+      'triyaStamp',
       'signatureInk',
       'attachFile',
       'measureLength',

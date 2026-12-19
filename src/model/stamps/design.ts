@@ -67,6 +67,11 @@ export interface StampDesign {
   dateFormat?: DateFormatId;
   /** How `{time}` is written (default: 24 hours). */
   timeFormat?: TimeFormat;
+  /**
+   * A review status stamp (D-23, M16-14): its title is a scheme's code and
+   * label, written to /Contents as typed (the CRS reads them so since M3-14).
+   */
+  status?: true;
 }
 
 /** A text's size in points, as the measuring callback reports it. */
@@ -412,7 +417,7 @@ export function contentsOf(d: StampDesign): string {
     if (d.date) parts.push(upper(d.date));
     if (d.time) parts.push(d.time);
   } else {
-    if (d.title) parts.push(upper(d.title));
+    if (d.title) parts.push(d.status ? d.title : upper(d.title));
     if (d.layout === 'word') {
       if (d.subtitle) parts.push(d.subtitle);
       if (d.values) parts.push(d.values);
@@ -562,6 +567,7 @@ export function designFrom(v: unknown): StampDesign | null {
   if (DATE_FORMATS.some((f) => f.id === v['dateFormat']))
     d.dateFormat = v['dateFormat'] as DateFormatId;
   if (oneOf(TIME_FORMATS, v['timeFormat'])) d.timeFormat = v['timeFormat'];
+  if (v['status'] === true && layout === 'word') d.status = true;
   return d;
 }
 

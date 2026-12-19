@@ -7,6 +7,7 @@ import { ACCENT_STORAGE_KEY, DENSITY_STORAGE_KEY, THEME_STORAGE_KEY } from '../.
 import { msg, type MessageKey } from '../../i18n';
 import { WHATS_NEW_STORAGE_KEY } from '../whatsNew/releases';
 import { RECENT_FONTS_STORAGE_KEY } from '../annotate/fonts/recentFonts';
+import { STAMP_GALLERY_STORAGE_KEY } from '../stamps/gallery/galleryStore';
 import { HIDE_HIGHLIGHTS_STORAGE_KEY } from '../compare/closeout/closeOutStore';
 import { LOUPE_STORAGE_KEY } from '../measure/loupeSettings';
 import { CURVE_METHOD_STORAGE_KEY } from '../measure/curveMethod';
@@ -187,6 +188,15 @@ export const LOCAL_DATA: readonly LocalDataItem[] = [
     location: RECENT_FONTS_STORAGE_KEY,
     store: RECENT_FONTS_STORAGE_KEY,
     what: msg('privacy.data.recentFonts'),
+    cleared: true,
+  },
+  {
+    // The stamp gallery (M16-14, D-98): which stamps were used last, the favourites and the
+    // sets folded. Stamp keys only, never a stamp's words or values.
+    kind: 'localStorage',
+    location: STAMP_GALLERY_STORAGE_KEY,
+    store: STAMP_GALLERY_STORAGE_KEY,
+    what: msg('privacy.data.stampGallery'),
     cleared: true,
   },
   {

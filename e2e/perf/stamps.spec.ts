@@ -1,10 +1,10 @@
 import { cap, drop } from '../support/app.ts';
 import { expect, test } from '../support/fixtures.ts';
 
-// M3-14: placing 50 dynamic stamps (each drawn in the encoder worker, written
-// by PDFium in the Render worker) leaves the main thread free (rule 1).
+// M3-14, M16-14: placing 50 stamps (each drawn as vectors and written by PDFium
+// in the Render worker) leaves the main thread free (rule 1).
 
-test('placing 50 dynamic stamps: no long tasks', async ({ page, pdfs, guard }) => {
+test('placing 50 stamps: no long tasks', async ({ page, pdfs, guard }) => {
   test.setTimeout(120_000);
   await page.goto('/');
   await cap(page, 'annotate', 'setProfile', 'Perf');
@@ -17,10 +17,7 @@ test('placing 50 dynamic stamps: no long tasks', async ({ page, pdfs, guard }) =
     .getByRole('toolbar', { name: 'Comment commands' })
     .getByRole('button', { name: 'Stamp', exact: true })
     .click();
-  await page
-    .getByRole('dialog', { name: 'Stamp' })
-    .getByRole('button', { name: 'Place stamp' })
-    .click();
+  await expect(page.locator('.document-host')).toHaveAttribute('data-tool', 'triyaStamp');
   await cap(page, 'view', 'settle', 400);
   await guard.startMeasuring();
   await page.getByTestId('document-view').focus();

@@ -20,8 +20,10 @@ import { appStore, effectiveTool } from '../../app/store/appStore';
 import { documentStore, selectActive } from '../../app/store/documentStore';
 import { msg } from '../../i18n';
 import { openProfileDialog, requestProfile } from '../settings/profile/profileStore';
-import { openSchemes } from '../stamps/schemes/schemeStore';
-import { placeDynamicStamp, placeImageStamp } from '../stamps/stampTools';
+import { loadSchemes, openSchemes } from '../stamps/schemes/schemeStore';
+import { placeImageStamp } from '../stamps/stampTools';
+import { FIRST_STAMP, stampByKey } from '../stamps/gallery/catalog';
+import { galleryStore, openPalette } from '../stamps/gallery/galleryStore';
 import { loadMyStamps, myStampsStore, openMaker } from '../stamps/my/myStampsStore';
 import { pickMyStamp, placeMyStampAtCentre, TRIYA_STAMP_TOOL } from '../stamps/my/triyaStamp';
 import { stampStore } from '../stamps/stampStore';
@@ -394,15 +396,11 @@ export function registerAnnotateCommands(): () => void {
           placeSignatureAtCentre(id);
           return;
         }
-        if (t === 'dynamicStamp') {
-          await placeDynamicStamp(id, page);
-          return;
-        }
         if (t === 'imageStamp') {
           await placeImageStamp(id, page);
           return;
         }
-        // A My stamp (M16-13, D-98): at the centre of the current page.
+        // A stamp (M16-13, M16-14, D-98): at the centre of the current page.
         if (t === 'triyaStamp') {
           await placeMyStampAtCentre(id);
           return;
@@ -553,23 +551,10 @@ export function registerAnnotateCommands(): () => void {
       },
       isPressed: () => commentsStore.getState().numbersOnPage,
     }),
-    // Stamps (M3-14): Stamp asks for the code (and the document's number and
-    // revision) and turns the tool on; Image Stamp asks for the image.
+    // Stamp (M16-14, D-98): the tool with the stamp used last (the one it holds, else
+    // the first of Recent, else Standard › Approved); its arrow opens the gallery. New
+    // Stamp… opens the maker, Stamps Palette… the window; Image Stamp asks for the image.
     registerCommand('comment.stamp', {
-      requires: 'annotate',
-      isPressed: () => appStore.getState().tool === 'dynamicStamp',
-      run: async () => {
-        if (appStore.getState().tool === 'dynamicStamp') {
-          appStore.getState().setTool('select');
-          return;
-        }
-        await requestProfile();
-        stampStore.setState({ pickerOpen: true });
-      },
-    }),
-    // My stamps (M16-13, D-98): the tool with the stamp used last, or the maker when
-    // there is none; New Stamp… opens the maker.
-    registerCommand('comment.myStamps', {
       requires: 'annotate',
       isPressed: () => appStore.getState().tool === TRIYA_STAMP_TOOL,
       run: async () => {
@@ -577,17 +562,22 @@ export function registerAnnotateCommands(): () => void {
           appStore.getState().setTool('select');
           return;
         }
-        await loadMyStamps();
-        const { current, list } = myStampsStore.getState();
-        const id = current ?? list[0]?.id;
-        if (id) pickMyStamp(id);
-        else openMaker({ mode: 'new' });
+        await requestProfile();
+        await Promise.all([loadMyStamps(), loadSchemes()]);
+        const keys = [myStampsStore.getState().current, ...galleryStore.getState().recent];
+        pickMyStamp(keys.find((k) => stampByKey(k ?? null)) ?? FIRST_STAMP);
       },
     }),
     registerCommand('comment.newStamp', {
       requires: 'annotate',
       run: () => {
         openMaker({ mode: 'new' });
+      },
+    }),
+    registerCommand('comment.stampsPalette', {
+      requires: 'annotate',
+      run: () => {
+        openPalette();
       },
     }),
     registerCommand('comment.imageStamp', {

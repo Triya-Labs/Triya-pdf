@@ -321,7 +321,7 @@ for (const [variant, url] of [
     for (const cmd of [
       'comment.reviewerProfile',
       'comment.statusSchemes',
-      'comment.stamp',
+      'comment.stampsPalette',
       'comment.imageStamp',
       'measure.setScale',
       'measure.calibrate',

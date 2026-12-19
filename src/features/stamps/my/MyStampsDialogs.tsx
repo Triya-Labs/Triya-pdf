@@ -10,13 +10,8 @@ import { blanksOf, needsDocValues, type Values } from '../../../model/stamps/val
 import { Button, Dialog, TextField } from '../../../ui/components';
 import { dialogHelp } from '../../help/openHelp';
 import { stampStore } from '../stampStore';
-import {
-  deleteMyStamp,
-  myStampById,
-  myStampsStore,
-  rememberBlanks,
-  useMyStamps,
-} from './myStampsStore';
+import { rememberAnswers, stampByKey } from '../gallery/catalog';
+import { deleteMyStamp, myStampById, myStampsStore, useMyStamps } from './myStampsStore';
 import { placeMyStamp, TRIYA_STAMP_TOOL } from './triyaStamp';
 
 const StampMaker = lazy(() => import('./StampMaker'));
@@ -43,14 +38,14 @@ function BlanksDialog() {
   const { t } = useTranslation();
   const ids = useId();
   const ask = useMyStamps((s) => s.blanks);
-  const stamp = myStampById(ask?.id ?? null);
+  const stamp = stampByKey(ask?.id ?? null);
   const docId = ask?.then?.docId ?? documentStore.getState().activeId ?? '';
   const names = stamp ? blanksOf(stamp.design) : [];
   const docValues = stamp ? needsDocValues(stamp.design) : false;
   const info = stampStore.getState().docInfo[docId];
   const kept = myStampsStore.getState().answers;
   const [values, setValues] = useState<Values>(() =>
-    kept?.id === stamp?.id ? (kept?.values ?? {}) : { ...(stamp?.blanks ?? {}) },
+    kept?.id === stamp?.key ? (kept?.values ?? {}) : { ...(stamp?.blanks ?? {}) },
   );
   const [docNo, setDocNo] = useState(info?.docNo ?? '');
   const [rev, setRev] = useState(info?.rev ?? '');
@@ -62,10 +57,10 @@ function BlanksDialog() {
   const go = (): void => {
     const answers: Values = {};
     for (const n of names) answers[n] = values[n] ?? '';
-    void rememberBlanks(stamp.id, answers);
+    rememberAnswers(stamp.key, answers);
     if (docValues && docId)
       stampStore.setState((s) => ({ docInfo: { ...s.docInfo, [docId]: { docNo, rev } } }));
-    myStampsStore.setState({ blanks: null, answers: { id: stamp.id, values: answers, keep } });
+    myStampsStore.setState({ blanks: null, answers: { id: stamp.key, values: answers, keep } });
     if (ask.then) void placeMyStamp(ask.then.docId, ask.then.page, ask.then.where);
     else appStore.getState().setTool(TRIYA_STAMP_TOOL);
   };

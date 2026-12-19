@@ -4,9 +4,10 @@ import { simplePdf } from './fixtures/generate.ts';
 import { cap, drop } from './support/app.ts';
 import { expect, test } from './support/fixtures.ts';
 
-// M3-14 (§7.3, ADR-015 d1, M3-Q4): dynamic stamps from the active status
-// scheme, drawn in a worker into a PNG that PDFium writes as the appearance;
-// image stamps from PNG, JPG or a PDF page (whose permissions are honoured).
+// M3-14 (§7.3, M3-Q4): image stamps from PNG, JPG or a PDF page (whose
+// permissions are honoured). Image Stamp left the ribbon in M16-14 (Tell Me
+// opens it; e2e/stamp-gallery.spec.ts), so it is started by its command here.
+// The review status stamp of M3-14 is tested in e2e/stamp-gallery.spec.ts.
 
 interface Listed {
   id: string;
@@ -14,11 +15,17 @@ interface Listed {
   author: string | null;
   contents: string | null;
 }
-const STAMP = 13;
 
 const list = async (page: Page, id: string) =>
   ((await cap(page, 'annotate', 'list', id)) as Listed[] | null) ?? [];
-const ribbon = (page: Page) => page.getByRole('toolbar', { name: 'Comment commands' });
+const imageStamp = (page: Page) =>
+  page.evaluate(() =>
+    (
+      window as unknown as {
+        __pdftoolsTest: { capabilities: { commands: { run(id: string): Promise<boolean> } } };
+      }
+    ).__pdftoolsTest.capabilities.commands.run('comment.imageStamp'),
+  );
 
 async function open(page: Page, bytes: Uint8Array = simplePdf(1)): Promise<string> {
   await page.goto('/');
@@ -44,53 +51,6 @@ async function savedTail(page: Page, id: string): Promise<string> {
   return Buffer.from(saved.tail, 'base64').toString('latin1');
 }
 
-test('dynamic stamp: code, reviewer, date, document number; saved with /Subj, /Contents and an appearance @smoke', async ({
-  page,
-}) => {
-  const id = await open(page);
-  await ribbon(page).getByRole('button', { name: 'Stamp', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Stamp' });
-  await dialog.getByLabel('Revise & Resubmit').check();
-  await dialog.getByLabel('Document number').fill('P-1001');
-  await dialog.getByLabel('Revision').fill('C');
-  await dialog.getByRole('button', { name: 'Place stamp' }).click();
-  await expect(page.locator('.document-host')).toHaveAttribute('data-tool', 'dynamicStamp');
-  await clickPage(page, 300, 150);
-  await expect.poll(async () => (await list(page, id)).map((a) => a.type)).toEqual([STAMP]);
-  const [stamp] = await list(page, id);
-  expect(stamp?.author).toBe('Ana de Vries');
-  expect(stamp?.contents).toMatch(/^RR Revise & Resubmit\nAna de Vries · .+\nP-1001 · Rev\. C$/);
-
-  const tail = await savedTail(page, id);
-  expect(tail).toMatch(/\/Subtype\s*\/Stamp/);
-  expect(tail).toMatch(/\/Subj\s*\(RR Revise & Resubmit\)/);
-  expect(tail).toMatch(/\/AP\s*<<\s*\/N/);
-  expect(tail).toMatch(/\/Subtype\s*\/Image/); // the PNG, as an image XObject
-  expect(tail).toMatch(/\/T\s*\(Ana de Vries\)/);
-});
-
-test('keyboard: Stamp → Enter in the dialog → Enter on the page places it at the centre (M3-Q6)', async ({
-  page,
-}) => {
-  const id = await open(page);
-  await ribbon(page).getByRole('button', { name: 'Stamp', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Stamp' });
-  await dialog.getByLabel('Document number').fill('K-7');
-  await dialog.getByLabel('Document number').press('Enter');
-  await expect(dialog).toBeHidden();
-  await page.getByTestId('document-view').focus();
-  await page.keyboard.press('Enter');
-  await expect
-    .poll(async () => (await list(page, id)).map((a) => a.contents?.split('\n')[0]))
-    .toEqual(['AP Approved']);
-  // The document number was asked once and is kept for this document.
-  await ribbon(page).getByRole('button', { name: 'Stamp', exact: true }).click(); // tool off
-  await ribbon(page).getByRole('button', { name: 'Stamp', exact: true }).click();
-  await expect(
-    page.getByRole('dialog', { name: 'Stamp' }).getByLabel('Document number'),
-  ).toHaveValue('K-7');
-});
-
 test('image stamps: PNG, JPG and a PDF page; a PDF that forbids copying is refused', async ({
   page,
 }) => {
@@ -103,13 +63,13 @@ test('image stamps: PNG, JPG and a PDF page; a PDF that forbids copying is refus
     { name: 'detail.pdf', mimeType: 'application/pdf', buffer: Buffer.from(simplePdf(1)) },
   ];
   for (const [i, f] of files.entries()) {
-    await ribbon(page).getByRole('button', { name: 'Image Stamp' }).click();
+    await imageStamp(page);
     const dialog = page.getByRole('dialog', { name: 'Image stamp' });
     await dialog.getByLabel('Choose an image or PDF').setInputFiles(f);
     await expect(dialog).toBeHidden();
     await clickPage(page, 150 + i * 150, 200);
     await expect.poll(async () => (await list(page, id)).length).toBe(i + 1);
-    await ribbon(page).getByRole('button', { name: 'Image Stamp' }).click(); // tool off
+    await imageStamp(page); // tool off
   }
   expect((await list(page, id)).map((a) => a.contents)).toEqual([
     'logo.png',
@@ -121,7 +81,7 @@ test('image stamps: PNG, JPG and a PDF page; a PDF that forbids copying is refus
   expect(tail).toMatch(/\/Filter\s*\/DCTDecode/); // the JPG kept as JPEG
 
   if (!hasQpdf()) return;
-  await ribbon(page).getByRole('button', { name: 'Image Stamp' }).click();
+  await imageStamp(page);
   const dialog = page.getByRole('dialog', { name: 'Image stamp' });
   await dialog.getByLabel('Choose an image or PDF').setInputFiles({
     name: 'nocopy.pdf',

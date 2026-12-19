@@ -705,24 +705,27 @@
     },
     "stamps": {
       "title": "Stamps",
-      "summary": "Put a status stamp (for example Approved or For Comment) or a picture on the page.",
+      "summary": "Put a ready-made stamp (for example Approved or Issued for Construction), a review status stamp or one of your own on the page.",
       "body": [
         {
           "steps": [
-            "Choose <b>Stamp</b> on the <b>Comment</b> tab.",
-            "Pick the status code, and type the document number and revision if you want them on the stamp.",
-            "Choose <b>Place stamp</b>, then click on the page (or press <kbd>Enter</kbd> to place it in the middle of the page)."
+            "On the <b>Comment</b> or <b>Home</b> tab, choose the arrow beside <b>Stamp</b> to open the gallery.",
+            "Pick a stamp. Type in the filter box to narrow the list.",
+            "Click on the page to place it at its own size, or drag to set its size. Press <kbd>Enter</kbd> to place it in the middle of the page. The tool stays on for the next stamp."
           ]
         },
         {
           "shot": "stamps-1",
-          "alt": "The Stamp dialog with a status code, document number and revision"
+          "alt": "The Stamp gallery with the filter box and the Standard set"
         },
         {
           "list": [
-            "The stamp shows the code, your name, today's date, and the document's number and revision.",
-            "<b>Status Schemes</b> sets which codes you can choose from, for your project's own review process.",
-            "<b>Image Stamp</b> places a PNG or JPG picture, or the first page of a PDF."
+            "The <b>Stamp</b> button itself places the stamp you used last.",
+            "The gallery lists <b>Recent</b> stamps, your <b>Favourites</b>, <b>My stamps</b>, eight ready-made sets and <b>Review status</b>.",
+            "<b>Review status</b> has one stamp for each code of the active status scheme, with your name, today's date, and the document's number and revision. <b>Status Schemes</b> sets the codes for your project's own review process.",
+            "<b>Stamps Palette…</b> at the foot of the gallery opens a window with every set. There you mark favourites, and copy a ready-made stamp to <b>My stamps</b> to change it.",
+            "<b>New Stamp…</b> makes a stamp of your own.",
+            "To place a picture, search for <b>Image Stamp</b> in <b>Tell me</b>. It takes a PNG or JPG picture, or the first page of a PDF."
           ]
         },
         {

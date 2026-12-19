@@ -487,16 +487,17 @@ test('shapes-1: shapes on a drawing', async ({ page }) => {
   await shoot(page, 'shapes-1', { clip: await pageBox(page, DRAWING, 85, 150, 715, 450), pad: 0 });
 });
 
-test('stamps-1: the Stamp dialog', async ({ page }) => {
+test('stamps-1: the Stamp gallery', async ({ page }) => {
   await start(page);
   await open(page);
   await ribbonTab(page, 'Comment').click();
-  await toolbar(page, 'Comment').getByRole('button', { name: 'Stamp', exact: true }).click();
-  const d = dialog(page, 'Stamp');
-  await expect(d).toBeVisible();
-  await d.getByRole('textbox', { name: 'Document number' }).fill('TP-101');
-  await d.getByRole('textbox', { name: 'Revision' }).fill('B');
-  await shoot(page, 'stamps-1', { clip: d, pad: 8 });
+  await toolbar(page, 'Comment').getByRole('button', { name: 'Stamp gallery' }).click();
+  const g = page.locator('.stamp-gallery-popover');
+  await expect(
+    g.getByRole('option', { name: 'Approved', exact: true }).locator('img'),
+  ).toBeVisible();
+  await page.waitForTimeout(500);
+  await shoot(page, 'stamps-1', { clip: g, pad: 8 });
 });
 
 test('selecting-comments-1: a marquee selection', async ({ page }) => {

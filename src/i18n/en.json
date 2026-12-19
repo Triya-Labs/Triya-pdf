@@ -151,8 +151,8 @@
       "openPopup": "Open Popup",
       "bringBackOffPage": "Bring Off-Page Markups Back",
       "showAllComments": "Show All Comments",
-      "myStamps": "My Stamps",
-      "newStamp": "New Stamp…"
+      "newStamp": "New Stamp…",
+      "stampsPalette": "Stamps Palette…"
     },
     "measure": {
       "length": "Length",
@@ -1028,7 +1028,8 @@
       "countNumbers": "Whether Same-Size Count Numbers is on",
       "mouse": "The mouse preset and its settings, Return to Select after each markup, and whether the CAD mouse tip was shown",
       "autoLayers": "Whether new comments and measurements go on automatic layers",
-      "myStamps": "My stamps: each stamp's name and design, and the last answers to its blanks"
+      "myStamps": "My stamps: each stamp's name and design, and the last answers to its blanks",
+      "stampGallery": "Stamp gallery: which stamps you used last, your favourites and the sets you folded (stamp names only)"
     },
     "clearHint": "To delete this data, use File → Settings → Clear all local data."
   },
@@ -2401,19 +2402,12 @@
     }
   },
   "stamps": {
-    "title": "Stamp",
-    "description": "The stamp shows the code, your name, today's date and the document's number and revision.",
-    "code": "Code ({{scheme}})",
-    "schemes": "Status schemes…",
     "docNo": "Document number",
     "rev": "Revision",
-    "place": "Place stamp",
-    "hint": "Then click the page, or press Enter to place it at the centre of the current page.",
     "imageTitle": "Image stamp",
     "imageDescription": "A PNG or JPG image, or the first page of a PDF.",
     "chooseImage": "Choose an image or PDF",
     "error": {
-      "draw": "The stamp couldn't be drawn. Try again.",
       "tooLarge": "The file is larger than 20 MB.",
       "unsupported": "Choose a PNG, JPG or PDF file.",
       "pdfLocked": "That PDF needs a password.",
@@ -2421,12 +2415,7 @@
       "pdfBroken": "That PDF couldn't be read."
     },
     "my": {
-      "menu": "My Stamps",
-      "none": "No stamps yet",
-      "current": "Placed by My Stamps",
       "newStamp": "New Stamp…",
-      "edit": "Edit Stamp",
-      "delete": "Delete Stamp",
       "deleteTitle": "Delete stamp?",
       "deleteBody": "“{{name}}” is deleted from My stamps on this device. Stamps already placed in documents stay as they are.",
       "deleteConfirm": "Delete",
@@ -2546,6 +2535,165 @@
       "heading": "Stamp values",
       "none": "This stamp has no values to change.",
       "hint": "A changed value draws the stamp again."
+    },
+    "set": {
+      "my": "My stamps",
+      "standard": "Standard",
+      "engineering": "Engineering",
+      "signoff": "Sign-off",
+      "dated": "Dated",
+      "qaqc": "QA/QC",
+      "piping": "Piping and mechanical",
+      "electrical": "Electrical and instruments",
+      "civil": "Civil and structural",
+      "status": "Review status"
+    },
+    "gallery": {
+      "arrow": "Stamp gallery",
+      "filter": "Filter stamps",
+      "recent": "Recent",
+      "favourites": "Favourites",
+      "results": "Matching stamps",
+      "noMatch": "No stamp matches.",
+      "noMy": "No stamps of your own yet. New Stamp… makes one.",
+      "palette": "Stamps Palette…"
+    },
+    "palette": {
+      "title": "Stamps Palette",
+      "description": "Every stamp by set. Select a stamp, then place it, mark it as a favourite or copy it to My stamps to change it.",
+      "sets": "Stamp sets",
+      "toolbar": "Stamp actions",
+      "listOf": "Stamps in {{set}}",
+      "copy": "Copy to My Stamps",
+      "edit": "Edit",
+      "rename": "Rename",
+      "delete": "Delete",
+      "favourite": "Favourite",
+      "schemes": "Status Schemes…",
+      "name": "Stamp name",
+      "place": "Place",
+      "close": "Close",
+      "copied": "“{{name}}” was copied to My stamps.",
+      "notKept": "The stamp couldn’t be kept on this device.",
+      "noFavourites": "No favourites yet. Select a stamp and choose Favourite.",
+      "loading": "Loading…",
+      "keys": "Arrow keys move between stamps. Enter places the selected stamp. F2 renames and Delete removes one of your own stamps."
+    },
+    "builtIn": {
+      "label": {
+        "name": "Name",
+        "date": "Date",
+        "prepared": "Prepared",
+        "checked": "Checked",
+        "approved": "Approved",
+        "rev": "Rev."
+      },
+      "blank": {
+        "ncrNo": "NCR no.",
+        "punchNo": "Punch no.",
+        "tieInNo": "Tie-in no."
+      },
+      "standard": {
+        "approved": "Approved",
+        "notApproved": "Not Approved",
+        "rejected": "Rejected",
+        "reviewed": "Reviewed",
+        "received": "Received",
+        "revised": "Revised",
+        "draft": "Draft",
+        "final": "Final",
+        "void": "Void",
+        "verified": "Verified",
+        "completed": "Completed",
+        "confidential": "Confidential",
+        "forComment": "For Comment",
+        "forInformation": "For Information",
+        "urgent": "Urgent",
+        "expired": "Expired",
+        "copy": "Copy",
+        "original": "Original"
+      },
+      "engineering": {
+        "ifr": "Issued for Review",
+        "ifa": "Issued for Approval",
+        "ifi": "Issued for Information",
+        "ifd": "Issued for Design",
+        "ift": "Issued for Tender",
+        "ifp": "Issued for Procurement",
+        "iff": "Issued for Fabrication",
+        "ifc": "Issued for Construction",
+        "asBuilt": "As Built",
+        "preliminary": "Preliminary",
+        "notForConstruction": "Not for Construction",
+        "referenceOnly": "For Reference Only",
+        "superseded": "Superseded",
+        "hold": "Hold",
+        "cancelled": "Cancelled",
+        "approvedAsNoted": "Approved as Noted",
+        "reviseResubmit": "Revise and Resubmit",
+        "noExceptions": "No Exceptions Taken",
+        "checked": "Checked",
+        "fieldVerified": "Field Verified",
+        "redLine": "Red-Line"
+      },
+      "signoff": {
+        "preparedBy": "Prepared by",
+        "checkedBy": "Checked by",
+        "reviewedBy": "Reviewed by",
+        "approvedBy": "Approved by",
+        "verifiedBy": "Verified by",
+        "receivedBy": "Received by",
+        "three": "Prepared / Checked / Approved"
+      },
+      "dated": {
+        "date": "Date",
+        "dateTime": "Date and time",
+        "received": "Received",
+        "issued": "Issued",
+        "revised": "Revised"
+      },
+      "qaqc": {
+        "holdPoint": "Hold Point",
+        "witnessPoint": "Witness Point",
+        "reviewPoint": "Review Point",
+        "inspected": "Inspected",
+        "accepted": "Accepted",
+        "notAccepted": "Not Accepted",
+        "ncrRaised": "NCR Raised",
+        "punchItem": "Punch Item",
+        "tested": "Tested",
+        "released": "Released"
+      },
+      "piping": {
+        "lineChecked": "Line Checked",
+        "pidChecked": "P&ID Checked",
+        "isoChecked": "Isometric Checked",
+        "hydrotest": "Hydrotest Complete",
+        "flushing": "Flushing Complete",
+        "nde": "NDE Complete",
+        "weldInspected": "Weld Inspected",
+        "tieIn": "Tie-In"
+      },
+      "electrical": {
+        "loopChecked": "Loop Checked",
+        "cableTested": "Cable Tested",
+        "insulationTested": "Insulation Tested",
+        "continuityChecked": "Continuity Checked",
+        "earthingChecked": "Earthing Checked",
+        "terminationChecked": "Termination Checked",
+        "calibrated": "Calibrated",
+        "isolated": "Isolated"
+      },
+      "civil": {
+        "settingOut": "Setting Out Checked",
+        "levelChecked": "Level Checked",
+        "surveyChecked": "Survey Checked",
+        "rebarInspected": "Rebar Inspected",
+        "formworkInspected": "Formwork Inspected",
+        "approvedToPour": "Approved to Pour",
+        "concretePoured": "Concrete Poured",
+        "backfillApproved": "Backfill Approved"
+      }
     }
   },
   "scale": {
@@ -3993,7 +4141,7 @@
       "settings": "Settings",
       "pageMenu": "Page menu",
       "commentsPane": "Comments pane",
-      "myStamps": "Comment › My Stamps"
+      "stampGallery": "Comment › Stamp"
     }
   },
   "contextMenu": {

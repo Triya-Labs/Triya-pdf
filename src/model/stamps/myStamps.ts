@@ -38,6 +38,8 @@ export function myStampFrom(v: unknown): MyStamp | null {
   const design = designFrom(v['design']);
   const name = typeof v['name'] === 'string' ? cleanStampName(v['name']) : '';
   if (!design || !name) return null;
+  // A stamp of the person's own is never the scheme's review status stamp (M16-14).
+  delete design.status;
   const time = (x: unknown): number => (typeof x === 'number' && Number.isFinite(x) ? x : 0);
   return {
     id: v['id'],
