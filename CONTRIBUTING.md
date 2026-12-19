@@ -6,7 +6,7 @@ that way.
 ## Reporting a bug
 
 - Use **Help › Report an issue on GitHub** in the app: it fills in the version, browser and OS
-  for you. Or [open an issue](https://github.com/shubhs650/Triya-pdf/issues/new/choose).
+  for you. Or [open an issue](https://github.com/Triya-Labs/Triya-pdf/issues/new/choose).
 - Say what you did, what you expected and what happened instead.
 - **Never attach confidential, company or client documents.** If a file is needed, make a small
   PDF yourself that shows the problem, or describe it.

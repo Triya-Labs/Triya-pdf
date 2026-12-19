@@ -9,11 +9,11 @@
 Mark up drawings, measure to scale, fill forms, redact and organize pages. Your files never
 leave your computer.
 
-[![Version](https://img.shields.io/github/v/release/shubhs650/Triya-pdf?label=version&color=2563eb)](https://github.com/shubhs650/Triya-pdf/releases)
-[![CI](https://github.com/shubhs650/Triya-pdf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shubhs650/Triya-pdf/actions/workflows/ci.yml)
+[![Version](https://img.shields.io/github/v/release/Triya-Labs/Triya-pdf?label=version&color=2563eb)](https://github.com/Triya-Labs/Triya-pdf/releases)
+[![CI](https://github.com/Triya-Labs/Triya-pdf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Triya-Labs/Triya-pdf/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
 
-**[Open Triya PDF](https://app.triyapdf.com)** · [triya-pdf.openengtools.com](https://triya-pdf.openengtools.com) · [What's new](docs/release-notes/v1.3.0.md) · [Report an issue](https://github.com/shubhs650/Triya-pdf/issues/new)
+**[Open Triya PDF](https://app.triyapdf.com)** · [triya-pdf.openengtools.com](https://triya-pdf.openengtools.com) · [What's new](docs/release-notes/v1.3.0.md) · [Report an issue](https://github.com/Triya-Labs/Triya-pdf/issues/new)
 
 <img src="docs/images/window-light.webp" alt="Triya PDF with an engineering drawing marked up with a rectangle, an oval and a line, and the Comments pane listing them" width="900">
 
@@ -130,7 +130,7 @@ the beta; a version tag (`v1.0.0`) deploys the release to both domains after app
 
 ## Contributing
 
-Bug reports and ideas are welcome: [open an issue](https://github.com/shubhs650/Triya-pdf/issues/new/choose).
+Bug reports and ideas are welcome: [open an issue](https://github.com/Triya-Labs/Triya-pdf/issues/new/choose).
 Please **never attach confidential or client documents**; a self-made PDF that shows the
 problem is perfect. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request.
 

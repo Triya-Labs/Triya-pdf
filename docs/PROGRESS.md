@@ -143,7 +143,7 @@ artwork, the PNG icons made again by `scripts/gen-app-icons.ts`, `AppMark` drawn
 unique per copy, the README pictures and the 14 Help pictures that show the top bar made again.
 
 **Side fix (owner, 2026-11-30):** every link to the old repository name now points to
-https://github.com/shubhs650/Triya-pdf (source link, Report an issue, README, docs), and Help opens
+https://github.com/Triya-Labs/Triya-pdf (source link, Report an issue, README, docs), and Help opens
 in a browser tab instead of a popup window, which IT policies often block (ADR-026 Amendment 1, D-46).
 
 **Earlier next:** M15 is complete on the agent side (M15-14 merged). The owner's hand check of

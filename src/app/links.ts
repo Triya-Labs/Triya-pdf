@@ -11,7 +11,7 @@ import { browserOf, osOf, type UaSource } from '../features/report/payload';
 import { APP_VERSION } from './version';
 
 /** The source code repository (File › About, ADR-029). */
-export const REPO_URL = 'https://github.com/shubhs650/Triya-pdf';
+export const REPO_URL = 'https://github.com/Triya-Labs/Triya-pdf';
 
 /** The repository's new-issue page. */
 export const NEW_ISSUE_URL = `${REPO_URL}/issues/new`;

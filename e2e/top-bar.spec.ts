@@ -157,7 +157,7 @@ test('the issue link opens a new tab with version, browser and OS only', async (
   // No opener: the new tab cannot reach the app.
   expect(await issue.evaluate(() => window.opener === null)).toBe(true);
   const url = new URL(issue.url());
-  expect(`${url.origin}${url.pathname}`).toBe('https://github.com/shubhs650/Triya-pdf/issues/new');
+  expect(`${url.origin}${url.pathname}`).toBe('https://github.com/Triya-Labs/Triya-pdf/issues/new');
   const body = url.searchParams.get('body') ?? '';
   expect(body).toMatch(/Triya PDF version: \S+/);
   expect(body).toMatch(/Browser: Chrom(e|ium) \d+/);
