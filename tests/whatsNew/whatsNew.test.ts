@@ -52,8 +52,8 @@ describe('release list', () => {
   });
 
   it('1.2.0 announces the measuring overhaul (M14-11)', () => {
-    expect(list.map((r) => r.id)).toEqual(['v1.2.0', 'v1.1.0', 'v1.0.0']);
-    const text = list[0]?.items.join(' ') ?? '';
+    expect(list.map((r) => r.id)).toEqual(['v1.3.0', 'v1.2.0', 'v1.1.0', 'v1.0.0']);
+    const text = list[1]?.items.join(' ') ?? '';
     for (const words of [
       'Polylength',
       'Volume',
@@ -68,7 +68,7 @@ describe('release list', () => {
   });
 
   it('1.2.0 also announces layers, links and the page tools (M15-14)', () => {
-    const text = list[0]?.items.join(' ') ?? '';
+    const text = list[1]?.items.join(' ') ?? '';
     for (const words of [
       'Layers',
       'Import as Layer',
@@ -83,14 +83,31 @@ describe('release list', () => {
       expect(text, words).toContain(words);
   });
 
+  it('1.3.0 announces stamps, the Print dialog, the new fields and the review polish (M16-16)', () => {
+    const text = list[0]?.items.join(' ') ?? '';
+    for (const words of [
+      'Stamp gallery',
+      'Stamps Palette',
+      'Place on Pages',
+      'Print dialog',
+      'Tile',
+      'Summarize comments',
+      'Signature',
+      'Duplicate',
+      'Hide All Comments',
+      'Group nearby',
+    ])
+      expect(text, words).toContain(words);
+  });
+
   it('1.1.0 announces Compare (M12-22)', () => {
-    const text = list[1]?.items.join(' ') ?? '';
+    const text = list[2]?.items.join(' ') ?? '';
     for (const words of ['PDF Overlay', 'Text Comparison', 'change register', 'offline'])
       expect(text, words).toContain(words);
   });
 
   it('1.1.0 also announces the final improvements (M13-09)', () => {
-    const text = list[1]?.items.join(' ') ?? '';
+    const text = list[2]?.items.join(' ') ?? '';
     for (const words of ['sample', 'loupe', 'Thin Lines', 'Previous View', 'Excel form'])
       expect(text, words).toContain(words);
   });

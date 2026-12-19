@@ -1,8 +1,15 @@
 # Triya PDF — Progress
 
-_Last updated: 2026-12-19 (M16-15: stamp sources, collections and Place on Pages. The Stamps Palette has a second toolbar: From File… (a PNG, a JPG or any page of a PDF; a PDF that needs a password or forbids copying is refused), From Clipboard and From Page Area (an area dragged on the page with the Snapshot rectangle, kept as a trimmed vector copy or a 300 dpi picture; needs the document's copy permission, rule 9; 20 MB limit). Each picture gets a name and is kept in My stamps on this device; the Stamp tool places it at its own size. Image Stamp (Tell Me) opens From File; its old tool and dialog are gone. Export Stamps… saves the selected stamp or a whole set as `name.triya-stamps.json` (format v1 now carries pictures, `docs/formats/triya-stamps-v1.md`); Import Stamps… reads a file as data only in the Work worker, checks it and adds it as a set of its own (a name in use gets a number); Delete Set… removes an imported set. Place on Pages… (palette, the gallery's foot, a placed Triya stamp's menu, Tell Me): all pages or a range, odd or even, at the selected stamp's spot or one of nine places with margins in mm and a size in percent, as the reader sees the page (rotation and crop box); built by the Work worker with progress and Cancel, joined as one undo step, one shared drawing for the pages whose stamp reads the same; D-98, ADR-039 Amendment 2.)_
+_Last updated: 2026-12-19 (M16-16: Help, release and the owner pack for 1.3.0. Help has nine new topics (making your own stamps; the Stamps Palette, picture stamps and collections; stamping many pages; the comment menu; hiding all comments; buttons and image fields; signature and date fields; tiling and several pages per sheet; the comment summary), each with a new picture made by `npm run help:screenshots` (`e2e/help-shots/m16Shots.ts`), and Printing is rewritten for the new dialog; `printing-1` and `compare-differences-1` were made again. The shortcut sheet lists Alt+Down for a date field's calendar. What's new 1.3.0 heads `src/i18n/whatsnew.en.json`, `docs/release-notes/v1.3.0.md` is written, `package.json` is at 1.3.0. `e2e/m16-owner-pack.spec.ts` builds the hand-check files (stamps of every kind and one stamp on six sheets; a form with the four new fields; a tiled print, a four-per-sheet grayscale print and a print with the comment summary; the two revisions of corpus pair 20), checked by qpdf; [docs/acceptance/M16.md](acceptance/M16.md) has the release checks and the hand-check list. The pictures are in Help's background precache group, so the core download is unchanged.)_
 
-**Next:** lane 1 is done with M16-15; M16-16 (help, What's new, version 1.3.0, owner pack and hand
+**Next:** M16 is complete on the agent side. The owner's hand check of the files in project
+files `M16-16/` ([docs/acceptance/M16.md](acceptance/M16.md) §4), then the owner tags `v1.3.0`
+(the agent never tags or deploys). Open owner item from M16-01: Required reviewers on the
+`production` environment.
+
+_Before: 2026-12-19 (M16-15: stamp sources, collections and Place on Pages. The Stamps Palette has a second toolbar: From File… (a PNG, a JPG or any page of a PDF; a PDF that needs a password or forbids copying is refused), From Clipboard and From Page Area (an area dragged on the page with the Snapshot rectangle, kept as a trimmed vector copy or a 300 dpi picture; needs the document's copy permission, rule 9; 20 MB limit). Each picture gets a name and is kept in My stamps on this device; the Stamp tool places it at its own size. Image Stamp (Tell Me) opens From File; its old tool and dialog are gone. Export Stamps… saves the selected stamp or a whole set as `name.triya-stamps.json` (format v1 now carries pictures, `docs/formats/triya-stamps-v1.md`); Import Stamps… reads a file as data only in the Work worker, checks it and adds it as a set of its own (a name in use gets a number); Delete Set… removes an imported set. Place on Pages… (palette, the gallery's foot, a placed Triya stamp's menu, Tell Me): all pages or a range, odd or even, at the selected stamp's spot or one of nine places with margins in mm and a size in percent, as the reader sees the page (rotation and crop box); built by the Work worker with progress and Cancel, joined as one undo step, one shared drawing for the pages whose stamp reads the same; D-98, ADR-039 Amendment 2.)_
+
+**Earlier next:** lane 1 is done with M16-15; M16-16 (help, What's new, version 1.3.0, owner pack and hand
 check) is the last M16 task. For M16-16: Help's Stamps topic, What's new and the owner pack need
 From File / Clipboard / Page Area, Export / Import / Delete Set and Place on Pages; screenshots are
 in `/mnt/project-files/M16-15/`. Code: `src/features/stamps/sources/` (`sources.ts`,
@@ -5727,6 +5734,11 @@ rel="noopener noreferrer">`; the commands `app.home` / `app.reportIssue` open th
   Drawings are supplied locally by the owner anyway (ADR-002).
 
 ## Decisions needed (owner)
+
+- **M16 final hand check (M16-16).** Open the files in project files `M16-16/` in Acrobat
+  Reader, the second desktop editor and Chrome or Edge, and go through the list in
+  [docs/acceptance/M16.md](acceptance/M16.md) §4. Then tag `v1.3.0` and approve the deploy.
+  Also confirm Required reviewers on the `production` environment (from M16-01).
 
 - **M15-01 owner gate (spike S35).** Check the five pack files in Acrobat Reader, the second
   desktop editor and Chrome or Edge ([OWNER-CHECK.md](../spikes/s35-layers/OWNER-CHECK.md)), and

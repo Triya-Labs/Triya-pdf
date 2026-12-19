@@ -721,17 +721,140 @@
         {
           "list": [
             "The <b>Stamp</b> button itself places the stamp you used last.",
-            "The gallery lists <b>Recent</b> stamps, your <b>Favourites</b>, <b>My stamps</b>, eight ready-made sets and <b>Review status</b>.",
+            "The gallery lists <b>Recent</b> stamps, your <b>Favourites</b>, <b>My stamps</b>, eight ready-made sets (Standard, Engineering, Sign-off, Dated, QA/QC, Piping and mechanical, Electrical and instruments, Civil and structural) and <b>Review status</b>.",
             "<b>Review status</b> has one stamp for each code of the active status scheme, with your name, today's date, and the document's number and revision. <b>Status Schemes</b> sets the codes for your project's own review process.",
-            "<b>Stamps Palette…</b> at the foot of the gallery opens a window with every set. There you mark favourites, and copy a ready-made stamp to <b>My stamps</b> to change it.",
-            "<b>New Stamp…</b> makes a stamp of your own.",
-            "To make a stamp from a picture, open <b>Stamps Palette…</b> and choose <b>From File…</b> (a PNG or JPG picture, or a page of a PDF), <b>From Clipboard</b> or <b>From Page Area</b> (drag an area on the page). Give it a name: it is kept in <b>My stamps</b> on this device.",
-            "<b>Export Stamps…</b> saves the selected stamp or a whole set as a file. <b>Import Stamps…</b> adds such a file as a set of its own.",
-            "<b>Place on Pages…</b> puts one stamp on many pages at once: all pages or a range, at a corner, an edge or the centre. One <b>Undo</b> takes them all away. A placed stamp's right-click menu has it too, to repeat that stamp at the same spot."
+            "A stamp with a blank, such as a name to sign off with, asks for it before the first one is placed. Tick <b>Use these for every stamp until I change tools</b> to be asked only once.",
+            "<b>New Stamp…</b> at the foot of the gallery makes a stamp of your own. See [Making your own stamps](#my-stamps).",
+            "<b>Stamps Palette…</b> opens a window with every set. See [The Stamps Palette, picture stamps and collections](#stamp-palette).",
+            "<b>Place on Pages…</b> puts one stamp on many pages at once. See [Stamping many pages](#stamps-on-pages)."
           ]
         },
         {
-          "tip": "Your name comes from <b>Comment</b> › <b>Reviewer Profile</b>."
+          "h": "To change a placed stamp"
+        },
+        {
+          "list": [
+            "Drag it to move it, and drag a corner to resize it. Its proportions are kept.",
+            "Select it and open the Properties pane: <b>Stamp values</b> lists its values, such as a name or a date. A changed value draws the stamp again, as one <b>Undo</b> step.",
+            "Right-click it for <b>Duplicate</b>, <b>Arrange</b> and <b>Place on Pages…</b>."
+          ]
+        },
+        {
+          "tip": "Your name, initials and company come from <b>Comment</b> › <b>Reviewer Profile</b>. A stamp is a standard PDF stamp: other PDF viewers and editors show it, move it and print it."
+        }
+      ]
+    },
+    "my-stamps": {
+      "title": "Making your own stamps",
+      "summary": "Design a stamp with your own words, a sign-off table or a date, and keep it in My stamps.",
+      "body": [
+        {
+          "steps": [
+            "On the <b>Comment</b> or <b>Home</b> tab, choose the arrow beside <b>Stamp</b>, then <b>New Stamp…</b> at the foot of the gallery.",
+            "Give the stamp a name and choose a <b>Layout</b>: <b>Words</b> (a title with a subtitle and a line of values), <b>Sign-off table</b> (a title and up to four rows) or <b>Date</b>.",
+            "Type the words. <b>Insert Value</b> adds a value that is filled in when the stamp is placed.",
+            "Under <b>Look</b>, choose the shape, the border, a symbol, the colour and the fonts. The preview shows the stamp as it will be placed.",
+            "Choose <b>Save to My Stamps</b>, or <b>Save and Place</b> to use it straight away."
+          ]
+        },
+        {
+          "shot": "my-stamps-1",
+          "alt": "The New stamp window with a sign-off table and its preview"
+        },
+        {
+          "h": "Values that fill themselves in"
+        },
+        {
+          "list": [
+            "<b>Insert Value</b> offers the date and the time (in the format you choose), your reviewer name, initials and company, the file name, the sheet number and sheet name, and the document number and revision.",
+            "Any other words in braces, such as {Checked by}, are a blank. {{app}} asks for it before the first stamp is placed. <b>Blank to Fill In</b>, in <b>Insert Value</b>, adds one.",
+            "The values are worked out when the stamp is placed and stay as they are in the file. Change one later under <b>Stamp values</b> in the Properties pane."
+          ]
+        },
+        {
+          "h": "My stamps"
+        },
+        {
+          "list": [
+            "Your stamps are listed under <b>My stamps</b> in the gallery and in the <b>Stamps Palette</b>, where you edit, rename and delete them.",
+            "To start from a ready-made stamp, select it in the <b>Stamps Palette</b> and choose <b>Copy to My Stamps</b>, then <b>Edit</b>. The ready-made stamps themselves are never changed.",
+            "My stamps are kept on this device only. <b>File</b> › <b>Settings</b> › <b>Clear all local data</b> deletes them, and offers <b>Export My Stamps…</b> first."
+          ]
+        },
+        {
+          "tip": "The stamp uses fonts that come with {{app}}, so it looks the same on every computer."
+        }
+      ]
+    },
+    "stamp-palette": {
+      "title": "The Stamps Palette, picture stamps and collections",
+      "summary": "See every stamp set in one window, make stamps from pictures, and share your stamps as a file.",
+      "body": [
+        {
+          "p": "Choose the arrow beside <b>Stamp</b>, then <b>Stamps Palette…</b>. Pick a set on the left and a stamp on the right."
+        },
+        {
+          "shot": "stamp-palette-1",
+          "alt": "The Stamps Palette with its sets, a grid of stamps and two toolbars"
+        },
+        {
+          "list": [
+            "<b>Place</b> (or <kbd>Enter</kbd>) places the selected stamp. <b>Favourite</b> adds it to <b>Favourites</b> in the gallery.",
+            "<b>New Stamp</b>, <b>Copy to My Stamps</b>, <b>Edit</b>, <b>Rename</b> (<kbd>F2</kbd>) and <b>Delete</b> work on your own stamps.",
+            "<b>Status Schemes…</b> sets the codes of the <b>Review status</b> stamps."
+          ]
+        },
+        {
+          "h": "To make a stamp from a picture"
+        },
+        {
+          "list": [
+            "<b>From File…</b> takes a PNG or JPG picture, or one page of a PDF. A PDF that needs a password or does not allow copying is refused.",
+            "<b>From Clipboard</b> takes a picture you copied.",
+            "<b>From Page Area</b> closes the palette: drag an area on the page, such as a signature block or a symbol. The document must allow copying.",
+            "Give the picture a name. It is kept in <b>My stamps</b>, and the Stamp tool places it at its own size. A picture can be up to 20 MB."
+          ]
+        },
+        {
+          "h": "To share stamps"
+        },
+        {
+          "steps": [
+            "Select a stamp or a set and choose <b>Export Stamps…</b>. Choose the selected stamp or the whole set, and give the collection a name. It is saved as a file ending in <b>.triya-stamps.json</b>.",
+            "On the other device, choose <b>Import Stamps…</b> and pick the file. Its stamps arrive as a set of their own, named as the collection."
+          ]
+        },
+        {
+          "list": [
+            "A collection file holds stamp designs and pictures only. {{app}} checks it and reads it as data.",
+            "<b>Delete Set…</b> removes an imported set from this device. Stamps already placed in documents stay."
+          ]
+        }
+      ]
+    },
+    "stamps-on-pages": {
+      "title": "Stamping many pages",
+      "summary": "Put one stamp on every page, on a range, or on the odd or even pages, in one step.",
+      "body": [
+        {
+          "steps": [
+            "Open <b>Stamps Palette…</b>, select a stamp and choose <b>Place on Pages…</b>. The foot of the Stamp gallery has it too, for the stamp used last.",
+            "Choose the pages: all pages or a range, and odd pages, even pages or both.",
+            "Choose where: a corner, an edge or the centre, with a side margin and a top or bottom margin in millimetres. <b>Size (%)</b> makes the stamp larger or smaller.",
+            "Choose <b>Place</b>. A long document shows its progress, and <b>Cancel</b> stops it."
+          ]
+        },
+        {
+          "shot": "stamps-on-pages-1",
+          "alt": "The Place on pages window"
+        },
+        {
+          "list": [
+            "One <b>Undo</b> takes all the stamps away.",
+            "To repeat a stamp that is already on a page, right-click it and choose <b>Place on Pages…</b>, then <b>The same spot as the selected stamp</b>. Its own page is left as it is.",
+            "The place is the page as you see it: a turned or cropped page gets its stamp in the same corner.",
+            "Values such as the sheet number are filled in page by page."
+          ]
         }
       ]
     },
@@ -759,11 +882,55 @@
           "list": [
             "Drag them, or nudge them with the arrow keys (<kbd>Shift</kbd> for bigger steps).",
             "Press <kbd>{{delete}}</kbd> to delete them, and <kbd>{{undo}}</kbd> to bring them back.",
-            "Right-click for Copy, Cut, Paste, Flatten, Locked, Printable and Properties."
+            "Right-click for Copy, Cut, Paste, Duplicate, Arrange, Flatten, Locked, Printable and Properties. See [The comment menu](#comment-menu)."
           ]
         },
         {
           "tip": "A locked comment can't be moved or changed until you clear <b>Locked</b> in its menu or the Properties pane."
+        }
+      ]
+    },
+    "comment-menu": {
+      "title": "The comment menu: Duplicate, Fit Box and Arrange",
+      "summary": "Right-click a comment to copy it beside itself, fit a text box to its text, change what lies in front, and lock it or keep it off the print.",
+      "body": [
+        {
+          "p": "Right-click a comment, or select it and press <kbd>{{menu}}</kbd>. The menu works on everything that is selected."
+        },
+        {
+          "shot": "comment-menu-1",
+          "alt": "The menu of a selected text box"
+        },
+        {
+          "h": "Duplicate"
+        },
+        {
+          "list": [
+            "<b>Duplicate</b> (<kbd>{{duplicate}}</kbd>) makes a copy a little to the right and below, on the same page, and selects it. Press it again for the next copy.",
+            "It copies comments, stamps, measurements, links and, with the Form tab's design tools, form fields. A copied field gets the next free name, and a copied Count symbol gets the next number.",
+            "One <b>Undo</b> takes the copies away."
+          ]
+        },
+        {
+          "h": "Fit Box by Text Content"
+        },
+        {
+          "p": "For a text box, a callout or a typewriter comment, <b>Fit Box by Text Content</b> makes the box as small as its text needs, with the lines wrapped as they are now. The top-left corner stays where it is, and a callout keeps its arrow."
+        },
+        {
+          "h": "Arrange"
+        },
+        {
+          "p": "Where comments overlap, <b>Arrange</b> sets which one is in front: <b>Bring to Front</b>, <b>Bring Forward</b>, <b>Send Backward</b> or <b>Send to Back</b>. The order is saved in the file, so other PDF viewers show it the same way."
+        },
+        {
+          "h": "Locked, Printable and Marked"
+        },
+        {
+          "list": [
+            "A tick shows that the setting is on. A dash shows that it is on for some of the selected comments only: choose it to turn it on for all.",
+            "<b>Locked</b> keeps a comment from being moved or changed. Clear <b>Printable</b> to keep a comment on screen but off the paper."
+          ]
         }
       ]
     },
@@ -864,12 +1031,42 @@
         {
           "list": [
             "<b>Options</b> sorts, groups and filters the cards by page, author, type, status or [layer](#markup-layers). Clear <b>Measurements</b> there to hide measurements from the list.",
+            "<b>Options</b> › <b>Hide All Comments</b> takes every comment off the pages for a clear look. See [Hiding all comments](#hiding-comments).",
             "Comments on a hidden layer stay in the list, dimmed, with “On a hidden layer”.",
             "Markups that lie wholly outside their page are flagged at the top (“3 outside the page”). <b>Bring Back</b> moves them onto their pages in one Undo step.",
             "<b>Find</b> (press <kbd>Enter</kbd>) looks through the comments' text and replies.",
             "Click a card to go to its comment. <kbd>F2</kbd> edits its text.",
             "<b>Comment</b> › <b>Export CRS (Excel)</b> builds a comment review sheet, in the Standard CRS or your project's own Excel form (see [Comment review sheets (CRS) and project templates](#crs-templates)). It has a Sheet column with the [sheet numbers](#sheet-names), and <b>Only visible layers</b> leaves out comments on hidden layers."
           ]
+        }
+      ]
+    },
+    "hiding-comments": {
+      "title": "Hiding all comments",
+      "summary": "Take every comment and measurement off the pages for a clear look at the drawing, without changing the file.",
+      "body": [
+        {
+          "steps": [
+            "Choose <b>View</b> › <b>Hide All Comments</b>, or <b>Options</b> › <b>Hide All Comments</b> in the Comments pane.",
+            "The status bar says <b>Comments hidden</b>. Choose <b>Show</b> there to bring them back."
+          ]
+        },
+        {
+          "shot": "hiding-comments-1",
+          "alt": "A drawing with its comments hidden, the Comments pane dimmed and the note in the status bar",
+          "caption": "1 The dimmed list · 2 Comments hidden, with Show"
+        },
+        {
+          "list": [
+            "Everything the Comments pane lists is hidden: comments, stamps, measurements and drawn signatures. Form fields, links, page marks and layers stay.",
+            "The Comments pane keeps its list, dimmed. Clicking a card shows the comments again and goes to that one.",
+            "Choosing a comment or measuring tool, pasting a comment or importing comments shows them again too, with a short note, so you never work on comments you cannot see.",
+            "It is a view for this tab only. Nothing is saved in the file: opening it again shows every comment.",
+            "Printing, the CRS and other exports ignore it. They follow their own choices, such as <b>Print what</b>."
+          ]
+        },
+        {
+          "tip": "To hide only some comments, put them on a [markup layer](#markup-layers) and hide that layer."
         }
       ]
     },
@@ -1553,6 +1750,7 @@
           "list": [
             "<b>Form</b> › <b>Highlight Fields</b> shows or hides the tint.",
             "<b>Form</b> › <b>Reset Form</b> puts every field back to its default.",
+            "Click a button to run it, an image field to pick a picture, an empty signature field to sign it, and a date field's calendar button to pick a day. See [Buttons and image fields](#button-image-fields) and [Signature and date fields](#signature-date-fields).",
             "A file that does not allow form filling keeps its fields read-only."
           ]
         }
@@ -1560,7 +1758,7 @@
     },
     "creating-fields": {
       "title": "Creating form fields",
-      "summary": "Add text fields, check boxes, radio buttons, list boxes, dropdowns, buttons and image fields to any PDF.",
+      "summary": "Add text fields, check boxes, radio buttons, list boxes, dropdowns, buttons, image fields, signature fields and date fields to any PDF.",
       "body": [
         {
           "shot": "creating-fields-1",
@@ -1581,9 +1779,94 @@
           "list": [
             "Radio buttons drawn one after another form one group: only one of them can be on.",
             "For a list box or dropdown, add its items in the Properties pane.",
-            "A button's <b>On click</b> can reset the form, go to a page, open a web link or print. Choose it in the Properties pane.",
-            "Click an image field to put a PNG or JPG picture in it. Right-click it for <b>Clear Image</b>.",
+            "<b>Button</b> and <b>Image</b>: see [Buttons and image fields](#button-image-fields).",
+            "<b>Signature</b> and <b>Date</b>: see [Signature and date fields](#signature-date-fields).",
+            "Right-click a field for <b>Duplicate</b> (<kbd>{{duplicate}}</kbd>): the copy gets the next free name.",
             "{{app}} never runs a form's scripts."
+          ]
+        }
+      ]
+    },
+    "button-image-fields": {
+      "title": "Buttons and image fields",
+      "summary": "Add a button that resets the form, goes to a page, opens a web link or prints, and a field that takes a picture.",
+      "body": [
+        {
+          "h": "To add a button"
+        },
+        {
+          "steps": [
+            "On the <b>Form</b> tab, choose <b>Button</b> and drag a box on the page.",
+            "In the Properties pane, type its <b>Label</b> and set its look: font, size, colours, border, and flat or raised.",
+            "Choose what it does under <b>On click</b>: <b>Reset the form</b>, <b>Go to a page</b> (type a page or sheet number), <b>Open a web link</b> or <b>Print</b>."
+          ]
+        },
+        {
+          "shot": "button-image-fields-1",
+          "alt": "A form with two buttons and an image field, and the Properties pane of a button"
+        },
+        {
+          "list": [
+            "To try a button, choose <b>Hand</b> and click it. Reset asks first, and a web link shows its address and asks before the browser opens it.",
+            "After <b>Go to a page</b>, <kbd>{{prevView}}</kbd> goes back to where you were.",
+            "Buttons made in other PDF editors work the same for these four actions. Any other action, and every script, does nothing: {{app}} never runs a script and never sends form data."
+          ]
+        },
+        {
+          "h": "To add an image field"
+        },
+        {
+          "steps": [
+            "On the <b>Form</b> tab, choose <b>Image</b> and drag a box where the picture goes, for example a photo of a nameplate.",
+            "To fill it in, choose <b>Hand</b>, click the field and pick a PNG or JPG picture. It is fitted into the box with its proportions kept.",
+            "Right-click the field for <b>Clear Image</b>."
+          ]
+        },
+        {
+          "tip": "Buttons and image fields are standard PDF form fields. Other PDF viewers show them, and those that fill in forms can click them and pick a picture."
+        }
+      ]
+    },
+    "signature-date-fields": {
+      "title": "Signature and date fields",
+      "summary": "Mark the place for a signature, and add a date field with a calendar and a fixed date format.",
+      "body": [
+        {
+          "h": "Signature fields"
+        },
+        {
+          "steps": [
+            "On the <b>Form</b> tab, choose <b>Signature</b> and drag a box where the form is to be signed.",
+            "To sign, choose <b>Hand</b> and click the empty field. <b>Sign Field</b> opens: draw, type or upload your signature, or use your saved one.",
+            "Choose <b>Sign Field</b>. The signature is fitted into the box."
+          ]
+        },
+        {
+          "list": [
+            "Right-click a signed field for <b>Clear Signature</b>.",
+            "This is a drawn signature, not a certificate. The field stays a standard signature field, so another PDF program can still sign it with a certificate. See [Signing a document](#signing).",
+            "A field that was signed with a certificate is shown as it is and is never changed."
+          ]
+        },
+        {
+          "h": "Date fields"
+        },
+        {
+          "steps": [
+            "On the <b>Form</b> tab, choose <b>Date</b> and drag a box.",
+            "In the Properties pane, choose the <b>Date format</b>: 2026-12-18, 18/12/2026, 12/18/2026 or 18 Dec 2026.",
+            "To fill it in, type a date, or choose the calendar button (or press <kbd>Alt+Down</kbd>) and pick a day."
+          ]
+        },
+        {
+          "shot": "signature-date-fields-1",
+          "alt": "A date field with its calendar open, beside a signed signature field"
+        },
+        {
+          "list": [
+            "In the calendar, the arrow keys move by day and week, <kbd>Page Up</kbd> and <kbd>Page Down</kbd> by month, and <kbd>Enter</kbd> picks the day.",
+            "A typed date that does not fit the format is not taken, and a short message says which format is expected.",
+            "Date fields made in other PDF editors, with a format {{app}} can read, get the same calendar."
           ]
         }
       ]
@@ -2362,27 +2645,121 @@
     },
     "printing": {
       "title": "Printing",
-      "summary": "Print pages with or without comments, at the right size and quality.",
+      "summary": "Print on any paper size with a preview of every sheet, or save the sheets as a PDF.",
       "body": [
         {
           "steps": [
             "Press <kbd>{{print}}</kbd>.",
-            "Choose the pages, page size, comments and markups, and the quality (High for drawings).",
-            "Choose <b>Print</b>, then your printer in the browser's print dialog."
+            "Choose the pages, the paper and how the pages fit on it. The preview on the right shows every sheet as it will print.",
+            "Choose <b>Print</b>, then your printer in the next dialog. That dialog sets the printer, the copies and two-sided printing."
           ]
         },
         {
           "shot": "printing-1",
-          "alt": "The Print dialog"
+          "alt": "The Print dialog with its options and the sheet preview"
+        },
+        {
+          "h": "The options"
         },
         {
           "list": [
-            "Large drawings print sharpest through the browser's PDF viewer, which the dialog offers.",
-            "Under <b>Page handling</b>, <b>Tile</b> splits a page larger than the paper over several sheets at the scale you choose, with an overlap, cut marks and a label such as \"Page 5, row 2, column 3\" in each margin; the preview shows where each tile sits on its page. <b>Multiple</b> puts 2, 4, 6, 9 or 16 pages on each sheet, across or down, with an optional thin border.",
-            "Tick <b>Summarize comments</b> to print each comment's number beside it and, after the document, a table of the comments on the same paper: number, page or sheet number, author, the comment with its replies, and status. The table lists comments that have text; shapes without text and measurements are left out. In a file made with <b>Save as PDF</b>, each number in the list is a link to its page.",
-            "A drawing with [layers](#drawing-layers) prints as you see it, and the dialog says how many layers are hidden. Tick <b>Use the file's default layers</b> to print as the file sets them. Markups on hidden layers stay out too.",
-            "<b>File</b> › <b>Export Print-Ready PDF</b> saves a copy with comments and form values made part of the pages."
+            "<b>Pages</b>: all pages, the current page, the current view, or a range such as 1-3, 8. Add <b>Odd pages only</b> or <b>Even pages only</b>, and <b>Reverse order</b>.",
+            "<b>Page handling</b> › <b>Size</b>: <b>Fit to paper</b>, <b>Actual size</b> (for a drawing to scale), <b>Shrink oversized pages</b> or <b>Custom scale</b>. For <b>Tile</b> and <b>Multiple</b> see [Large pages on small paper, and several pages per sheet](#print-tile-multiple).",
+            "<b>Paper</b>: A0 to A5, Letter, Legal, Tabloid, ANSI C to E, Arch A to E, a custom size, or <b>Match page size</b>. Set the margins and the orientation, in millimetres or inches. <b>Auto-rotate pages</b> turns each page to suit the paper, and <b>Auto-centre pages</b> puts it in the middle.",
+            "<b>Output</b>: <b>Grayscale</b> prints without colour. <b>Print as image</b> sends pictures instead of lines and text, for a printer that has trouble with a file; choose its <b>Quality</b> (High for drawings).",
+            "<b>Print what</b>: the document with its markups, the document only, or the markups only. <b>Summarize comments</b> adds a list of the comments: see [Printing a comment summary](#print-comment-summary).",
+            "A drawing with [layers](#drawing-layers) prints as you see it, and the dialog says how many layers are hidden. Tick <b>Use the file's default layers</b> to print as the file sets them. Markups on hidden layers stay out too."
           ]
+        },
+        {
+          "h": "To save the sheets as a PDF"
+        },
+        {
+          "p": "Choose <b>Save as PDF…</b> instead of <b>Print</b>. The sheets are saved as a new file, with lines and text kept sharp, as the preview shows them: tiled, several to a sheet, in grayscale or with the comment summary. Your open document is not changed."
+        },
+        {
+          "list": [
+            "When you print, choose the same paper in the next dialog as in this one. The dialog names it.",
+            "Your choices are remembered on this device for next time, except the pages.",
+            "A document that does not allow printing cannot be printed. One that allows low quality only prints as pictures at standard quality.",
+            "<b>File</b> › <b>Export Print-Ready PDF</b> opens the same dialog at <b>Match page size</b> and <b>Actual size</b>, to save a copy with comments and form values made part of the pages."
+          ]
+        },
+        {
+          "tip": "The sheets are made on this device. Nothing is sent anywhere."
+        }
+      ]
+    },
+    "print-tile-multiple": {
+      "title": "Large pages on small paper, and several pages per sheet",
+      "summary": "Tile an A0 drawing over A4 sheets to tape together, or print 2 to 16 pages on each sheet.",
+      "body": [
+        {
+          "h": "To tile a large page"
+        },
+        {
+          "steps": [
+            "Press <kbd>{{print}}</kbd> and choose the paper your printer takes, for example A4.",
+            "Under <b>Page handling</b>, choose <b>Tile</b>.",
+            "Set the <b>Tile scale (%)</b>. 100 keeps the drawing to scale.",
+            "Set the <b>Overlap</b>: how much each sheet repeats of its neighbour, so the sheets can be glued.",
+            "Step through the sheets in the preview, then choose <b>Save as PDF…</b> or <b>Print</b>."
+          ]
+        },
+        {
+          "shot": "print-tile-multiple-1",
+          "alt": "The Print dialog tiling a large drawing, with the tile and its place on the page",
+          "caption": "1 Tile options · 2 This tile · 3 Where the tile sits on its page"
+        },
+        {
+          "list": [
+            "<b>Cut marks</b> show where to trim each sheet.",
+            "<b>Label each tile</b> prints a line such as \"Page 5, row 2, column 3\" in the bottom margin, so the sheets cannot get mixed up. A small margin grows a little to make room for it.",
+            "Under the preview, a small picture of the page shows every tile, with this one filled."
+          ]
+        },
+        {
+          "h": "To print several pages on a sheet"
+        },
+        {
+          "steps": [
+            "Under <b>Page handling</b>, choose <b>Multiple</b>.",
+            "Choose <b>Pages per sheet</b>: 2, 4, 6, 9 or 16.",
+            "Choose the <b>Page order</b>: <b>Across, then down</b> or <b>Down, then across</b>.",
+            "Tick <b>Border round each page</b> for a thin line round every page."
+          ]
+        },
+        {
+          "p": "Each page is turned to fill its place on the sheet."
+        }
+      ]
+    },
+    "print-comment-summary": {
+      "title": "Printing a comment summary",
+      "summary": "Print a number beside each comment and, after the document, a table of the comments to read at a glance.",
+      "body": [
+        {
+          "steps": [
+            "Press <kbd>{{print}}</kbd>. Under <b>Print what</b>, keep <b>Document and markups</b>.",
+            "Tick <b>Summarize comments</b>.",
+            "Go to the last sheets in the preview to see the list, then choose <b>Save as PDF…</b> or <b>Print</b>."
+          ]
+        },
+        {
+          "shot": "print-comment-summary-1",
+          "alt": "The sheet preview showing the table of comments"
+        },
+        {
+          "list": [
+            "Each listed comment has its number beside it on its page. The numbers are the ones the Comments pane shows.",
+            "The table follows the document on the same paper, with the number, the page (or the [sheet number](#sheet-names), where one is set), the author, the comment with its replies under it, and the status.",
+            "The table lists comments that have text, whatever their kind: a text box, a note, or a cloud with a note. Shapes without text and measurements are left out, and there are no pictures.",
+            "A comment that does not print, because <b>Printable</b> is off or its layer is hidden, is not numbered or listed.",
+            "In a file made with <b>Save as PDF…</b>, each number in the table is a link to its page."
+          ]
+        },
+        {
+          "tip": "For a review sheet to fill in and send back, use <b>Comment</b> › <b>Export CRS (Excel)</b> instead. See [Reviewing comments](#reviewing-comments)."
         }
       ]
     },

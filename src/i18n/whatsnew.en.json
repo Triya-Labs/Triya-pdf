@@ -1,6 +1,28 @@
 {
   "releases": [
     {
+      "id": "v1.3.0",
+      "date": "2026-12-19",
+      "title": "Version 1.3.0: stamps, a full Print dialog and four new form fields",
+      "items": [
+        "A Stamp gallery on Comment and Home: 85 ready-made stamps in eight sets (Standard, Engineering, Sign-off, Dated, QA/QC, Piping and mechanical, Electrical and instruments, Civil and structural), with a filter box, Recent and Favourites. The Stamp button places the stamp you used last.",
+        "Make your own stamps: words, a sign-off table or a date, with a shape, border, symbol, colour and fonts, and a live preview. Values such as the date, your name, the sheet number and the revision fill themselves in, and a blank is asked for when you place the stamp.",
+        "Review status stamps follow your status scheme, with your name, the date, and the document's number and revision. Change a placed stamp's values in the Properties pane.",
+        "The Stamps Palette window shows every set. Make a stamp from a picture file, a PDF page, the clipboard or an area of the page, and share stamps with Export Stamps and Import Stamps.",
+        "Place on Pages puts one stamp on every page, a range, or the odd or even pages, at a corner, an edge or the centre, as one Undo step.",
+        "A new Print dialog with a preview of every sheet: paper sizes from A0 to A5, Letter, ANSI and Arch, margins, fit, actual size or a custom scale, odd or even pages, reverse order, grayscale, and Save as PDF.",
+        "Print large drawings on small paper: Tile splits a page over several sheets with an overlap, cut marks and a label on each tile. Multiple puts 2 to 16 pages on a sheet.",
+        "Summarize comments prints a number beside each comment and a table of the comments after the document. In a saved PDF, each number links to its page.",
+        "Four new form fields: Button (reset the form, go to a page, open a web link, print), Image, Signature and Date with its own calendar. Triya PDF never runs a form's scripts.",
+        "Click an empty signature field to sign it with your drawn, typed or saved signature. The field can still be signed with a certificate in another PDF program.",
+        "The comment menu shows a tick for Locked, Printable and Marked. Duplicate (Ctrl+D) copies comments, stamps, measurements, links and form fields. Fit Box by Text Content sizes a text box to its text, and Arrange brings a comment to the front or sends it back.",
+        "Hide All Comments, on the View tab and in the Comments pane, clears the pages for a look at the drawing. Nothing changes in the file, and the status bar shows when comments are hidden.",
+        "The PDF overlay now catches very small changes, such as one changed digit, a decimal point or a minus sign in a table. Group nearby joins changes that sit close together into one entry.",
+        "The ribbon tabs read Home, View, Comment, Measure, Form, Organize, Convert, Compare, Protect, Help.",
+        "Fixed: printing with markups now keeps form fields, and a file with an open password prints through the browser's PDF viewer without a hidden prompt."
+      ]
+    },
+    {
       "id": "v1.2.0",
       "date": "2026-11-30",
       "title": "Version 1.2.0: measuring rebuilt, with layers, links and sheet tools",

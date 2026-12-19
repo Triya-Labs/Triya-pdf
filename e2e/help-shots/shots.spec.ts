@@ -34,6 +34,17 @@ import {
   sheetNamesShot,
   templatesShot,
 } from './m15Shots.ts';
+import {
+  buttonImageShot,
+  commentMenuShot,
+  hidingCommentsShot,
+  myStampsShot,
+  printSummaryShot,
+  printTileShot,
+  signatureDateShot,
+  stampPaletteShot,
+  stampsOnPagesShot,
+} from './m16Shots.ts';
 import { shoot, type Box } from './shoot.ts';
 import {
   DRAWING,
@@ -500,6 +511,19 @@ test('stamps-1: the Stamp gallery', async ({ page }) => {
   await shoot(page, 'stamps-1', { clip: g, pad: 8 });
 });
 
+// M16-16: the stamp maker, the Stamps Palette and Place on Pages (D-98).
+test('my-stamps-1: the stamp maker', async ({ page }) => {
+  await myStampsShot(page);
+});
+
+test('stamp-palette-1: the Stamps Palette', async ({ page }) => {
+  await stampPaletteShot(page);
+});
+
+test('stamps-on-pages-1: Place on Pages', async ({ page }) => {
+  await stampsOnPagesShot(page);
+});
+
 test('selecting-comments-1: a marquee selection', async ({ page }) => {
   await reviewedDrawing(page);
   await ribbonTab(page, 'Comment').click();
@@ -514,6 +538,15 @@ test('selecting-comments-1: a marquee selection', async ({ page }) => {
     clip: await pageBox(page, DRAWING, 140, 205, 600, 315),
     pad: 0,
   });
+});
+
+// M16-16: the comment menu (D-94) and Hide All Comments (D-95).
+test('comment-menu-1: the menu of a text box', async ({ page }) => {
+  await commentMenuShot(page);
+});
+
+test('hiding-comments-1: comments hidden', async ({ page }) => {
+  await hidingCommentsShot(page);
 });
 
 test('comment-properties-1: the Properties pane', async ({ page }) => {
@@ -1286,6 +1319,15 @@ test('creating-fields-2: a new field and its properties', async ({ page }) => {
   });
 });
 
+// M16-16: Button, Image, Signature and Date fields (D-96).
+test('button-image-fields-1: buttons and an image field', async ({ page }) => {
+  await buttonImageShot(page);
+});
+
+test('signature-date-fields-1: a signed field and the calendar', async ({ page }) => {
+  await signatureDateShot(page);
+});
+
 test('field-order-1: the tab order list', async ({ page }) => {
   await start(page);
   await open(page, FORM);
@@ -1874,6 +1916,15 @@ test('printing-1: the Print dialog', async ({ page }) => {
   await expect(d.getByTestId('print-count')).toHaveText(/will print/);
   await expect(d.locator('[data-sheet="0"]')).toBeVisible(); // the sheet preview, drawn
   await shoot(page, 'printing-1', { clip: d, pad: 8 });
+});
+
+// M16-16: Tile and the comment summary in the Print dialog (D-97).
+test('print-tile-multiple-1: a drawing tiled on A4', async ({ page }) => {
+  await printTileShot(page);
+});
+
+test('print-comment-summary-1: the table of comments', async ({ page }) => {
+  await printSummaryShot(page);
 });
 
 test('recovery-1: the Recover dialog', async ({ page }) => {

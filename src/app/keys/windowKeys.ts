@@ -45,6 +45,8 @@ export const WINDOW_KEYS: readonly WindowKey[] = [
     ['Shift+ArrowLeft', 'Shift+ArrowRight', 'Shift+ArrowUp', 'Shift+ArrowDown'],
     msg('shortcuts.window.importNudge'),
   ),
+  // M16-16: a date field's calendar (M16-10, D-96), read by the field itself.
+  k('dateCalendar', ['Alt+ArrowDown'], msg('shortcuts.window.dateCalendar')),
   k('nextDifference', [NEXT_DIFFERENCE_KEY], msg('shortcuts.window.nextDifference')),
   k('prevDifference', [PREV_DIFFERENCE_KEYS], msg('shortcuts.window.prevDifference')),
   k('blink', [BLINK_KEY.toUpperCase()], msg('shortcuts.window.blink'), true),
