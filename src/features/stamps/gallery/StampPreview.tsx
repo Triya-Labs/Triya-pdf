@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { recordError } from '../../../app/diagnostics';
 import type { StampDesign } from '../../../model/stamps/design';
+import type { StampPicture } from '../../../model/stamps/picture';
 import { renderEngine } from '../../view/host';
+import { pictureUrl } from './pictureUrl';
 import { previewDesign } from './previewDesign';
 
 interface Drawn {
@@ -50,13 +52,47 @@ function draw(key: string): Promise<Drawn | null> {
 
 export interface StampPreviewProps {
   design: StampDesign;
+  /** A picture stamp: its picture is shown, the design is not drawn. */
+  picture?: StampPicture | undefined;
   /** The box the preview fits in (CSS px); a stamp is never drawn larger than its own size. */
   width: number;
   height: number;
 }
 
 /** The preview picture (decorative: its tile carries the stamp's name). */
-export function StampPreview({ design, width, height }: StampPreviewProps) {
+export function StampPreview({ design, picture, width, height }: StampPreviewProps) {
+  if (picture) return <PicturePreview picture={picture} width={width} height={height} />;
+  return <DesignPreview design={design} width={width} height={height} />;
+}
+
+function PicturePreview({
+  picture,
+  width,
+  height,
+}: {
+  picture: StampPicture;
+  width: number;
+  height: number;
+}) {
+  const url = pictureUrl(picture);
+  const k = Math.min(1, width / picture.width, height / picture.height);
+  return (
+    <span className="stamp-preview" style={{ width, height }} data-drawn={url ? '' : undefined}>
+      {url ? (
+        <img
+          src={url}
+          alt=""
+          loading="lazy"
+          width={Math.max(1, Math.round(picture.width * k))}
+          height={Math.max(1, Math.round(picture.height * k))}
+          draggable={false}
+        />
+      ) : null}
+    </span>
+  );
+}
+
+function DesignPreview({ design, width, height }: StampPreviewProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const [seen, setSeen] = useState(false);
   const [pic, setPic] = useState<Drawn | null>(null);

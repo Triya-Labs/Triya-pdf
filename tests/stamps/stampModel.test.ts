@@ -15,7 +15,12 @@ import {
   type Measure,
   type StampDesign,
 } from '../../src/model/stamps/design';
-import { collectionText, myStampFrom, uniqueStampName } from '../../src/model/stamps/myStamps';
+import {
+  collectionText,
+  myStampFrom,
+  uniqueStampName,
+  type MyStamp,
+} from '../../src/model/stamps/myStamps';
 import { dragBox, onPage, redrawnBox } from '../../src/model/stamps/place';
 import { readStamps, stampEntryFromPdf, stampEntryToPdf } from '../../src/model/stamps/triyaData';
 import {
@@ -287,7 +292,7 @@ describe('Triya data and My stamps', () => {
           blanks: { 'NCR no.': '17' },
           created: 0,
           modified: 0,
-        },
+        } as MyStamp,
       ],
       new Date('2026-12-18T10:00:00Z'),
     );

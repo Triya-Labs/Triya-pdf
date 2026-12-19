@@ -103,6 +103,15 @@ export async function renderSnapshot(docId: string, page: number, rect: Rect): P
  * promise (rendered while the clipboard waits).
  */
 export function copySnapshot(docId: string, page: number, rect: Rect): void {
+  // An area asked for by another feature (a stamp From Page Area, M16-15) goes to it instead.
+  if (taker) {
+    const take = taker;
+    taker = null;
+    cancelKeyRect();
+    appStore.getState().setTool('select');
+    take(docId, page, rect);
+    return;
+  }
   const blocked = snapshotBlocked(docId);
   if (blocked) {
     showStatusToast(docId, blocked, false);
@@ -129,6 +138,29 @@ export function copySnapshot(docId: string, page: number, rect: Rect): void {
     },
   );
 }
+
+// ---- an area for another feature ---------------------------------------------------
+
+/** Who gets the next area instead of the clipboard (until the tool is left). */
+let taker: ((docId: string, page: number, rect: Rect) => void) | null = null;
+
+/**
+ * Turns the Snapshot tool on for one area that goes to `take` instead of the
+ * clipboard (From Page Area, M16-15): a drag on a page, or from the keyboard
+ * the rectangle in the middle of the current page and Enter. Leaving the tool
+ * (Esc, another tool) forgets it.
+ */
+export function takeArea(
+  docId: string,
+  take: (docId: string, page: number, rect: Rect) => void,
+): void {
+  appStore.getState().setTool('snapshot');
+  taker = take;
+  if (fromKeyboard()) startKeyRect(docId, documentStore.getState().docs[docId]?.view.page ?? 0);
+}
+
+/** Whether the next area goes to another feature (the tool's hint says so). */
+export const takingArea = (): boolean => taker !== null;
 
 // ---- the keyboard rectangle ------------------------------------------------------
 
@@ -178,6 +210,7 @@ export function registerSnapshotCommands(): () => void {
   });
   // Leaving the tool drops the keyboard rectangle.
   const offTool = appStore.subscribe((s) => {
+    if (s.tool !== 'snapshot') taker = null;
     if (s.tool !== 'snapshot' && snapshotStore.getState().key) cancelKeyRect();
   });
   return () => {

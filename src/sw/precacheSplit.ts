@@ -39,6 +39,9 @@ const BACKGROUND = [
   // library, background too) and the maker, only when a stamp is made or placed.
   /(^|\/)assets\/stampDraw-[\w-]+\.js$/,
   /(^|\/)assets\/StampMaker-[\w-]+\.js$/,
+  // Stamp sources, collections and Place on Pages (M16-15, D-98): dialogs opened from the
+  // Stamps Palette.
+  /(^|\/)assets\/SourceDialogs-[\w-]+\.js$/,
   // Typed signatures' handwriting fonts (M6-13, ADR-022 d3): only for Sign Document.
   /(^|\/)fonts\/sig-[\w-]+\//,
   // OCR (M5, ADR-020 d2): the worker, Tesseract's WASM and the English data, only for OCR.

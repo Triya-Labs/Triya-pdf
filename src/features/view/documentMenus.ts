@@ -15,6 +15,7 @@ import { setStatus } from '../annotate/comments/threadActions';
 import { annotationState } from '../annotate/selection';
 import { rootsOf } from '../annotate/transfer/copyPaste';
 import { selectionAnchor } from '../select/selectedText';
+import { pagesTarget } from '../stamps/sources/placeOnPages';
 import { textSelectionOf } from '../select/textSelection';
 import { clientPointOf, pageInView, viewOf, type Point } from './pagePoint';
 
@@ -71,6 +72,8 @@ export function commentMenu(docId: string): ContextMenuEntry[] {
       ? [{ kind: 'submenu', id: 'comment.arrange', choices: arrangeChoices() } as const]
       : []),
     ...(fitTargets(docId).length > 0 ? [cmd('comment.fitToText')] : []),
+    // Place on Pages (M16-15, D-98, Q21): one selected Triya stamp on many pages.
+    ...(pagesTarget(docId) ? [cmd('comment.placeOnPages')] : []),
     sep('style'),
     cmd('comment.copyStyle'),
     cmd('comment.applyStyle'),

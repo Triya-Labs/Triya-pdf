@@ -1,24 +1,13 @@
-// Picture stamps (M3-14, §7.3, M3-Q4): Image Stamp places a PNG/JPG, or the
-// first page of a PDF as a vector appearance; PDFium writes the appearance
-// (B7), and the file's name goes to /Subj and /Contents. Also the pasted
-// image's path (M7-08). The review status stamp that M3-14 drew into a PNG
-// is a vector Triya stamp since M16-14 (gallery/catalog.ts, D-98).
-import type { PluginRegistry } from '@embedpdf/core';
-import {
-  PdfAnnotationSubtype,
-  uuidV4,
-  type PdfAnnotationObject,
-  type PdfStampAnnoObject,
-} from '@embedpdf/models';
-import type {
-  AnnotationCapability,
-  AnnotationTool,
-  HandlerFactory,
-} from '@embedpdf/plugin-annotation';
-import { documentStore } from '../../app/store/documentStore';
+// Picture stamps (M3-14, §7.3, M3-Q4): a PNG/JPG, or a PDF page as a vector
+// appearance, placed as a standard Stamp; PDFium writes the appearance (B7),
+// and its name goes to /Subj and /Contents. Used by picture stamps kept in
+// My stamps (M16-15: From File, From Clipboard, From Page Area) and by the
+// pasted image (M7-08). The Image Stamp tool of M3-14 became From File.
+import { PdfAnnotationSubtype, uuidV4, type PdfStampAnnoObject } from '@embedpdf/models';
+import type { AnnotationCapability } from '@embedpdf/plugin-annotation';
 import { requestProfile } from '../settings/profile/profileStore';
 import { capability, hostStore } from '../view/host';
-import { stampStore, type StampImage } from './stampStore';
+import type { StampImage } from './stampStore';
 
 interface Pos {
   x: number;
@@ -49,16 +38,6 @@ function rectAt(
   return { origin: { x, y }, size: { width: size.width, height: size.height } };
 }
 
-export async function placeImageStamp(
-  docId: string,
-  pageIndex: number,
-  pos?: Pos,
-): Promise<string | null> {
-  const img = stampStore.getState().image;
-  if (!img) return null;
-  return placeImage(docId, pageIndex, img, { subject: img.name, contents: img.name }, pos);
-}
-
 /**
  * An Image Stamp of `img` (its placed size in points) centred on `pos` (the
  * page's middle without one), kept on the page: one undo step. Also the
@@ -70,6 +49,8 @@ export async function placeImage(
   img: Pick<StampImage, 'data' | 'mimeType' | 'width' | 'height'>,
   text: { subject: string; contents?: string },
   pos?: Pos,
+  /** Its box as given (a picture stamp dragged to a size, M16-15), instead of `pos`. */
+  box?: PdfStampAnnoObject['rect'],
 ): Promise<string | null> {
   const page = pageSize(docId, pageIndex);
   if (!page) return null;
@@ -79,7 +60,7 @@ export async function placeImage(
     type: PdfAnnotationSubtype.STAMP,
     id,
     pageIndex,
-    rect: rectAt(pos ?? { x: page.width / 2, y: page.height / 2 }, img, page),
+    rect: box ?? rectAt(pos ?? { x: page.width / 2, y: page.height / 2 }, img, page),
     subject: text.subject,
     ...(text.contents === undefined ? {} : { contents: text.contents }),
     flags: ['print'],
@@ -91,50 +72,4 @@ export async function placeImage(
     mimeType: img.mimeType,
   });
   return id;
-}
-
-/** A click on the page places the stamp (the plugin's tool plumbing, our placement). */
-function clickHandler(
-  place: (docId: string, page: number, pos: Pos) => Promise<string | null>,
-): HandlerFactory<PdfAnnotationObject> {
-  return {
-    annotationType: PdfAnnotationSubtype.STAMP,
-    create(context) {
-      return {
-        onClick: (pos) => {
-          const docId = documentStore.getState().activeId;
-          if (docId) void place(docId, context.pageIndex, pos);
-        },
-      };
-    },
-  };
-}
-
-const tool = (id: string, place: Parameters<typeof clickHandler>[0]): AnnotationTool =>
-  ({
-    id,
-    name: id,
-    labelKey: `annotation.${id}`,
-    categories: ['annotation', 'markup'],
-    // Existing stamps keep EmbedPDF's own stamp tool for selection and resizing.
-    matchScore: () => 0,
-    interaction: {
-      exclusive: false,
-      cursor: 'copy',
-      isDraggable: true,
-      isResizable: true,
-      lockAspectRatio: true,
-    },
-    defaults: { type: PdfAnnotationSubtype.STAMP },
-    pointerHandler: clickHandler(place),
-  }) as unknown as AnnotationTool;
-
-/** Called once the plugin registry is up (DocumentHost). */
-export function installStampTools(registry: PluginRegistry): void {
-  try {
-    const cap = capability<AnnotationCapability>(registry, 'annotation');
-    cap.addTool(tool('imageStamp', placeImageStamp));
-  } catch {
-    // The annotation plugin is always registered (plugins.ts).
-  }
 }

@@ -83,6 +83,10 @@ function fakeSpawn(world: FakeWorld) {
       formFacts: () => ({ tabs: [], annotated: [], defaults: {}, encrypted: false }),
       ownFields: () => ({ fields: [], dates: [] }),
       ownFieldEdit: () => ({ objects: [], firstNew: 0, page: 0 }),
+      stampPages: () => ({ objects: [], firstNew: 0, placed: [] }),
+      stampSource: () => ({ source: null, pages: 0, problem: 'pdfBroken' as const }),
+      stampCollectionBuild: () => ({ data: new ArrayBuffer(0) }),
+      stampCollectionRead: () => ({ collection: null, problem: 'empty' as const }),
       checkSignatures: () => [],
       pageViewports: () => [],
       crs: () => {

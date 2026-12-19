@@ -36,9 +36,11 @@ export interface StampGalleryProps {
   onPick: (key: string) => void;
   onNewStamp: () => void;
   onPalette: () => void;
+  /** Place on Pages… at the foot (M16-15); left out where there is no document. */
+  onPages?: (() => void) | undefined;
 }
 
-export function StampGallery({ onPick, onNewStamp, onPalette }: StampGalleryProps) {
+export function StampGallery({ onPick, onNewStamp, onPalette, onPages }: StampGalleryProps) {
   const { t } = useTranslation();
   const ids = useId();
   const sets = useCatalog();
@@ -181,7 +183,12 @@ export function StampGallery({ onPick, onNewStamp, onPalette }: StampGalleryProp
                         onTileKey(e, s.key);
                       }}
                     >
-                      <StampPreview design={s.design} width={ART_W} height={ART_H} />
+                      <StampPreview
+                        design={s.design}
+                        picture={s.picture}
+                        width={ART_W}
+                        height={ART_H}
+                      />
                       <span className="stamp-tile-name" aria-hidden="true">
                         {s.name}
                       </span>
@@ -206,6 +213,14 @@ export function StampGallery({ onPick, onNewStamp, onPalette }: StampGalleryProp
           label={t('stamps.gallery.palette')}
           onClick={onPalette}
         />
+        {onPages ? (
+          <Button
+            size="small"
+            variant="subtle"
+            label={t('stamps.pages.action')}
+            onClick={onPages}
+          />
+        ) : null}
       </div>
     </div>
   );

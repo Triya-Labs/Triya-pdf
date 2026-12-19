@@ -12,7 +12,7 @@ import { expect, test } from './support/fixtures.ts';
 // stamp per code of the active scheme, replaces the Dynamic Stamp dialog and
 // writes the words the CRS has always read. The Stamps Palette window lists
 // every set and manages My stamps and favourites. Image Stamp left the
-// ribbon; Tell Me still opens it.
+// ribbon; Tell Me still finds it and opens From File (M16-15).
 
 interface Obj {
   id: string;
@@ -172,7 +172,7 @@ test('gallery by keyboard: a review status stamp asks the number and revision an
   expect(tail).not.toMatch(/\/Subtype\s*\/Image/);
 });
 
-test('Stamps Palette: sets, favourite, copy to My stamps, rename, delete, place; Home has the button; Tell Me opens Image Stamp', async ({
+test('Stamps Palette: sets, favourite, copy to My stamps, rename, delete, place; Home has the button; Tell Me opens From File', async ({
   page,
 }) => {
   const { id } = await open(page);
@@ -248,7 +248,7 @@ test('Stamps Palette: sets, favourite, copy to My stamps, rename, delete, place;
   await expect(gallery(page)).toBeVisible();
   await page.keyboard.press('Escape');
 
-  // Tell Me still finds Image Stamp and opens it.
+  // Tell Me still finds Image Stamp: it opens From File (M16-15).
   await page.keyboard.press('Alt+q');
   const box = page.getByRole('combobox', { name: 'Tell me what you want to do' });
   await box.fill('image stamp');
@@ -257,7 +257,7 @@ test('Stamps Palette: sets, favourite, copy to My stamps, rename, delete, place;
     .getByTestId('tell-me')
     .getByRole('option', { name: /Image Stamp/ })
     .click();
-  await expect(page.getByRole('dialog', { name: 'Image stamp' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Stamp from file' })).toBeVisible();
 });
 
 for (const theme of ['light', 'dark'] as const) {

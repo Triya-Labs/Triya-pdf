@@ -13,6 +13,9 @@ import type { ListRequest } from '../model/print/commentList';
 import type { Sheet } from '../model/print/layout';
 import type { BuildTarget } from '../workers/work/printSession';
 import type { PrintWhat } from '../workers/work/printSheets';
+import type { StampPagesJob, StampedPage } from '../workers/work/stampPages';
+import type { PictureSource, SourceProblem } from '../workers/work/stampSource';
+import type { CollectionProblem, CollectionRead, CollectionStamp } from '../model/stamps/myStamps';
 import type { LayerList } from '../model/ocg';
 import type { LayerStates } from '../workers/shared/layerCopy';
 import type { VectorOverlayRequest, VectorOverlayStats } from '../workers/work/vectorOverlay';
@@ -649,6 +652,47 @@ export interface WorkApi {
   ownFieldEdit: MethodSpec<
     { docId: string; op: OwnFieldOp },
     { objects: TransferObject[]; firstNew: number; page: number }
+  >;
+  /**
+   * Place on Pages (M16-15, D-98, ADR-039 Amendment 2 decision 5): one stamp
+   * on many pages, as objects for the Render worker's `pagesApply`
+   * (capability annotate): one drawing for the pages whose stamp reads the
+   * same, a small wrapper form and a Stamp annotation per page. `placed`:
+   * each new stamp's id, page and /Rect. Cancellable between pages.
+   */
+  stampPages: MethodSpec<
+    { docId: string; job: Omit<StampPagesJob, 'now'> },
+    { objects: TransferObject[]; firstNew: number; placed: StampedPage[] },
+    { done: number; total: number }
+  >;
+  /**
+   * A picture stamp's source (M16-15, D-98, ADR-039 Amendment 2 decision 7):
+   * one page of a PDF file (refused when it needs a password or forbids
+   * copying), or an area of an open document's page (user space; a trimmed
+   * vector copy, or a picture at 300 dpi; `permission-denied` without the
+   * copy permission, rule 9). `pages`: the file's page count.
+   */
+  stampSource: MethodSpec<
+    | { file: { data: ArrayBuffer; page: number } }
+    | { area: { docId: string; page: number; box: [number, number, number, number] } },
+    { source: PictureSource | null; pages: number; problem: SourceProblem | null }
+  >;
+  /**
+   * A stamp collection file's text (M16-15, docs/formats/triya-stamps-v1.md):
+   * designs, and pictures as base64.
+   */
+  stampCollectionBuild: MethodSpec<
+    { name: string; stamps: CollectionStamp[] },
+    { data: ArrayBuffer }
+  >;
+  /**
+   * A stamp collection file read as data only and checked against the format
+   * and its limits; nothing in it is run (rule 4). `problem`: why it is not
+   * one this version reads.
+   */
+  stampCollectionRead: MethodSpec<
+    { data: ArrayBuffer },
+    { collection: CollectionRead | null; problem: CollectionProblem | 'tooLarge' | null }
   >;
   /**
    * The Print dialog's sheets (M16-08, D-97, ADR-039 Amendment 3). Prepare:

@@ -1,14 +1,32 @@
 # Triya PDF stamp collection — format, version 1
 
 **Status: version 1.** Written by M16-13 (D-98, [ADR-039](../adr/039-m16-stamps-print-forms.md)
-Amendment 2) when the person exports My stamps (for now from the warning before **Clear all local
-data**). M16-15 adds Export and Import in the Stamps Palette and may add fields an older reader can
-ignore; any other change gets a new `version`, and the app refuses a version it does not know.
+Amendment 2) when the person exports My stamps from the warning before **Clear all local data**,
+and since M16-15 by **Export Stamps…** in the Stamps Palette (the selected stamp or a whole set)
+and read by **Import Stamps…**. M16-15 added the optional `picture` entry, which a reader of the
+first files leaves out; any change an older reader cannot ignore gets a new `version`, and the app
+refuses a version it does not know.
 
-A collection is **plain JSON** (UTF-8), named `<name>.triya-stamps.json`. It holds stamp
-**designs**, never pictures of them, never a placed stamp's values, and never the answers the
-person last typed into a stamp's blanks (those stay on the device). Import reads it as data only:
-nothing in it is run (rule 4).
+A collection is **plain JSON** (UTF-8), named `<name>.triya-stamps.json`. Each stamp is a
+**design** (drawn by the app) or a **picture** (a PNG, a JPG or a one-page PDF the person made a
+stamp from). It never holds a placed stamp's values or the answers the person last typed into a
+stamp's blanks (those stay on the device).
+
+## Import
+
+Import reads the file as data only: nothing in it is run, and nothing is fetched (rule 4). The
+Work worker parses it and checks it field by field:
+
+- a file over 64 MB, or one that is not JSON with `"format": "triya-stamps"`, is refused;
+- a `version` above 1 is refused ("made by a newer version");
+- at most 500 stamps are read; a stamp that is neither a valid design nor a valid picture is left
+  out and counted, and the person is told how many;
+- a picture's bytes must be what its `type` says (checked by their first bytes, never by a name),
+  at most 20 MB; a PDF picture is opened like any file chosen with From File: one that needs a
+  password or forbids copying its content is left out (rule 9);
+- the stamps are added as a **set of their own**, named by `name` (a name already in use gets a
+  number: "Site office stamps (2)"), next to My stamps in the gallery and the palette. Their names
+  are kept as written. **Delete Set…** removes the set.
 
 ## Example
 
@@ -44,15 +62,32 @@ nothing in it is run (rule 4).
 
 ## Top level
 
-| Field      | Type   | Meaning                                                             |
-| ---------- | ------ | ------------------------------------------------------------------- |
-| `format`   | string | Always `"triya-stamps"`.                                            |
-| `version`  | number | `1`.                                                                |
-| `name`     | string | The collection's name; Import makes it a named set.                 |
-| `exported` | string | ISO 8601 time of export (information only).                         |
-| `stamps`   | array  | At most 500 entries, each `{ "name": string, "design": <design> }`. |
+| Field      | Type   | Meaning                                                            |
+| ---------- | ------ | ------------------------------------------------------------------ |
+| `format`   | string | Always `"triya-stamps"`.                                           |
+| `version`  | number | `1`.                                                               |
+| `name`     | string | The collection's name; Import makes it a named set.                |
+| `exported` | string | ISO 8601 time of export (information only).                        |
+| `stamps`   | array  | At most 500 entries, each `{ "name": string, "design": <design> }` |
+|            |        | or `{ "name": string, "picture": <picture> }`.                     |
 
 A stamp's `name` is at most 80 characters.
+
+## Picture
+
+```json
+{
+  "name": "Company seal",
+  "picture": { "type": "png", "width": 180, "height": 90, "data": "iVBORw0KGgo…" }
+}
+```
+
+| Field    | Type                           | Meaning                                                     |
+| -------- | ------------------------------ | ----------------------------------------------------------- |
+| `type`   | `"png"` \| `"jpeg"` \| `"pdf"` | What `data` is. A PDF's first page is the stamp (a vector). |
+| `width`  | number                         | The stamp's own width when placed, points (at most 2000).   |
+| `height` | number                         | Its height, points (at most 2000).                          |
+| `data`   | string                         | The file's bytes in base64 (standard alphabet); ≤ 20 MB.    |
 
 ## Design
 

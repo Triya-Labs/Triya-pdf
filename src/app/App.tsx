@@ -78,7 +78,7 @@ import { LinkEditDialog } from '../features/annotate/tools/LinkEditDialog';
 import { DeleteThreadDialog } from '../features/annotate/comments/DeleteThreadDialog';
 import { SchemesDialog } from '../features/stamps/schemes/SchemesDialog';
 import { CommentStylesDialog } from '../features/annotate/palette/CommentStylesDialog';
-import { ImageStampDialog } from '../features/stamps/StampDialogs';
+import { StampSources } from '../features/stamps/sources/StampSources';
 import { StampsPalette } from '../features/stamps/gallery/StampsPalette';
 import { MyStampsDialogs } from '../features/stamps/my/MyStampsDialogs';
 import { CalibrateDialog, SetScaleDialog } from '../features/measure/ScaleDialogs';
@@ -307,7 +307,7 @@ export function App() {
         <SchemesDialog />
         <CommentStylesDialog />
         <StampsPalette />
-        <ImageStampDialog />
+        <StampSources />
         <MyStampsDialogs />
         <SetScaleDialog />
         <CalibrateDialog />

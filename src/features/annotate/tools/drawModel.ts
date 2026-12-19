@@ -20,8 +20,6 @@ export const DRAW_TOOLS = [
   'ink',
   'inkHighlighter',
   'link',
-  // Image Stamp (M3-14): a tool of ours, registered with the plugin (stamps/stampTools.ts).
-  'imageStamp',
   // Stamps (M16-13, M16-14, D-98): a Triya stamp, built in, from the status scheme or the
   // person's own design (stamps/my/triyaStamp.ts).
   'triyaStamp',
@@ -105,7 +103,6 @@ export const KEYBOARD_PLACED: ReadonlySet<DrawTool> = new Set([
   'textComment',
   'freeText',
   'typewriter',
-  'imageStamp',
   'triyaStamp',
   'signatureStamp',
   'signatureInk',

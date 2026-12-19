@@ -97,7 +97,7 @@ export interface V3Result {
  * Resolves once the viewer holds every copied markup (the copy reloads its
  * annotations after the step is applied), or after `ms` at the latest.
  */
-function whenPresent(docId: string, nms: readonly string[], ms = 10_000): Promise<void> {
+export function whenPresent(docId: string, nms: readonly string[], ms = 10_000): Promise<void> {
   const cap = annotationCapability();
   const scope = cap?.forDocument(docId);
   const all = (): boolean => {
