@@ -10,7 +10,9 @@ import {
   displayFromUser,
   layoutSheets,
   mm,
+  overviewSheet,
   selectPages,
+  tileMapOf,
   type LayoutOptions,
   type Rect,
   type Sheet,
@@ -265,5 +267,136 @@ describe('S39 multiple pages per sheet', () => {
       expect(b.x).toBeGreaterThanOrEqual(p.cell.x - 0.01);
       expect(b.y + b.height).toBeLessThanOrEqual(p.cell.y + p.cell.height + 0.01);
     }
+  });
+});
+
+// M16-11 (D-97, plan §11): Tile and Multiple as the dialog uses them.
+describe('M16-11 tile', () => {
+  const A1L: SourcePage = { pageIndex: 3, width: 2383.94, height: 1683.78 };
+  const A3 = PAPERS.A3;
+  const zero = { top: 0, right: 0, bottom: 0, left: 0 };
+  const tile = (o: Partial<{ labels: boolean; cutMarks: boolean; percent: number }> = {}) =>
+    ({
+      mode: 'tile',
+      percent: 100,
+      overlap: mm(10),
+      cutMarks: true,
+      labels: true,
+      ...o,
+    }) as const;
+
+  it('keeps a strip at the foot for the label when there is no margin, so it never covers the drawing', () => {
+    const sheets = layoutSheets([A1L], opts({ paper: A3, margins: zero, handling: tile() }));
+    expect(sheets.length).toBeGreaterThan(1);
+    for (const s of sheets) {
+      const cell = s.placements[0]?.cell as Rect;
+      const label = s.label;
+      if (!label) throw new Error('no label');
+      // The tile starts above the strip; the label sits in it, on the paper.
+      close(cell.y, mm(5));
+      expect(label.y).toBeGreaterThan(0);
+      expect(label.y + label.size).toBeLessThanOrEqual(cell.y + 0.01);
+      // Between the tile's trim lines: no cut mark in the bottom margin runs through it.
+      const ticks = s.cutMarks.filter(([x1, y1, x2]) => x1 === x2 && y1 < cell.y);
+      expect(ticks.length).toBeGreaterThan(0);
+      for (const [x] of ticks) expect(x < label.x || x > label.x + label.maxWidth).toBe(true);
+      const b = box(s);
+      expect(b.y).toBeGreaterThanOrEqual(cell.y - 0.01);
+    }
+    // Without labels the tile takes the whole sheet.
+    const bare = layoutSheets(
+      [A1L],
+      opts({ paper: A3, margins: zero, handling: tile({ labels: false }) }),
+    );
+    close(bare[0]?.placements[0]?.cell.y ?? -1, 0);
+    expect(bare[0]?.label).toBeUndefined();
+  });
+
+  it('tiles only the part in view when that part is larger than the paper', () => {
+    // 1,500 × 900 pt of an A0 plan, from 400 pt in and 300 pt down, on A4 at 100 %.
+    const view: SourcePage = { ...A0L, region: { x: 400, y: 300, width: 1500, height: 900 } };
+    const sheets = layoutSheets([view], opts({ handling: tile() }));
+    const map = tileMapOf(sheets, 0);
+    if (!map) throw new Error('no tile map');
+    expect(map.tiles).toHaveLength(sheets.length);
+    // The tiles cover exactly the part in view (displayed space, y up).
+    close(map.content.x, 400);
+    close(map.content.y, A0L.height - 300 - 900);
+    close(map.content.width, 1500);
+    close(map.content.height, 900);
+  });
+
+  it('keeps a fixed orientation for the tiles', () => {
+    const sheets = layoutSheets([A0L], opts({ orientation: 'portrait', handling: tile() }));
+    expect(sheets.every((s) => s.width < s.height)).toBe(true);
+    expect(sheets[0]?.tile).toMatchObject({ rows: 4, cols: 7 });
+  });
+
+  it('maps every tile of a page for the preview: its parts, the one shown and the whole page', () => {
+    const sheets = layoutSheets(
+      [A4P(0), A0L, { ...A0L, pageIndex: 1 }],
+      opts({ handling: tile() }),
+    );
+    // The A4 page prints on one sheet, then two A0 pages of 25 tiles each.
+    expect(sheets).toHaveLength(51);
+    expect(tileMapOf(sheets, 0)).toBeNull();
+    const map = tileMapOf(sheets, 32); // page 2's 7th tile: row 2, column 2
+    if (!map) throw new Error('no tile map');
+    expect(map).toMatchObject({ pageIndex: 1, rows: 5, cols: 5, current: 6 });
+    expect(map.tiles).toHaveLength(25);
+    expect(map.tiles[6]).toEqual(sheets[32]?.placements[0]?.clip);
+    close(map.content.width, A0L.width);
+    close(map.content.height, A0L.height);
+    // The whole page, drawn small for the overview: the page at actual size on its own sheet.
+    const whole = overviewSheet(map);
+    expect([whole.width, whole.height]).toEqual([map.content.width, map.content.height]);
+    expect(whole.placements[0]?.pageIndex).toBe(1);
+    expect(box(whole)).toEqual({
+      x: 0,
+      y: 0,
+      width: map.content.width,
+      height: map.content.height,
+    });
+  });
+});
+
+describe('M16-11 multiple pages per sheet', () => {
+  const multiple = (perSheet: 2 | 4 | 6 | 9 | 16, order: 'across' | 'down' = 'across') =>
+    ({ mode: 'multiple', perSheet, order, border: false }) as const;
+
+  it('puts two A4 pages side by side on landscape A4, and nine or sixteen in square grids', () => {
+    const pages = Array.from({ length: 16 }, (_, i) => A4P(i));
+    const [two] = layoutSheets(pages, opts({ handling: multiple(2) }));
+    expect(two?.width).toBeGreaterThan(two?.height ?? 0);
+    const [l, r] = [box(two as Sheet, 0), box(two as Sheet, 1)];
+    expect(r.x).toBeGreaterThan(l.x + l.width);
+    close(r.y, l.y);
+    for (const [n, side] of [
+      [9, 3],
+      [16, 4],
+    ] as const) {
+      const [s] = layoutSheets(pages, opts({ handling: multiple(n) }));
+      expect(s?.placements).toHaveLength(n);
+      const xs = new Set(s?.placements.map((p) => Math.round(p.cell.x)));
+      const ys = new Set(s?.placements.map((p) => Math.round(p.cell.y)));
+      expect([xs.size, ys.size]).toEqual([side, side]);
+    }
+  });
+
+  it('draws the border round the page as placed, not round its cell', () => {
+    const [s] = layoutSheets(
+      [A4P(0), { ...A3L, pageIndex: 1 }],
+      opts({ handling: { ...multiple(4), border: true } }),
+    );
+    if (!s) throw new Error('no sheet');
+    s.placements.forEach((p, k) => {
+      const b = box(s, k);
+      const border = s.borders[k] as Rect;
+      close(border.x, b.x);
+      close(border.y, b.y);
+      close(border.width, b.width);
+      close(border.height, b.height);
+      expect(border.width).toBeLessThanOrEqual(p.cell.width + 0.01);
+    });
   });
 });

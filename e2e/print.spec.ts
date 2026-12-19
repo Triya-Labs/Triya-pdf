@@ -426,3 +426,121 @@ test("print through the browser's PDF viewer: an open-password file prints with 
   // The frame loaded under the CSP: the fixture's guard fails the test on any violation.
   expect(await guard.documentCspViolations()).toEqual([]);
 });
+
+/** A string as it appears in a qdf dump's /ActualText: UTF-16BE hex (qpdf writes it lower case). */
+const actualText = (s: string): string =>
+  `<feff${Array.from({ length: s.length }, (_, i) => s.charCodeAt(i).toString(16).padStart(4, '0')).join('')}>`;
+
+// M16-11 (D-97, plan §11): page handling Size, Tile and Multiple.
+test('Tile: an A0 plan on A4 with overlap, cut marks and labels; the preview shows where each tile sits', async ({
+  page,
+  pdfs,
+}) => {
+  test.skip(!hasQpdf(), 'qpdf reads the saved file');
+  await noFilePickers(page);
+  await page.goto('/');
+  await openFixture(page, pdfs.a0(2000), 'plan.pdf');
+  await page.keyboard.press('Control+P');
+  const d = dialog(page);
+  await d.getByRole('combobox', { name: 'Units' }).selectOption('mm');
+  await d.getByRole('combobox', { name: 'Paper size' }).selectOption('A4');
+  await d.getByRole('textbox', { name: 'Margins (mm)' }).fill('10');
+  const handling = d.getByRole('group', { name: 'Page handling' });
+  await handling.getByRole('radio', { name: 'Tile' }).check();
+  await expect(d.getByRole('spinbutton', { name: 'Tile scale (%)' })).toHaveValue('100');
+  await expect(d.getByRole('textbox', { name: 'Overlap (mm)' })).toHaveValue('10');
+  await expect(d.getByRole('checkbox', { name: 'Cut marks' })).toBeChecked();
+  await expect(d.getByRole('checkbox', { name: 'Label each tile' })).toBeChecked();
+  await expect(d.getByTestId('print-count')).toHaveText('1 page will print on 25 sheets.');
+  await expect(d.getByTestId('print-preview-caption')).toHaveText('Sheet 1 of 25 · A4 · 100%');
+  const map = d.getByRole('img', { name: /^Where this tile sits on page 1/ });
+  await expect(map).toHaveAccessibleName(
+    'Where this tile sits on page 1: row 1 of 5, column 1 of 5',
+  );
+  await d.getByRole('button', { name: 'Last sheet' }).click();
+  await expect(map).toHaveAccessibleName(
+    'Where this tile sits on page 1: row 5 of 5, column 5 of 5',
+  );
+  await expect(d.getByRole('img', { name: 'Sheet 25 of 25 as it will print' })).toHaveAttribute(
+    'data-sheet',
+    '24',
+  );
+  const overlap = d.getByRole('textbox', { name: 'Overlap (mm)' });
+  await overlap.fill('80');
+  await expect(overlap).toHaveAccessibleDescription('Enter an overlap from 0 to 50 mm.');
+  await expect(printButton(d)).toBeDisabled();
+  await overlap.fill('10');
+  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  const saved = await saveAsPdf(page, d);
+  const q = qpdf(saved.bytes);
+  expect(q?.check).toBe(0);
+  const qdf = q?.qdf ?? '';
+  // 25 landscape A4 sheets, each labelled in the shipped font (searchable), with cut marks.
+  const boxes = mediaBoxes(qdf);
+  expect(boxes).toHaveLength(25);
+  expect(boxes.every((b) => Math.round(b[2] ?? 0) === 842 && Math.round(b[3] ?? 0) === 595)).toBe(
+    true,
+  );
+  expect(qdf).toContain(actualText('Page 1, row 1, column 1'));
+  expect(qdf).toContain(actualText('Page 1, row 5, column 5'));
+  expect(qdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSans/);
+  expect(qdf).not.toContain('Helvetica');
+  expect(qdf).toContain('0.4 w');
+});
+
+test('Multiple: four pages a sheet down then across, with borders; kept for next time; Export Print-Ready prints one a sheet', async ({
+  page,
+}) => {
+  test.skip(!hasQpdf(), 'qpdf reads the saved file');
+  await noFilePickers(page);
+  await page.goto('/');
+  await openFixture(page);
+  await page.keyboard.press('Control+P');
+  const d = dialog(page);
+  await d.getByRole('combobox', { name: 'Paper size' }).selectOption('A4');
+  await d
+    .getByRole('group', { name: 'Page handling' })
+    .getByRole('radio', { name: 'Multiple' })
+    .check();
+  await expect(d.getByRole('combobox', { name: 'Pages per sheet' })).toHaveValue('2');
+  await d.getByRole('combobox', { name: 'Pages per sheet' }).selectOption('4');
+  await d.getByRole('combobox', { name: 'Page order' }).selectOption('down');
+  await d.getByRole('checkbox', { name: 'Border round each page' }).check();
+  // Each page turns in its cell with auto-rotate, whatever the orientation.
+  await expect(d.getByRole('checkbox', { name: 'Auto-rotate pages' })).toBeEnabled();
+  await expect(d.getByTestId('print-count')).toHaveText('3 pages will print on 1 sheet.');
+  await expect(d.getByRole('img', { name: 'Sheet 1 of 1 as it will print' })).toHaveAttribute(
+    'data-sheet',
+    '0',
+  );
+  await expect(d.getByTestId('print-tile-map')).toHaveCount(0);
+
+  const saved = await saveAsPdf(page, d);
+  const q = qpdf(saved.bytes);
+  expect(q?.check).toBe(0);
+  const qdf = q?.qdf ?? '';
+  expect(mediaBoxes(qdf).map((b) => b.map(Math.round))).toEqual([[0, 0, 595, 842]]);
+  // The three pages as forms on one sheet, each with its thin border.
+  expect(qdf).toMatch(/\/A0 Do/);
+  expect(qdf).toMatch(/\/A1 Do/);
+  expect(qdf).toMatch(/\/A2 Do/);
+  expect(qdf).toMatch(/q 0 G 0\.5 w( [\d.]+){4} re( [\d.]+){4} re( [\d.]+){4} re S Q/);
+
+  // The choices are kept; Export Print-Ready still makes one sheet a page.
+  await page.getByTestId('document-view').focus();
+  await page.keyboard.press('Control+P');
+  await expect(d.getByRole('radio', { name: 'Multiple' })).toBeChecked();
+  await expect(d.getByRole('combobox', { name: 'Pages per sheet' })).toHaveValue('4');
+  await page.keyboard.press('Escape');
+  await page.getByTestId('file-tab').click();
+  const backstage = page.getByTestId('backstage');
+  await backstage.getByRole('button', { name: 'Export Print-Ready PDF' }).first().click();
+  await backstage
+    .getByRole('region')
+    .getByRole('button', { name: 'Export Print-Ready PDF' })
+    .click();
+  await expect(d.getByRole('radio', { name: 'Size' })).toBeChecked();
+  await expect(d.getByTestId('print-count')).toHaveText('3 pages will print on 3 sheets.');
+});

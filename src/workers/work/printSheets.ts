@@ -46,12 +46,15 @@ import { PdfReader, inflateStream } from '../../model/pdf/reader';
 import type { StandardCrypt } from '../../model/pdf/security/standard';
 import { displayFromUser, type Affine, type Sheet } from '../../model/print/layout';
 import { prunePrintReady, PrintReadyFormatError } from '../../model/printReady';
+import { fontParts } from '../render/commentFonts/appearance';
+import type { FaceStore } from '../render/commentFonts/faces';
 import { rawCall } from '../render/pdfium';
 import { concatBytes, encodeLatin1, latin1 } from '../render/save/bytes';
 import { narrowTail, type ExtraObject } from '../render/save/narrowTail';
 import { FPDF_NO_INCREMENTAL, saveWithFlags } from '../render/save/writer';
 import { saveBaseOf } from '../render/save/xref';
 import type { JobSlice } from './scheduler';
+import { layoutLabels } from './sheetLabels';
 
 const FLAT_PRINT = 1;
 const FLATTEN_FAIL = 0;
@@ -133,6 +136,8 @@ export interface BuildOptions {
   markupsOnly: boolean;
   /** Each sheet's label, localized by the caller (tiles, M16-11); null: none. */
   labels?: readonly (string | null)[];
+  /** The shipped fonts labels are drawn with (none: no labels). */
+  faces?: FaceStore;
   /** The document's password (encrypted files). */
   password?: string | undefined;
   /** The flattened copy already read (kept by the print session). */
@@ -351,16 +356,20 @@ export async function buildSheetPdf(
     return f;
   };
 
-  const font = w.alloc();
-  w.put(
-    font,
-    D({
-      Type: N('Font'),
-      Subtype: N('Type1'),
-      BaseFont: N('Helvetica'),
-      Encoding: N('WinAnsiEncoding'),
-    }),
-  );
+  // Tile labels: shaped in a shipped font, one subset per face for the whole file (M16-11).
+  const labels = o.faces && o.labels ? await layoutLabels(o.faces, sheets, o.labels) : null;
+  const labelFonts = new Map<string, PdfRef>();
+  if (labels)
+    for (const [face, used] of labels.usage) {
+      const name = labels.names.get(face);
+      if (!name || !used.size) continue;
+      const nums = Array.from({ length: 5 }, () => w.alloc()); // Type0 first, in a row
+      const f = fontParts(face, used, nums[0] ?? 0, labels.faces.sub, { italic: false });
+      for (const part of f.parts)
+        if (part.data) await w.putStream(part.num, part.dict, part.data, true);
+        else w.put(part.num, part.dict);
+      labelFonts.set(name, f.type0);
+    }
   const lum = w.alloc();
   w.put(lum, D({ Type: N('ExtGState'), BM: N('Luminosity') }));
   const pagesRoot = w.alloc();
@@ -419,14 +428,15 @@ export async function buildSheetPdf(
       lines.push(
         `q 0 G 0.4 w ${sh.cutMarks.map((l) => `${fmt(l[0])} ${fmt(l[1])} m ${fmt(l[2])} ${fmt(l[3])} l`).join(' ')} S Q`,
       );
-    const label = o.labels?.[i];
-    if (sh.label && label) {
-      // Helvetica (WinAnsi): characters outside it are dropped (M16-11 brings a shipped font).
-      const text = label.replace(/[^\x20-\x7e]/g, '').replace(/[\\()]/g, (ch) => `\\${ch}`);
-      lines.push(
-        `q BT /Lbl ${fmt(sh.label.size)} Tf 0 g ${fmt(sh.label.x)} ${fmt(sh.label.y)} Td (${text}) Tj ET Q`,
-      );
-      res.set('Font', D({ Lbl: new PdfRef(font) }));
+    const label = labels?.ops[i];
+    if (labels && label) {
+      lines.push(label);
+      const fonts: PdfDict = new Map();
+      for (const name of labels.fonts[i] ?? []) {
+        const ref = labelFonts.get(name);
+        if (ref) fonts.set(name, ref);
+      }
+      res.set('Font', fonts);
     }
     const contentNum = w.alloc();
     await w.putStream(contentNum, new Map(), encodeLatin1(lines.join('\n')));

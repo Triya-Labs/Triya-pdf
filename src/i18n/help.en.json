@@ -2373,6 +2373,7 @@
         {
           "list": [
             "Large drawings print sharpest through the browser's PDF viewer, which the dialog offers.",
+            "Under <b>Page handling</b>, <b>Tile</b> splits a page larger than the paper over several sheets at the scale you choose, with an overlap, cut marks and a label such as \"Page 5, row 2, column 3\" in each margin; the preview shows where each tile sits on its page. <b>Multiple</b> puts 2, 4, 6, 9 or 16 pages on each sheet, across or down, with an optional thin border.",
             "A drawing with [layers](#drawing-layers) prints as you see it, and the dialog says how many layers are hidden. Tick <b>Use the file's default layers</b> to print as the file sets them. Markups on hidden layers stay out too.",
             "<b>File</b> › <b>Export Print-Ready PDF</b> saves a copy with comments and form values made part of the pages."
           ]

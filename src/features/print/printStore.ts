@@ -6,10 +6,11 @@
 // the browser's PDF viewer or as pictures (printRoute.ts); Save as PDF writes
 // the same sheets as a new file (never the original, rule 7). The options
 // used last are kept on this device (Privacy page, Clear all local data).
+// Tiles carry a label in their margin (M16-11), localized here (rule 11).
 import { createStore, useStore } from 'zustand';
 import { documentStore } from '../../app/store/documentStore';
 import { metaCan } from '../../app/store/capabilities';
-import { t } from '../../i18n';
+import { format, t } from '../../i18n';
 import type { Sheet, SourcePage } from '../../model/print/layout';
 import {
   accessStrategy,
@@ -72,6 +73,11 @@ function locale(): string {
   return typeof navigator !== 'undefined' ? navigator.language : 'en';
 }
 
+/** The paper usual where the app runs (A4, or Letter). */
+export function localPaper(): PrintOptions['paper'] {
+  return defaultOptions(locale()).paper;
+}
+
 /** The options to open with: the ones used last, over the defaults for this locale. */
 function keptOptions(): PrintOptions {
   const base = defaultOptions(locale());
@@ -117,7 +123,7 @@ export function openPrint(docId: string, intent: 'print' | 'save' = 'print'): vo
   const kept = keptOptions();
   const options: PrintOptions =
     intent === 'save'
-      ? { ...kept, paper: 'match', size: 'actual', markups: 'on', gray: false }
+      ? { ...kept, handling: 'size', paper: 'match', size: 'actual', markups: 'on', gray: false }
       : kept;
   hold?.();
   // The print copy lives in the Work worker: no respawn while the dialog is open.
@@ -309,6 +315,17 @@ async function begin(
   return Promise.race([ensurePrepared(pagesOf(plan)), abort]);
 }
 
+/** A tile's label in its bottom margin, "Page 5, row 2, column 3" (null: not a labelled tile). */
+export function tileLabel(sheet: Sheet | undefined): string | null {
+  const tile = sheet?.tile;
+  if (!tile || !sheet.label) return null;
+  return t('print.tile.labelText', {
+    page: format.number(tile.pageIndex + 1, 0),
+    row: format.number(tile.row, 0),
+    col: format.number(tile.col, 0),
+  });
+}
+
 /** Builds every sheet for `target` with progress. */
 async function build(
   printId: string,
@@ -318,9 +335,10 @@ async function build(
   signal: AbortSignal,
 ) {
   printStore.setState({ running: { phase: 'build', done: 0, total: sheets.length } });
+  const labels = sheets.map(tileLabel);
   return workClient().run(
     'printBuild',
-    { printId, sheets, gray, target },
+    { printId, sheets, gray, target, ...(labels.some(Boolean) ? { labels } : {}) },
     {
       signal,
       onProgress: (p) => {

@@ -1695,14 +1695,35 @@
     "pageCount_other": "{{n}} pages will print on {{sheets}}.",
     "sheets_one": "{{n}} sheet",
     "sheets_other": "{{n}} sheets",
+    "handling": {
+      "legend": "Page handling",
+      "size": "Size",
+      "tile": "Tile",
+      "multiple": "Multiple"
+    },
     "size": {
-      "legend": "Size",
       "label": "Page scaling",
       "fit": "Fit to paper",
       "actual": "Actual size",
       "shrink": "Shrink oversized pages",
       "custom": "Custom scale",
       "percent": "Scale (%)"
+    },
+    "tile": {
+      "percent": "Tile scale (%)",
+      "overlap": "Overlap ({{unit}})",
+      "cutMarks": "Cut marks",
+      "labels": "Label each tile",
+      "labelText": "Page {{page}}, row {{row}}, column {{col}}",
+      "where": "Row {{row}} of {{rows}}, column {{col}} of {{cols}}",
+      "map": "Where this tile sits on page {{page}}: row {{row}} of {{rows}}, column {{col}} of {{cols}}"
+    },
+    "multiple": {
+      "perSheet": "Pages per sheet",
+      "order": "Page order",
+      "across": "Across, then down",
+      "down": "Down, then across",
+      "border": "Border round each page"
     },
     "paper": {
       "legend": "Paper",
@@ -1811,7 +1832,8 @@
       "percent": "Enter a scale from {{min}} to {{max}} %.",
       "noPages": "None of these pages are odd or even as asked.",
       "margin": "Enter margins from 0 to {{max}} {{unit}}.",
-      "paper": "Enter a side from {{min}} to {{max}} {{unit}}."
+      "paper": "Enter a side from {{min}} to {{max}} {{unit}}.",
+      "overlap": "Enter an overlap from 0 to {{max}} {{unit}}."
     },
     "print": "Print",
     "save": "Save as PDF…",
