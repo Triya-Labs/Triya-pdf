@@ -7019,6 +7019,13 @@ circle.measure-hit-fill {
   min-width: 0;
 }
 
+/* Words and Look head their groups of fields. */
+.stamp-maker-words > legend,
+.stamp-maker-look > legend {
+  padding-bottom: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+}
+
 .stamp-maker-layouts {
   grid-auto-flow: column;
   justify-content: start;

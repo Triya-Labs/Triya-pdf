@@ -25,24 +25,22 @@ export function StampValues({ docId }: { docId: string }) {
   const locked = !canEdit || (one.flags?.includes('locked') ?? false);
   return (
     <GridSection id="stampValues" title={t('stamps.values.heading')}>
-      <div data-testid="stamp-values">
-        {tokens.length === 0 ? (
-          <p className="prop-empty">{t('stamps.values.none')}</p>
-        ) : (
-          tokens.map((k) => (
-            <TextProp
-              key={k}
-              label={isLiveToken(k) ? t(TOKEN_LABELS[k]) : k}
-              value={st.values[k] ?? ''}
-              disabled={locked}
-              onCommit={(v) => {
-                void setStampValues(docId, one.id, { ...st.values, [k]: v });
-              }}
-            />
-          ))
-        )}
-        {tokens.length ? <p className="prop-empty-hint">{t('stamps.values.hint')}</p> : null}
-      </div>
+      {tokens.length === 0 ? (
+        <p className="prop-empty-hint">{t('stamps.values.none')}</p>
+      ) : (
+        tokens.map((k) => (
+          <TextProp
+            key={k}
+            label={isLiveToken(k) ? t(TOKEN_LABELS[k]) : k}
+            value={st.values[k] ?? ''}
+            disabled={locked}
+            onCommit={(v) => {
+              void setStampValues(docId, one.id, { ...st.values, [k]: v });
+            }}
+          />
+        ))
+      )}
+      {tokens.length ? <p className="prop-empty-hint">{t('stamps.values.hint')}</p> : null}
     </GridSection>
   );
 }

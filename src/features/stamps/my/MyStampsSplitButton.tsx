@@ -88,7 +88,13 @@ export function MyStampsSplitButton({
     <span className="ribbon-split" data-split={command.id}>
       <RibbonButton ref={mainRef} command={command} large={large} tabIndex={mainTabIndex} />
       <DropdownMenu
-        trigger={<StampsArrow ref={arrowRef} label={label} tabIndex={arrowTabIndex} />}
+        trigger={
+          <StampsArrow
+            ref={arrowRef}
+            label={t('ui.splitButton.more', { label })}
+            tabIndex={arrowTabIndex}
+          />
+        }
         entries={entries}
       />
     </span>

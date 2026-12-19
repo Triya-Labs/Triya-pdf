@@ -25,13 +25,13 @@ async function measure(): Promise<Usage> {
       .then((db) => db.listRecent(1000))
       .then((l) => l.length)
       .catch(() => 0),
-    appDb()
-      .then((db) => db.listMyStamps())
-      .then((l) => l.length)
-      .catch(() => 0),
     storageClient()
       .call('list', null)
       .promise.then((l) => l.length)
+      .catch(() => 0),
+    appDb()
+      .then((db) => db.listMyStamps())
+      .then((l) => l.length)
       .catch(() => 0),
     navigator.storage.estimate().catch(() => undefined),
   ]);

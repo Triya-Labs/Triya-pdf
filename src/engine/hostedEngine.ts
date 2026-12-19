@@ -251,10 +251,14 @@ const isDrawnByUs = (docId: string, a: PdfAnnotationObject): boolean => {
   return false;
 };
 
-/** A transparent 1 × 1 PNG: the plugin's image of a markup we draw ourselves. */
+/**
+ * A transparent 1 × 1 PNG (grey and alpha, alpha 0): the plugin's image of a
+ * markup we draw ourselves. Until M16-13 this pixel was half-transparent blue,
+ * which tinted a selected Count marker's box.
+ */
 const BLANK_PNG = Uint8Array.from(
   atob(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   ),
   (c) => c.charCodeAt(0),
 );

@@ -127,8 +127,9 @@ test('a narrow ribbon folds groups into menus: keyboard, names, the command runs
   await page.goto('/');
   await page.getByRole('tab', { name: 'Comment', exact: true }).click();
   // The app is never narrower than 1280 px (§8); longer translations or larger
-  // text are what fold groups. Here the panel is made narrow instead.
-  await page.addStyleTag({ content: '.ribbon-panel { max-width: 520px; }' });
+  // text are what fold groups. Here the panel is made narrow instead (550 px
+  // since M16-13 added My Stamps to the Stamp group).
+  await page.addStyleTag({ content: '.ribbon-panel { max-width: 550px; }' });
   const bar = toolbar(page, 'Comment');
   // Manage Comments has the lowest priority: it folds first.
   const manage = bar.getByRole('button', { name: 'Manage Comments' });
