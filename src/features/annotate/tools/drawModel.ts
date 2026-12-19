@@ -20,10 +20,10 @@ export const DRAW_TOOLS = [
   'ink',
   'inkHighlighter',
   'link',
-  // Stamps (M3-14): tools of ours, registered with the plugin (stamps/stampTools.ts).
-  'dynamicStamp',
+  // Image Stamp (M3-14): a tool of ours, registered with the plugin (stamps/stampTools.ts).
   'imageStamp',
-  // My stamps (M16-13, D-98): a Triya stamp of the person's own design (stamps/my/triyaStamp.ts).
+  // Stamps (M16-13, M16-14, D-98): a Triya stamp, built in, from the status scheme or the
+  // person's own design (stamps/my/triyaStamp.ts).
   'triyaStamp',
   // Calibrate (M3-15): two clicks on the page (measure/calibrate.ts).
   'calibrate',
@@ -105,7 +105,6 @@ export const KEYBOARD_PLACED: ReadonlySet<DrawTool> = new Set([
   'textComment',
   'freeText',
   'typewriter',
-  'dynamicStamp',
   'imageStamp',
   'triyaStamp',
   'signatureStamp',

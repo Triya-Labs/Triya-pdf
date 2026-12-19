@@ -84,7 +84,7 @@ describe('selectsAfterDraw', () => {
       'polygon',
       'textComment',
       'freeText',
-      'dynamicStamp',
+      'triyaStamp',
       'measureLength',
       'formTextField',
     ])

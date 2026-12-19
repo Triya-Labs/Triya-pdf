@@ -31,8 +31,9 @@ import { recordError } from '../../../app/diagnostics';
 import { appStore } from '../../../app/store/appStore';
 import { documentStore } from '../../../app/store/documentStore';
 import { setDrawnByUs } from '../../../engine/hostedEngine';
-import { t } from '../../../i18n';
+import { format, t } from '../../../i18n';
 import { BLANK_STAMP_PDF } from '../../../model/measureCurve';
+import { withStatusLine } from '../../../model/stamps/builtIn';
 import { contentsOf, iconName, subjectOf, type StampDesign } from '../../../model/stamps/design';
 import { filledOf, type StampField } from '../../../model/stamps/field';
 import { boxAt, dragBox, onPage, redrawnBox, type Size } from '../../../model/stamps/place';
@@ -50,8 +51,11 @@ import { annotationCapability } from '../../annotate/selection';
 import { profileStore, requestProfile } from '../../settings/profile/profileStore';
 import { currentSheets, sheetNamesOf } from '../../sheets/sheetStore';
 import { capability, hostStore, renderEngine } from '../../view/host';
+import { stampByKey, type GalleryStamp } from '../gallery/catalog';
+import { noteStampUsed } from '../gallery/galleryStore';
+import { schemeStore } from '../schemes/schemeStore';
 import { stampStore } from '../stampStore';
-import { myStampById, myStampsStore, type Placement } from './myStampsStore';
+import { myStampsStore, type Placement } from './myStampsStore';
 
 /** The My Stamp tool's id (also the plugin's tool id and interaction mode). */
 export const TRIYA_STAMP_TOOL = 'triyaStamp' as const;
@@ -119,15 +123,31 @@ function annotationScope(docId: string) {
   return annotationCapability()?.forDocument(docId) ?? null;
 }
 
-/** The answers to use now for `id`'s blanks, or null when they must be asked first. */
-function answersFor(id: string): Values | null {
+/** The answers to use now for a stamp's blanks, or null when they must be asked first. */
+function answersFor(stamp: GalleryStamp): Values | null {
   const s = myStampsStore.getState();
-  const stamp = myStampById(id);
-  if (!stamp) return null;
   if (!asksFirst(stamp.design)) return {};
-  if (s.answers?.id === id) return s.answers.values;
+  if (s.answers?.id === stamp.key) return s.answers.values;
   return null;
 }
+
+/**
+ * The design a stamp is placed from. A review status stamp (D-23) carries the
+ * document's number and revision only when the document has them, so it never
+ * shows "Rev." alone.
+ */
+function templateOf(stamp: GalleryStamp, docId: string): StampDesign {
+  if (!stamp.design.status) return stamp.design;
+  const info = stampStore.getState().docInfo[docId];
+  return withStatusLine(stamp.design, {
+    docNo: Boolean(info?.docNo.trim()),
+    rev: Boolean(info?.rev.trim()),
+  });
+}
+
+/** Values Triya PDF fixes itself: a status stamp's date in the UI's own date format (M3-14). */
+const fixedValues = (design: StampDesign): Values =>
+  design.status ? { date: format.date(new Date()) } : {};
 
 /**
  * Places the current My stamp on `page`. With blanks to ask (and no answers
@@ -140,16 +160,33 @@ export async function placeMyStamp(
   where: Placement,
 ): Promise<string | null> {
   const { current } = myStampsStore.getState();
-  const stamp = myStampById(current);
+  const stamp = stampByKey(current);
   if (!stamp) return null;
-  const answers = answersFor(stamp.id);
+  const answers = answersFor(stamp);
   if (!answers) {
-    myStampsStore.setState({ blanks: { id: stamp.id, then: { docId, page, where } } });
+    myStampsStore.setState({ blanks: { id: stamp.key, then: { docId, page, where } } });
     return null;
   }
   // Used once unless "for every stamp until I change tools" was ticked.
   if (!myStampsStore.getState().answers?.keep) myStampsStore.setState({ answers: null });
-  return placeDesign(docId, page, stamp.design, answers, where);
+  const template = templateOf(stamp, docId);
+  return placeDesign(docId, page, template, answers, where, fixedValues(template));
+}
+
+/**
+ * Places the stamp `key` names with the answers kept for its blanks, asking
+ * nothing (Place on Pages in M16-15, the test probe); its id.
+ */
+export async function placeStampByKey(
+  docId: string,
+  page: number,
+  key: string,
+  where: Placement,
+): Promise<string | null> {
+  const stamp = stampByKey(key);
+  if (!stamp) return null;
+  const template = templateOf(stamp, docId);
+  return placeDesign(docId, page, template, stamp.blanks, where, fixedValues(template));
 }
 
 /** Places `template` filled with the live values and `answers` (one undo step); its id. */
@@ -159,6 +196,7 @@ export async function placeDesign(
   template: StampDesign,
   answers: Values,
   where: Placement,
+  fixed: Values = {},
 ): Promise<string | null> {
   const pg = pageOf(docId, page);
   const scope = annotationScope(docId);
@@ -167,7 +205,10 @@ export async function placeDesign(
   // The sheet's number and name (D-86) are read once per document version.
   if (/\{\s*sheet(Name)?\s*\}/u.test(JSON.stringify(template)))
     await currentSheets(docId).catch(() => undefined);
-  const values = placingValues(template, docId, page, answers);
+  const values = cleanValues(template, {
+    ...placingValues(template, docId, page, answers),
+    ...fixed,
+  });
   const field: StampField = { template, values };
   const filled = filledOf(field);
   let natural: Size | null;
@@ -256,18 +297,22 @@ function dropGhost(): void {
 
 /** The current stamp's ghost, drawn once per stamp (with today's values and the last answers). */
 function currentGhost(docId: string, page: number): Promise<Ghost | null> {
-  const stamp = myStampById(myStampsStore.getState().current);
+  const stamp = stampByKey(myStampsStore.getState().current);
   if (!stamp) return Promise.resolve(null);
-  if (ghost?.id === stamp.id) return Promise.resolve(ghost);
+  if (ghost?.id === stamp.key) return Promise.resolve(ghost);
   if (ghostFor) return ghostFor;
   const answers = myStampsStore.getState().answers?.values ?? stamp.blanks;
-  const filled = fill(stamp.design, placingValues(stamp.design, docId, page, answers));
+  const template = templateOf(stamp, docId);
+  const filled = fill(template, {
+    ...placingValues(template, docId, page, answers),
+    ...fixedValues(template),
+  });
   ghostFor = renderEngine()
     .rpc.call('stampPreview', { design: filled, scale: 2 })
     .promise.then((r) => {
       dropGhost();
       ghost = {
-        id: stamp.id,
+        id: stamp.key,
         url: URL.createObjectURL(new Blob([r.png], { type: 'image/png' })),
         size: { width: r.width, height: r.height },
       };
@@ -369,10 +414,14 @@ function handlerFactory(): HandlerFactory<PdfAnnotationObject> {
   };
 }
 
-/** Turns the tool on with My stamp `id` (asking its blanks first when it has any). */
+/**
+ * Turns the tool on with the stamp `id` names (a My stamp, a built-in or a
+ * status code: gallery/catalog.ts), asking its blanks first when it has any.
+ */
 export function pickMyStamp(id: string): void {
-  const stamp = myStampById(id);
+  const stamp = stampByKey(id);
   if (!stamp) return;
+  noteStampUsed(id);
   const s = myStampsStore.getState();
   if (s.current !== id) dropGhost();
   myStampsStore.setState({
@@ -470,10 +519,17 @@ export function installTriyaStamps(registry: PluginRegistry): () => void {
   const offStamps = myStampsStore.subscribe((s, prev) => {
     if (s.current !== prev.current || s.list !== prev.list) dropGhost();
   });
+  // A status stamp follows the active scheme and the document's number and revision.
+  const offSchemes = schemeStore.subscribe(dropGhost);
+  const offInfo = stampStore.subscribe((s, prev) => {
+    if (s.docInfo !== prev.docInfo) dropGhost();
+  });
   return () => {
     offEvents();
     offTool();
     offStamps();
+    offSchemes();
+    offInfo();
     setDrawnByUs('stamp', null);
     dropGhost();
   };

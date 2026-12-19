@@ -13,23 +13,6 @@ export interface EncoderApi {
     Blob
   >;
   /**
-   * A dynamic stamp (M3-14, ADR-015 decision 1): the lines drawn with the
-   * self-hosted Noto Sans into a PNG at `scale` px per point.
-   */
-  stamp: MethodSpec<
-    {
-      lines: string[];
-      color: string;
-      width: number;
-      height: number;
-      scale: number;
-      /** Absolute same-origin URLs of the fonts (fonts.ts). */
-      fontUrl: string;
-      cjkFontUrl?: string;
-    },
-    ArrayBuffer
-  >;
-  /**
    * A typed signature or initials (M6-13, ADR-022 decision 3): `text` in the
    * self-hosted handwriting font at `px`, cropped to the ink, as a PNG with a
    * transparent background. Null when nothing visible was drawn.

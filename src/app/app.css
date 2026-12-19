@@ -7464,6 +7464,174 @@ circle.measure-hit-fill {
   }
 }
 
+/* Stamps (M16-14, D-98): the Stamp button's gallery and the Stamps Palette window. */
+.stamp-gallery-popover {
+  z-index: var(--z-popover);
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 2 * var(--space-4)));
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-l);
+  background: var(--color-surface-raised);
+  box-shadow: var(--elevation-2);
+  color: var(--color-text);
+  font-size: var(--font-size-m);
+}
+
+.stamp-gallery {
+  display: flex;
+  flex-direction: column;
+  max-height: min(560px, calc(100vh - 160px));
+}
+
+.stamp-gallery-filter {
+  box-sizing: border-box;
+  width: auto;
+  margin: var(--space-3);
+}
+
+.stamp-gallery-list {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-0) var(--space-2);
+  overflow-y: auto;
+}
+
+.stamp-gallery-heading {
+  margin: var(--space-0);
+  padding: var(--space-2) var(--space-2);
+  color: var(--color-text);
+  font-weight: var(--font-weight-semibold);
+  font-size: var(--font-size-s);
+}
+
+.stamp-gallery-heading:has(.stamp-gallery-fold) {
+  padding: var(--space-0);
+}
+
+.stamp-gallery-fold {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  width: 100%;
+  padding: var(--space-2) var(--space-2);
+  border: none;
+  border-radius: var(--radius-s);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.stamp-gallery-fold:hover {
+  background: var(--color-hover);
+}
+
+.stamp-gallery-count {
+  margin-inline-start: auto;
+  color: var(--color-text-muted);
+  font-weight: var(--font-weight-regular);
+  font-variant-numeric: tabular-nums;
+}
+
+.stamp-gallery-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+  padding-bottom: var(--space-2);
+}
+
+.stamp-gallery-empty {
+  margin: var(--space-0);
+  padding: var(--space-1) var(--space-2) var(--space-3);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.stamp-gallery-foot {
+  display: flex;
+  gap: var(--space-2);
+  justify-content: space-between;
+  padding: var(--space-2);
+  border-top: var(--border-width) solid var(--color-border);
+}
+
+.stamp-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-items: center;
+  box-sizing: border-box;
+  min-width: 0;
+  padding: var(--space-2);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius-m);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.stamp-tile:hover {
+  background: var(--color-hover);
+}
+
+.stamp-tile[aria-selected='true'] {
+  border-color: var(--color-accent);
+  background: var(--color-selected);
+}
+
+.stamp-tile--large {
+  width: 196px;
+}
+
+/* A stamp is shown on paper, in both themes, as it will be on the page. */
+.stamp-preview {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: content-box;
+  max-width: 100%;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-page);
+  overflow: hidden;
+}
+
+.stamp-preview img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.stamp-tile-name {
+  max-width: 100%;
+  font-size: var(--font-size-s);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.stamps-window-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.stamps-window-set {
+  justify-content: space-between;
+}
+
+@media (forced-colors: active) {
+  .stamp-gallery-popover {
+    border: var(--border-width) solid ButtonText;
+  }
+
+  .stamp-tile[aria-selected='true'] {
+    outline: var(--border-width) solid Highlight;
+  }
+}
+
 /* Snapshot (M6-09): the tool takes the page's pointer; the rectangle being drawn. */
 .snapshot-layer {
   position: absolute;

@@ -47,7 +47,7 @@ import { ClipboardArrowRight20Regular } from '@fluentui/react-icons/svg/clipboar
 import { ClipboardPaste20Regular } from '@fluentui/react-icons/svg/clipboard-paste';
 import { Cloud20Filled, Cloud20Regular } from '@fluentui/react-icons/svg/cloud';
 import { CloudCheckmark20Regular } from '@fluentui/react-icons/svg/cloud-checkmark';
-import { Collections20Filled, Collections20Regular } from '@fluentui/react-icons/svg/collections';
+import { Collections20Regular } from '@fluentui/react-icons/svg/collections';
 import { Color20Regular } from '@fluentui/react-icons/svg/color';
 import { Comment20Regular } from '@fluentui/react-icons/svg/comment';
 import { CommentMultiple20Filled, CommentMultiple20Regular } from '@fluentui/react-icons/svg/comment-multiple';
@@ -281,8 +281,6 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'comment.cloud': { regular: { small: Cloud20Regular }, filled: { small: Cloud20Filled } },
   'comment.pencil': { regular: { small: Pen20Regular }, filled: { small: Pen20Filled } },
   'comment.stamp': { regular: { small: ApprovalsApp20Regular, large: ApprovalsApp32Regular, largeNative: 32 }, filled: { small: ApprovalsApp20Filled, large: ApprovalsApp32Filled, largeNative: 32 } },
-  'comment.imageStamp': { regular: { small: ImageAdd20Regular } },
-  'comment.myStamps': { regular: { small: Collections20Regular }, filled: { small: Collections20Filled } },
   'comment.link': { regular: { small: Link20Regular }, filled: { small: Link20Filled } },
   'comment.commentsPane': { regular: { small: CommentMultiple20Regular } },
   'comment.importComments': { regular: { small: ArrowImport20Regular } },
@@ -309,6 +307,8 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'view.returnToSelect': { regular: { small: CursorClick20Regular }, filled: { small: CursorClick20Filled } },
   'tool.previous': { regular: { small: ArrowHookUpLeft20Regular } },
   'comment.newStamp': { regular: { small: Add20Regular } },
+  'comment.stampsPalette': { regular: { small: Collections20Regular } },
+  'comment.imageStamp': { regular: { small: ImageAdd20Regular } },
   'comment.showAllComments': { regular: { small: Comment20Regular } },
   'comment.bringBackOffPage': { regular: { small: ArrowMoveInward20Regular } },
   'measure.length': { regular: { small: Ruler20Regular, large: Ruler32Regular, largeNative: 32 }, filled: { small: Ruler20Filled, large: Ruler32Filled, largeNative: 32 } },

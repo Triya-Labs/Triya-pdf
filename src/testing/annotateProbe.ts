@@ -25,7 +25,9 @@ import { lastCrs } from '../features/crs/crsExport';
 import { lastMeasureExport } from '../features/measure/export/measureExport';
 import { lastTemplateCrs } from '../features/crs/templates/templateExportFlow';
 import { lastAnnotationExport } from '../features/annotate/export/annotationExport';
-import { placeDynamicStamp } from '../features/stamps/stampTools';
+import { statusKey } from '../features/stamps/gallery/galleryModel';
+import { placeStampByKey } from '../features/stamps/my/triyaStamp';
+import { activeScheme, loadSchemes } from '../features/stamps/schemes/schemeStore';
 import { MEASURE_INTENT, type MeasureKind } from '../model/measurement';
 import type { CurveTool } from '../model/measureCurve';
 import { isStyleTool, type StyleProps } from '../features/annotate/tools/toolDefaults';
@@ -364,9 +366,12 @@ export function registerAnnotateProbe(hook: TestHook): void {
       annotationCapability()?.forDocument(docId).createAnnotation(page, annot);
       return annot.id;
     },
-    /** A dynamic stamp (M3-14) with the active scheme's first code, at a point. */
-    stamp: (docId: string, page: number, x: number, y: number) =>
-      placeDynamicStamp(docId, page, { x, y }),
+    /** A review status stamp (M3-14, M16-14) with the active scheme's first code, at a point. */
+    stamp: async (docId: string, page: number, x: number, y: number) => {
+      await loadSchemes();
+      const code = activeScheme().codes[0]?.code ?? '';
+      return placeStampByKey(docId, page, statusKey(code), { at: { x, y } });
+    },
     /** Turns a plugin tool on (tools without a ribbon button yet, e.g. the typewriter). */
     setTool: (docId: string, toolId: string) => {
       annotationCapability()?.forDocument(docId).setActiveTool(toolId);

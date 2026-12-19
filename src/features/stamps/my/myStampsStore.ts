@@ -16,6 +16,7 @@ import {
 } from '../../../model/stamps/myStamps';
 import { cleanValues, type Values } from '../../../model/stamps/values';
 import { appDb } from '../../../storage/appDb';
+import { forgetStamp } from '../gallery/galleryStore';
 
 /** What the maker opens on: a new stamp (from a design, or a fresh one), or a stamp to change. */
 export type MakerOpen =
@@ -44,7 +45,7 @@ export interface Answers {
 interface MyStampsState {
   list: MyStamp[];
   loaded: boolean;
-  /** The stamp the tool places (the last one picked or made). */
+  /** The stamp the tool places (the last one picked or made): its key (gallery/galleryModel.ts). */
   current: string | null;
   maker: MakerOpen | null;
   blanks: BlanksAsk | null;
@@ -86,7 +87,12 @@ export function loadMyStamps(): Promise<void> {
       myStampsStore.setState((s) => ({
         list,
         loaded: true,
-        current: s.current && list.some((m) => m.id === s.current) ? s.current : null,
+        // A built-in or a status stamp is not in the list (gallery/catalog.ts).
+        current:
+          s.current &&
+          (/^(builtin|status):/u.test(s.current) || list.some((m) => m.id === s.current))
+            ? s.current
+            : null,
       }));
     } catch (err) {
       recordError('stamps.myStamps', err);
@@ -181,6 +187,7 @@ export async function deleteMyStamp(id: string): Promise<void> {
     list: s.list.filter((m) => m.id !== id),
     current: s.current === id ? null : s.current,
   }));
+  forgetStamp(id);
 }
 
 export function openMaker(open: MakerOpen): void {

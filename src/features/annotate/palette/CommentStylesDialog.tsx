@@ -608,7 +608,7 @@ function ToolList({
 
 // ------------------------------------------------------------ toolbar
 
-interface ToolbarAction {
+export interface ToolbarAction {
   id: string;
   label: string;
   icon: ReactNode;
@@ -618,7 +618,7 @@ interface ToolbarAction {
 }
 
 /** One tab stop; Left/Right/Home/End move (rule 12). Disabled buttons stay focusable. */
-function Toolbar({ actions, label }: { actions: ToolbarAction[]; label: string }) {
+export function Toolbar({ actions, label }: { actions: ToolbarAction[]; label: string }) {
   const roving = useRovingToolbar(actions.length);
   return (
     <div className="styles-toolbar" role="toolbar" aria-label={label} onKeyDown={roving.onKeyDown}>
@@ -720,14 +720,17 @@ const Tile = forwardRef<
   );
 });
 
-function RenameField({
+export function RenameField({
   initial,
   label,
   onDone,
+  maxLength = MAX_NAME,
 }: {
   initial: string;
   label: string;
   onDone: (value: string | null) => void | Promise<void>;
+  /** The longest name (the Stamps Palette's is longer, M16-14). */
+  maxLength?: number;
 }) {
   const [value, setValue] = useState(initial);
   const ref = useRef<HTMLInputElement>(null);
@@ -741,7 +744,7 @@ function RenameField({
       className="ui-field-input styles-tile-input"
       aria-label={label}
       value={value}
-      maxLength={MAX_NAME}
+      maxLength={maxLength}
       onChange={(e) => {
         setValue(e.currentTarget.value);
       }}

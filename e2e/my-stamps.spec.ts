@@ -28,6 +28,11 @@ const objects = async (page: Page, id: string) =>
 const stamps = async (page: Page, id: string) =>
   (await objects(page, id)).filter((o) => o.type === STAMP);
 const ribbon = (page: Page) => page.getByRole('toolbar', { name: 'Comment commands' });
+const gallery = (page: Page) => page.getByTestId('stamp-gallery');
+const openGallery = async (page: Page) => {
+  await ribbon(page).getByRole('button', { name: 'Stamp gallery' }).click();
+  await expect(gallery(page)).toBeVisible();
+};
 const maker = (page: Page) => page.getByRole('dialog', { name: 'New stamp' });
 const blanks = (page: Page) => page.getByRole('dialog', { name: 'Fill in the stamp' });
 const host = (page: Page) => page.locator('.document-host');
@@ -78,8 +83,9 @@ async function at(page: Page, x: number, y: number) {
 
 /** A sign-off stamp with a blank, made in the maker (opened by the ribbon button). */
 async function makeSignOff(page: Page) {
-  // No stamps yet: the button opens the maker.
-  await ribbon(page).getByRole('button', { name: 'My Stamps', exact: true }).click();
+  // New Stamp… at the foot of the Stamp gallery opens the maker (M16-14).
+  await openGallery(page);
+  await gallery(page).getByRole('button', { name: 'New Stamp…' }).click();
   const d = maker(page);
   await expect(d).toBeVisible();
   await d.getByLabel('Name in My stamps').fill('Approved, checked');
@@ -170,7 +176,7 @@ test('make a stamp, place it by click, drag and Enter, change a value, save and 
     );
 
   // A value changed in the Properties pane: drawn again, one undo step.
-  await ribbon(page).getByRole('button', { name: 'My Stamps', exact: true }).click(); // tool off
+  await ribbon(page).getByRole('button', { name: 'Stamp', exact: true }).click(); // tool off
   await expect(host(page)).not.toHaveAttribute('data-tool', 'triyaStamp');
   await settled(page, id);
   await cap(page, 'annotate', 'select', id, 0, one!.id);
@@ -212,7 +218,7 @@ test('make a stamp, place it by click, drag and Enter, change a value, save and 
   );
 });
 
-test('the maker, the blanks dialog and the My Stamps menu pass axe, light and dark @a11y', async ({
+test('the maker, the blanks dialog and My stamps in the gallery pass axe, light and dark @a11y', async ({
   page,
 }) => {
   test.setTimeout(120_000);
@@ -226,15 +232,13 @@ test('the maker, the blanks dialog and the My Stamps menu pass axe, light and da
       await expect(maker(page)).toBeHidden();
     } else {
       // My stamps are kept on this device: the stamp made in light is still there.
-      await ribbon(page).getByRole('button', { name: 'More options for My Stamps' }).click();
-      const menu = page.getByRole('menu');
-      await expect(menu.getByRole('menuitem', { name: 'Approved, checked' })).toBeVisible();
+      await openGallery(page);
+      const mine = gallery(page).getByRole('listbox', { name: 'My stamps' });
+      await expect(mine.getByRole('option', { name: 'Approved, checked' })).toBeVisible();
       await shot(page, '05-menu-dark');
-      expect(await axe(page, '[role="menu"]')).toEqual([]);
-      await page.keyboard.press('Escape');
-      // The maker by keyboard: New Stamp… from the menu.
-      await ribbon(page).getByRole('button', { name: 'More options for My Stamps' }).click();
-      await page.getByRole('menuitem', { name: 'New Stamp…' }).click();
+      expect(await axe(page, '.stamp-gallery-popover')).toEqual([]);
+      // The maker: New Stamp… at the foot of the gallery.
+      await gallery(page).getByRole('button', { name: 'New Stamp…' }).click();
       await expect(maker(page)).toBeVisible();
       await maker(page).getByTestId('stamp-maker-shape').selectOption('oval');
       await maker(page).getByTestId('stamp-maker-border').selectOption('double');
@@ -242,8 +246,11 @@ test('the maker, the blanks dialog and the My Stamps menu pass axe, light and da
       expect(await axe(page, '[role="dialog"]')).toEqual([]);
       await maker(page).getByRole('button', { name: 'Cancel' }).click();
       // Picking the stamp asks for its blank first.
-      await ribbon(page).getByRole('button', { name: 'More options for My Stamps' }).click();
-      await page.getByRole('menuitem', { name: 'Approved, checked' }).click();
+      await openGallery(page);
+      await gallery(page)
+        .getByRole('listbox', { name: 'My stamps' })
+        .getByRole('option', { name: 'Approved, checked' })
+        .click();
       await expect(blanks(page)).toBeVisible();
       await shot(page, '07-blanks-dark');
       expect(await axe(page, '[role="dialog"]')).toEqual([]);

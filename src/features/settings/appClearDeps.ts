@@ -30,6 +30,7 @@ import { resetThinLines } from '../view/thinLines';
 import { resetLayerViews } from '../layers/layerViewStore';
 import { resetPrintOptions } from '../print/printStore';
 import { resetMyStamps } from '../stamps/my/myStampsStore';
+import { resetStampGallery } from '../stamps/gallery/galleryStore';
 import type { ClearDeps } from './clearAll';
 
 const hasCaches = (): boolean => typeof caches !== 'undefined';
@@ -95,5 +96,7 @@ export const appClearDeps: ClearDeps = {
     resetPrintOptions();
     // My stamps (M16-13): read again (none) when next needed.
     resetMyStamps();
+    // The stamp gallery's Recent, Favourites and folded sets (M16-14).
+    resetStampGallery();
   },
 };

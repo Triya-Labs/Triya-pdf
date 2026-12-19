@@ -11,7 +11,7 @@
 // Keys of an entry: /L layout, /Tt title, /Sb subtitle, /Vl values line, /Dt
 // date, /Tm time, /Rw sign-off rows (each [label value…]), /Sh shape, /B
 // border, /Sy symbol, /C colour, /Ft /Fb title and body fonts, /Df /Tf date
-// and time formats, /Lv the values as pairs of strings (a blank's name is
+// and time formats, /St true for a review status stamp, /Lv the values as pairs of strings (a blank's name is
 // the person's own words, in any script), /Rc the /Rect when saved. Unlike a
 // measurement's, a stamp's data is not bound to its shape: moved, resized or
 // turned in another editor, it is still the same design with the same values;
@@ -64,6 +64,7 @@ export function stampEntryToPdf(e: StampEntry): PdfJson {
   d['Fb'] = T(t.bodyFont);
   if (t.dateFormat) d['Df'] = N(t.dateFormat);
   if (t.timeFormat) d['Tf'] = N(t.timeFormat);
+  if (t.status) d['St'] = true;
   const pairs = Object.entries(e.values);
   if (pairs.length) d['Lv'] = pairs.flatMap(([k, v]) => [T(k), T(v)]);
   d['Rc'] = e.rect.map(r3);
@@ -100,6 +101,7 @@ export function stampEntryFromPdf(j: PdfJson | undefined): StampEntry | null {
     bodyFont: textOf(d['Fb']),
     dateFormat: nameOf(d['Df']),
     timeFormat: nameOf(d['Tf']),
+    status: d['St'] === true,
   };
   const template = designFrom(raw);
   if (!template) return null;

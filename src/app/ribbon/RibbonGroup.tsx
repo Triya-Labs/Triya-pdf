@@ -6,11 +6,11 @@ import { CommandIcon } from '../../ui/icons/CommandIcon';
 import { PALETTE_COMMANDS } from '../../features/annotate/tools/stylePalette';
 import { MeasureSplitButton } from '../../features/measure/MeasureSplitButton';
 import { PageMarksSplitButton } from '../../features/pageMarks/PageMarksSplitButton';
-import { MyStampsSplitButton } from '../../features/stamps/my/MyStampsSplitButton';
+import { StampSplitButton } from '../../features/stamps/gallery/StampSplitButton';
 import { groupLabelKey } from '../commandLabels';
 import type { CommandTab } from '../commands';
 import { RibbonButton, RibbonSplitButton } from './RibbonButton';
-import { MEASURE_SPLIT, MY_STAMPS_SPLIT, PAGE_MARKS_SPLIT } from './stops';
+import { MEASURE_SPLIT, PAGE_MARKS_SPLIT, STAMP_SPLIT } from './stops';
 import {
   commandsAtStep,
   groupCells,
@@ -73,10 +73,10 @@ export function RibbonGroup({ tab, group, step, stop, measure = false }: RibbonG
                   />
                 );
               }
-              if (c.id === MY_STAMPS_SPLIT) {
+              if (c.id === STAMP_SPLIT) {
                 const arrow = stop();
                 return (
-                  <MyStampsSplitButton
+                  <StampSplitButton
                     key={c.id}
                     command={c}
                     large={c.size === 'large'}
