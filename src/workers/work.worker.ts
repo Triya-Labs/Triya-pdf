@@ -8,7 +8,7 @@ import oxideWasmUrl from 'pdf-oxide-wasm/wasm?url';
 import subsetWasmUrl from 'harfbuzzjs/dist/harfbuzz-subset.wasm?url';
 import { RpcError } from '../engine/errors';
 import type { WorkApi } from '../engine/workApi';
-import { Transfer } from '../engine/protocol';
+import { Transfer, type ResultOf } from '../engine/protocol';
 import { serve } from './rpc-host';
 import { acquirePage, docPtrOf, rawCall, wasmMemory } from './render/pdfium';
 import {
@@ -34,6 +34,9 @@ import { SearchEngine } from './work/search';
 import { listAttachments, readAttachment } from './work/attachments';
 import { readFormFacts } from '../model/formFacts';
 import { editOwnField, readFieldFacts } from './work/formFields';
+import { stampPages } from './work/stampPages';
+import { areaSource, pdfPageSource } from './work/stampSource';
+import { COLLECTION_MAX_BYTES, collectionFrom, collectionText } from '../model/stamps/myStamps';
 import type { OwnFieldOp } from '../model/formFields/own';
 import { MARKUP_HEADING, readLayers, readMarkupLayers } from '../model/ocg';
 import { readViewports } from './work/viewports';
@@ -1473,6 +1476,83 @@ serve<WorkApi>(self, {
       return new Transfer({ objects, firstNew: e.firstNew, page }, [
         ...new Set(objects.map((o) => o.bytes.buffer as ArrayBuffer)),
       ]);
+    }),
+
+  // Place on Pages (M16-15, D-98): one stamp on many pages, one shared drawing.
+  stampPages: ({ docId, job }, ctx) =>
+    scheduler.run('interactive', ctx.signal, async (slice) => {
+      if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
+      const { doc } = await docs.get(docId);
+      requireCapability(securityOf(mod, docPtrOf(need(), doc.id)), 'annotate'); // rule 9
+      const e = new Edit(await liveReader(docId));
+      const placed = await stampPages(
+        e,
+        faces,
+        inflate,
+        { ...job, now: pdfDate(new Date()) },
+        slice,
+        (p) => {
+          ctx.progress(p);
+        },
+      );
+      const objects = e.objects();
+      return new Transfer({ objects, firstNew: e.firstNew, placed }, [
+        ...new Set(objects.map((o) => o.bytes.buffer as ArrayBuffer)),
+      ]);
+    }),
+
+  // Picture stamps (M16-15): a page of a PDF file, or an area of an open page.
+  stampSource: (req, ctx) =>
+    scheduler.run('interactive', ctx.signal, async () => {
+      if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
+      type Out = ResultOf<WorkApi, 'stampSource'>;
+      const list = (o: Out): Transfer<Out> =>
+        new Transfer(o, o.source ? [o.source.data, ...(o.source.thumb ? [o.source.thumb] : [])] : []);
+      try {
+        if ('file' in req) {
+          const r = await pdfPageSource(mod, new Uint8Array(req.file.data), req.file.page);
+          return list(
+            r.source
+              ? { source: r.source, pages: r.pages, problem: null }
+              : { source: null, pages: 0, problem: r.problem },
+          );
+        }
+        const { doc } = await docs.get(req.area.docId);
+        const ptr = docPtrOf(need(), doc.id);
+        requireCapability(securityOf(mod, ptr), 'copy'); // rule 9
+        const source = await areaSource(mod, ptr, req.area.page, req.area.box);
+        return list({ source, pages: doc.pageCount, problem: null });
+      } finally {
+        wasmBytes(); // a rendered picture grows the heap (ADR-004 respawn policy)
+      }
+    }),
+
+  // Stamp collection files (M16-15): written and read as data in the worker (rule 1).
+  stampCollectionBuild: ({ name, stamps }, ctx) =>
+    scheduler.run('interactive', ctx.signal, () => {
+      const bytes = new TextEncoder().encode(collectionText(name, stamps, new Date()));
+      return Promise.resolve(new Transfer({ data: bytes.buffer }, [bytes.buffer]));
+    }),
+
+  stampCollectionRead: ({ data }, ctx) =>
+    scheduler.run('interactive', ctx.signal, () => {
+      type Read = ResultOf<WorkApi, 'stampCollectionRead'>;
+      const read = (): Read | Transfer<Read> => {
+        if (data.byteLength > COLLECTION_MAX_BYTES) return { collection: null, problem: 'tooLarge' };
+        let parsed: unknown;
+        try {
+          parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data));
+        } catch {
+          return { collection: null, problem: 'notCollection' };
+        }
+        const r = collectionFrom(parsed);
+        if (!r.ok) return { collection: null, problem: r.problem };
+        return new Transfer(
+          { collection: r.collection, problem: null },
+          r.collection.stamps.flatMap((s) => (s.picture ? [s.picture.data] : [])),
+        );
+      };
+      return Promise.resolve(read());
     }),
 
   printPrepare: ({ docId, piece, layers, what, pages }, ctx) =>
