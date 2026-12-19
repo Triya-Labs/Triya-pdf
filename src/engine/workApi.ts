@@ -9,6 +9,7 @@ import type { CombineOptions, FieldRename } from '../model/combine';
 import type { SourceFacts } from '../workers/work/combineSources';
 import type { ImagePageSize } from '../model/imagePages';
 import type { PageVp } from '../workers/work/viewports';
+import type { ListRequest } from '../model/print/commentList';
 import type { Sheet } from '../model/print/layout';
 import type { BuildTarget } from '../workers/work/printSession';
 import type { PrintWhat } from '../workers/work/printSheets';
@@ -696,6 +697,12 @@ export interface WorkApi {
     { bytes: ArrayBuffer | null },
     { done: number; total: number }
   >;
+  /**
+   * Summarize comments (M16-12, D-97): the comment list shaped in the shipped
+   * font, wrapped to its paper and cut into sheets, kept under `listId` for
+   * the sheets that name it (`Sheet.list`). No comments: no sheets.
+   */
+  printSummary: MethodSpec<ListRequest, { listId: string; sheets: number }>;
   /** Rows of a built sheet (Print as image), RGBA, transferred. */
   printBand: MethodSpec<
     { printId: string; sheet: number; scale: number; top: number; rows: number },

@@ -1,83 +1,73 @@
-// Tile labels on print sheets (M16-11, D-97, ADR-039 Amendment 3: "labels
-// outside WinAnsi in a shipped font"). "Page 5, row 2, column 3" in a tile's
-// bottom margin, shaped with HarfBuzz in Noto Sans (and the library's
-// fallbacks), the font that ships with the app, never a system font. One
-// Type0 subset per face serves every sheet of the file; each run carries
-// /ActualText, so the label can be searched and copied. The words come from
-// the main thread (rule 11); M16-12's comment list can draw with the same
-// faces.
-import { libraryFamily } from '../../model/fonts/library';
+// Text on print sheets in a shipped font (M16-11, M16-12; D-97, ADR-039
+// Amendment 3: "labels outside WinAnsi in a shipped font"): tile labels
+// ("Page 5, row 2, column 3" in a tile's bottom margin), the numbers beside
+// comments and the comment list. Shaped with HarfBuzz in Noto Sans (and the
+// library's fallbacks), the font that ships with the app, never a system
+// font. One Type0 subset per face serves every sheet of the file; each run
+// carries /ActualText, so the text can be searched and copied. The words come
+// from the main thread (rule 11).
+import { libraryFamily, type LibraryFamily } from '../../model/fonts/library';
 import type { Sheet } from '../../model/print/layout';
-import { content, type Usage } from '../render/commentFonts/appearance';
+import { content, type Rgb, type Usage } from '../render/commentFonts/appearance';
 import type { CommentFaces, FaceStore } from '../render/commentFonts/faces';
-import { layout, type Face } from '../render/commentFonts/layout';
+import type { Subsetter } from '../render/commentFonts/hbsubset';
+import { layout, type Face, type Line } from '../render/commentFonts/layout';
 
-/** The family labels are set in. */
+/** The family sheet text is set in. */
 export const LABEL_FAMILY = 'notosans';
 /** The smallest size a long label is shrunk to before it is cut by its box. */
 const MIN_SIZE = 4;
 /** Line box per point of size: room under the baseline for descenders inside the clip. */
 const LINE_HEIGHT = 1.6;
 
-export interface LaidLabels {
-  /** Per sheet: the label's content (resource names L1, L2…), or null. */
-  ops: (string | null)[];
-  /** Per sheet: the font names its label uses. */
-  fonts: Set<string>[];
-  /** Glyphs used per face over every sheet, and each face's name. */
-  usage: Usage;
-  names: Map<Face, string>;
-  faces: CommentFaces;
+export function sheetFamily(): LibraryFamily {
+  const family = libraryFamily(LABEL_FAMILY);
+  if (!family) throw new Error('the sheet font is not in the library');
+  return family;
+}
+
+/** Where a block of lines goes on a sheet. */
+export interface TextPlace {
+  /** The left edge and the top of the first line's box, in sheet space. */
+  x: number;
+  top: number;
+  /** The box's width (lines are aligned in it and clipped by it). */
+  width: number;
+  size: number;
+  /** Each line's box height per point of size. */
+  lineHeight: number;
+  color: Rgb;
+  /** 0 left, 1 centre, 2 right. */
+  align?: 0 | 1 | 2;
 }
 
 /**
- * Lays out the label of every sheet that has a label place and a text; null
- * when none has (no font is loaded then).
+ * The text of one sheet file: every face gets one name (L1, L2…) and one
+ * record of the glyphs used, so the file carries one subset per face.
  */
-export async function layoutLabels(
-  store: FaceStore,
-  sheets: readonly Sheet[],
-  labels: readonly (string | null)[],
-): Promise<LaidLabels | null> {
-  const wanted = sheets.map((s, i) => (s.label && labels[i] ? (labels[i] ?? null) : null));
-  const texts = [...new Set(wanted.filter((t): t is string => t !== null))];
-  if (!texts.length) return null;
-  const family = libraryFamily(LABEL_FAMILY);
-  if (!family) throw new Error('the label font is not in the library');
-  const faces = await store.prepare(family, false, false, texts.join('\n'));
-  const usage: Usage = new Map();
-  const names = new Map<Face, string>();
-  const fonts: Set<string>[] = sheets.map(() => new Set());
-  const ops = sheets.map((sheet, i): string | null => {
-    const text = wanted[i];
-    const place = sheet.label;
-    if (!text || !place) return null;
-    let size = place.size;
-    let lines = layout(text, faces.primary, faces.fallbacks, size, 1e6);
-    const width = Math.max(0, ...lines.map((l) => l.width));
-    if (width > place.maxWidth) {
-      size = Math.max(MIN_SIZE, (size * place.maxWidth) / width);
-      lines = layout(text, faces.primary, faces.fallbacks, size, 1e6);
-    }
-    // The text box whose first baseline is the label's.
-    const p = faces.primary;
-    const asc = (p.ascender / p.upem) * size;
-    const desc = (-p.descender / p.upem) * size;
-    const lineH = LINE_HEIGHT * size;
-    const top = place.y + (lineH - (asc + desc)) / 2 + asc;
+export class SheetText {
+  readonly usage: Usage = new Map();
+  readonly names = new Map<Face, string>();
+  sub: Subsetter | null = null;
+
+  /** The content that draws `lines` at `at`; the font names it uses are added to `fonts`. */
+  draw(lines: Line[], faces: CommentFaces, at: TextPlace, fonts: Set<string>): string {
+    if (!lines.some((l) => l.glyphs.length)) return '';
+    this.sub = faces.sub;
+    const lineH = at.lineHeight * at.size;
     const c = content(lines, {
-      textBox: [place.x, top - lineH, place.x + place.maxWidth, top],
-      text: [0, 0, 0],
-      align: 0,
+      textBox: [at.x, at.top - lines.length * lineH, at.x + at.width, at.top],
+      text: at.color,
+      align: at.align ?? 0,
       valign: 0,
-      size,
-      lineHeight: LINE_HEIGHT,
-      primary: p,
+      size: at.size,
+      lineHeight: at.lineHeight,
+      primary: faces.primary,
       synthetic: faces.synthetic,
     });
     for (const [face, used] of c.usage) {
-      const all = usage.get(face) ?? new Map<number, string>();
-      usage.set(face, all);
+      const all = this.usage.get(face) ?? new Map<number, string>();
+      this.usage.set(face, all);
       for (const [gid, t] of used) if (!all.get(gid)) all.set(gid, t);
     }
     // Each call names its fonts F1, F2…: one name per face for the whole file.
@@ -88,11 +78,61 @@ export async function layoutLabels(
       .replace(/\/(F\d+) ([\d.]+) Tf/gu, (_m, n: string, sz: string) => {
         const face = local.get(n);
         if (!face) throw new Error('a font without a face');
-        let name = names.get(face);
-        if (!name) names.set(face, (name = `L${String(names.size + 1)}`));
-        fonts[i]?.add(name);
+        let name = this.names.get(face);
+        if (!name) this.names.set(face, (name = `L${String(this.names.size + 1)}`));
+        fonts.add(name);
         return `/${name} ${sz} Tf`;
       });
+  }
+}
+
+/** Per sheet: the label's content and the font names it uses, or null. */
+export type LaidLabels = ({ ops: string; fonts: Set<string> } | null)[];
+
+/**
+ * Lays out the label of every sheet that has a label place and a text; null
+ * when none has (no font is loaded then).
+ */
+export async function layoutLabels(
+  store: FaceStore,
+  sheets: readonly Sheet[],
+  labels: readonly (string | null)[],
+  text: SheetText,
+): Promise<LaidLabels | null> {
+  const wanted = sheets.map((s, i) => (s.label && labels[i] ? (labels[i] ?? null) : null));
+  const texts = [...new Set(wanted.filter((t): t is string => t !== null))];
+  if (!texts.length) return null;
+  const faces = await store.prepare(sheetFamily(), false, false, texts.join('\n'));
+  return sheets.map((sheet, i) => {
+    const label = wanted[i];
+    const place = sheet.label;
+    if (!label || !place) return null;
+    let size = place.size;
+    let lines = layout(label, faces.primary, faces.fallbacks, size, 1e6);
+    const width = Math.max(0, ...lines.map((l) => l.width));
+    if (width > place.maxWidth) {
+      size = Math.max(MIN_SIZE, (size * place.maxWidth) / width);
+      lines = layout(label, faces.primary, faces.fallbacks, size, 1e6);
+    }
+    // The text box whose first baseline is the label's.
+    const p = faces.primary;
+    const asc = (p.ascender / p.upem) * size;
+    const desc = (-p.descender / p.upem) * size;
+    const lineH = LINE_HEIGHT * size;
+    const fonts = new Set<string>();
+    const ops = text.draw(
+      lines.slice(0, 1),
+      faces,
+      {
+        x: place.x,
+        top: place.y + (lineH - (asc + desc)) / 2 + asc,
+        width: place.maxWidth,
+        size,
+        lineHeight: LINE_HEIGHT,
+        color: [0, 0, 0],
+      },
+      fonts,
+    );
+    return ops ? { ops, fonts } : null;
   });
-  return { ops, fonts, usage, names, faces };
 }

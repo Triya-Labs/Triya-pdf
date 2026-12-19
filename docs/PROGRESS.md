@@ -1,6 +1,6 @@
 # Triya PDF — Progress
 
-_Last updated: 2026-12-18 (M16-11: Print › Page handling is Size, Tile or Multiple. Tile splits a page larger than the paper over several sheets at a chosen scale (100 % at first), neighbouring tiles overlapping (10 mm at first), with cut marks at each tile's own trim lines and a label such as "Page 5, row 2, column 3" in its bottom margin, set in Noto Sans (a subset that ships with the app, searchable, one font for the whole file; a margin under 5 mm grows to a strip so the label never covers the drawing); the preview shows the tile and, small under it, its page with every tile outlined and this one filled. Multiple puts 2, 4, 6, 9 or 16 pages on a sheet, across then down or down then across, with an optional thin border, each page turned to its cell by auto-rotate. The choices are kept with the other print options; Export Print-Ready PDF still prints one page a sheet; D-97, ADR-039 Amendment 3.)_
+_Last updated: 2026-12-19 (M16-12: Print › Summarize comments. One tick under Print what, on only when markups print. Each comment that prints gets its number beside it on its sheet (the Comments pane's numbers, as Show Numbers on Page), and the comment list follows the document on the same paper as a table for a glance: number, page (the sheet number where one is set), author, comment with its replies under it, and status. Only comments with text are listed and numbered (owner, 2026-12-19); no pictures. The list is set in Noto Sans (the subset that ships with the app, searchable), shaped, wrapped and cut into sheets in the Work worker; long text continues on the next sheet. No measurements; a comment that does not print is neither numbered nor listed. Print and Save as PDF both carry it; in a saved PDF each number in the list is a link to the sheet of its page. Export Print-Ready PDF stays without it; D-97, ADR-039 Amendment 3.)_
 
 _Before: 2026-12-18 (M16-07: small changes in the overlay. Spike S40 on new corpus pairs 20 and 21 (a changed digit, decimal point and minus sign at 1.8, 2.5 and 3.5 mm, as text, as curves and re-plotted, two control sheets, and a scan): a second look at 300 dpi where the first look saw one-sided ink outlines all 72 seeds at Normal, the controls report nothing, every 1.2.0 entry of the 21 overlay pairs is unchanged with its key, and the §12 targets hold; Group nearby (Tight, Normal, Wide; default Normal) collates changes closer than about one text height into one outline and entry, live; ticks are kept by the parts, presets and the comparison file keep the setting, and a file saved before 1.3.0 opens ungrouped as saved; D-99, ADR-039 Amendment 4.) 2026-12-18 (M16-10: Signature and Date fields on the Form tab. A click on an empty Signature field opens Sign Document for it; the drawn, typed, uploaded or saved signature (or initials) is fitted into the field's own appearance (route b), Clear Signature on its menu; a field signed with a certificate is shown as it is and never changed; the "N digital signatures" bar no longer counts empty signature fields. A Date field takes one of four formats in Field Properties (Date format), checks a typed date against it and stores it as text in that format, refuses one it can't read with a short message, and has Triya's own keyboard calendar (the button or Alt+Down, month and day names from `Intl`); date fields made elsewhere with a readable format behave the same; the date field's two fixed marker scripts are never run; Duplicate copies both kinds; D-96, ADR-039 Amendment 1.)_
 
@@ -36,7 +36,18 @@ main-thread tasks of 200–450 ms on CI runners, past the 3× ceiling in about o
 M16-01 (CI and release fixes), lane 2 with M16-02 (spike S37, the new form fields). Owner gates:
 the early pack (S37 form fields and S38 stamps) and the final hand check before the `v1.3.0` tag.
 
-**Next (lane 2):** M16-11 (Tile and Multiple) is done. Lane 2 continues with M16-12 (Summarize
+**Next (lane 2):** M16-12 (Summarize comments) is done: lane 2's tasks are all merged, M16-16
+(Help, release, hand check) follows once lane 1 is. M16-12 in short: the option `summary`
+(`src/features/print/options.ts`, kept, `summarizes()`); the main thread collects the printed
+comments and their localized words (`src/features/print/commentSummary.ts`); pure code places the
+numbers on the sheets and cuts the list into sheets (`src/model/print/commentList.ts`,
+`Sheet.numbers`, `Sheet.list`); the Work worker shapes and lays out the list (`printSummary` RPC,
+`src/workers/work/commentList.ts`, kept by `PrintSessions`) and `buildSheetPdf` draws numbers, list
+sheets and their links. Sheet text goes through `SheetText` (`sheetLabels.ts`): one name and one
+subset per face for labels, numbers and the list. For M16-16: Help's Printing topic has one line on
+Summarize comments; its picture and What's new still need it.
+
+**Earlier next (lane 2):** M16-11 (Tile and Multiple) is done. Lane 2 continues with M16-12 (Summarize
 comments). For M16-12: `buildSheetPdf` (`src/workers/work/printSheets.ts`) now takes `faces` (the
 Work worker's `FaceStore`) and draws text in a shipped font through `src/workers/work/sheetLabels.ts`
 (HarfBuzz layout, `content()` ops renamed per face, one Type0 subset per face written by
@@ -163,6 +174,30 @@ interop is in the M6 pack (CHECKLIST §M6 R1–R4). Rev 0 (M0–M4) is complete 
 
 ## Done
 
+- **M16-12 — Print: Summarize comments (plan [M16](plan/M16.md) §12, D-97, ADR-039 Amendment 3).**
+  - One tick, **Summarize comments**, under Print what; off and greyed when Print what is Document
+    only. Kept with the other print options; Export Print-Ready PDF never uses it.
+  - Numbers on the pages: a small blue badge (dark grey on a grayscale job) centred on the corner
+    of each comment's box, with the Comments pane's number. On turned and cropped pages, on every
+    tile that shows the comment, smaller with several pages a sheet (never under 4 pt).
+  - The list follows the document on the same paper (the chosen paper upright, landscape when the
+    job is; with Match page size the size of the last sheet), margins as set but never under
+    12 mm. It is a table for a glance (owner, 2026-12-19): columns No., Page (the sheet number
+    where one is set), Author, Comment and Status (the column only when a status is set), the
+    column headings on every sheet, a thin rule between rows; replies sit under their comment in
+    its cell (author and date, then the text, indented). Long text continues on the next sheet.
+    Later sheets are headed "Comments (continued)". No pictures.
+  - Only comments with text, whatever their kind: a shape with no words (and no reply with
+    words) is left out, and so are measurements (their numbers stay as on screen, so the table
+    can skip numbers). A comment that does not print (Printable off, hidden, or on a markup layer
+    the job leaves out) is left out too. Only listed comments are numbered on the pages.
+  - Save as PDF: each number in the list is a link (/Dest … /Fit) to the first sheet that shows
+    its page. The text is Noto Sans from the app (regular and bold subsets, one each for the whole
+    file, with /ActualText), never a system font.
+  - Tests: `tests/print/comment-list.test.ts` (number placement, list paper, pagination; written
+    first), two cases in `tests/print/sheets.test.ts` (real PDFium: 50 comments, links, fonts),
+    one flow in `e2e/print.spec.ts` (50 comments with replies and long text, Save as PDF read
+    with qpdf, Print, axe). Screenshots: `/mnt/project-files/M16-12/`.
 - **M16-07 — Small changes in the overlay (plan [M16](plan/M16.md) §7, D-99, ADR-039 Amendment 4).**
   - Spike S40 ([RESULTS.md](../spikes/s40-small-marks/RESULTS.md)): new corpus pairs 20 (pipe support
     schedule, 24 seeded small changes on each of three sheets, two control sheets) and 21 (a scan,

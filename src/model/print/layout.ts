@@ -126,6 +126,14 @@ export interface TileInfo {
   cols: number;
 }
 
+/** A comment's number on a sheet (M16-12): its centre in sheet space, digit size and text. */
+export interface SheetNumber {
+  x: number;
+  y: number;
+  size: number;
+  text: string;
+}
+
 /** A line [x1, y1, x2, y2] in sheet space. */
 export type Line = [number, number, number, number];
 
@@ -140,6 +148,10 @@ export interface Sheet {
   borders: Rect[];
   /** Where the tile label goes: its baseline start, font size and the width it may take. */
   label?: { x: number; y: number; size: number; maxWidth: number };
+  /** Summarize comments (M16-12): the numbers beside the comments on this sheet. */
+  numbers?: SheetNumber[];
+  /** A sheet of the comment list (M16-12): the laid-out list and this sheet's place in it. */
+  list?: { id: string; index: number };
 }
 
 /** Odd or even page numbers (1-based) of the chosen pages, optionally reversed. */

@@ -1518,6 +1518,9 @@ serve<WorkApi>(self, {
       }
     }),
 
+  printSummary: (req, ctx) =>
+    scheduler.run('interactive', ctx.signal, (slice) => prints.summarize(req, slice)),
+
   printBand: ({ printId, sheet, scale, top, rows }, ctx) =>
     scheduler.run('interactive', ctx.signal, async () => {
       await Promise.resolve();
