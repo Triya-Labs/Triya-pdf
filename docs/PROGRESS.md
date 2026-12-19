@@ -1,10 +1,19 @@
 # Triya PDF — Progress
 
-_Last updated: 2026-12-19 (M16-12: Print › Summarize comments. One tick under Print what, on only when markups print. Each comment that prints gets its number beside it on its sheet (the Comments pane's numbers, as Show Numbers on Page), and the comment list follows the document on the same paper as a table for a glance: number, page (the sheet number where one is set), author, comment with its replies under it, and status. Only comments with text are listed and numbered (owner, 2026-12-19); no pictures. The list is set in Noto Sans (the subset that ships with the app, searchable), shaped, wrapped and cut into sheets in the Work worker; long text continues on the next sheet. No measurements; a comment that does not print is neither numbered nor listed. Print and Save as PDF both carry it; in a saved PDF each number in the list is a link to the sheet of its page. Export Print-Ready PDF stays without it; D-97, ADR-039 Amendment 3.)_
+_Last updated: 2026-12-19 (M16-13: My stamps. A guided stamp maker (Comment › Stamp › My Stamps, or New Stamp… in its menu): three layouts (words with a subtitle and a line of values; a sign-off table of up to four rows; a date), shape, border, symbol, one colour from the standard swatches and two fonts that ship with the app, with a live preview drawn by the same code that draws the stamp. Live values (date and time in a chosen format, reviewer name and initials, company, file name, sheet number and name, document number, revision) are filled in when it is placed; any other words in braces are a blank asked before the first placing, kept until the tool changes. Click places it at its own size, a drag sizes it with its proportions kept, Enter puts it at the page centre; the tool stays on. It is a standard Stamp annotation with a vector appearance, its design and values kept in the page's Triya data, so the Properties pane changes a value later as one undo step. My stamps are kept on this device (Privacy lists them; Clear all local data warns and offers Export My Stamps… first); D-98, ADR-039 Amendment 2.)_
 
-_Before: 2026-12-18 (M16-07: small changes in the overlay. Spike S40 on new corpus pairs 20 and 21 (a changed digit, decimal point and minus sign at 1.8, 2.5 and 3.5 mm, as text, as curves and re-plotted, two control sheets, and a scan): a second look at 300 dpi where the first look saw one-sided ink outlines all 72 seeds at Normal, the controls report nothing, every 1.2.0 entry of the 21 overlay pairs is unchanged with its key, and the §12 targets hold; Group nearby (Tight, Normal, Wide; default Normal) collates changes closer than about one text height into one outline and entry, live; ticks are kept by the parts, presets and the comparison file keep the setting, and a file saved before 1.3.0 opens ungrouped as saved; D-99, ADR-039 Amendment 4.) 2026-12-18 (M16-10: Signature and Date fields on the Form tab. A click on an empty Signature field opens Sign Document for it; the drawn, typed, uploaded or saved signature (or initials) is fitted into the field's own appearance (route b), Clear Signature on its menu; a field signed with a certificate is shown as it is and never changed; the "N digital signatures" bar no longer counts empty signature fields. A Date field takes one of four formats in Field Properties (Date format), checks a typed date against it and stores it as text in that format, refuses one it can't read with a short message, and has Triya's own keyboard calendar (the button or Alt+Down, month and day names from `Intl`); date fields made elsewhere with a readable format behave the same; the date field's two fixed marker scripts are never run; Duplicate copies both kinds; D-96, ADR-039 Amendment 1.)_
+_Before: 2026-12-19 (M16-12: Print › Summarize comments. One tick under Print what, on only when markups print. Each comment that prints gets its number beside it on its sheet (the Comments pane's numbers, as Show Numbers on Page), and the comment list follows the document on the same paper as a table for a glance: number, page (the sheet number where one is set), author, comment with its replies under it, and status. Only comments with text are listed and numbered (owner, 2026-12-19); no pictures. The list is set in Noto Sans (the subset that ships with the app, searchable), shaped, wrapped and cut into sheets in the Work worker; long text continues on the next sheet. No measurements; a comment that does not print is neither numbered nor listed. Print and Save as PDF both carry it; in a saved PDF each number in the list is a link to the sheet of its page. Export Print-Ready PDF stays without it; D-97, ADR-039 Amendment 3.) 2026-12-18 (M16-11: Print › Page handling is Size, Tile or Multiple. Tile splits a page larger than the paper over several sheets at a chosen scale (100 % at first), neighbouring tiles overlapping (10 mm at first), with cut marks at each tile's own trim lines and a label such as "Page 5, row 2, column 3" in its bottom margin, set in Noto Sans (a subset that ships with the app, searchable, one font for the whole file; a margin under 5 mm grows to a strip so the label never covers the drawing); the preview shows the tile and, small under it, its page with every tile outlined and this one filled. Multiple puts 2, 4, 6, 9 or 16 pages on a sheet, across then down or down then across, with an optional thin border, each page turned to its cell by auto-rotate. The choices are kept with the other print options; Export Print-Ready PDF still prints one page a sheet; D-97, ADR-039 Amendment 3.) 2026-12-18 (M16-07: small changes in the overlay. Spike S40 on new corpus pairs 20 and 21 (a changed digit, decimal point and minus sign at 1.8, 2.5 and 3.5 mm, as text, as curves and re-plotted, two control sheets, and a scan): a second look at 300 dpi where the first look saw one-sided ink outlines all 72 seeds at Normal, the controls report nothing, every 1.2.0 entry of the 21 overlay pairs is unchanged with its key, and the §12 targets hold; Group nearby (Tight, Normal, Wide; default Normal) collates changes closer than about one text height into one outline and entry, live; ticks are kept by the parts, presets and the comparison file keep the setting, and a file saved before 1.3.0 opens ungrouped as saved; D-99, ADR-039 Amendment 4.) 2026-12-18 (M16-10: Signature and Date fields on the Form tab. A click on an empty Signature field opens Sign Document for it; the drawn, typed, uploaded or saved signature (or initials) is fitted into the field's own appearance (route b), Clear Signature on its menu; a field signed with a certificate is shown as it is and never changed; the "N digital signatures" bar no longer counts empty signature fields. A Date field takes one of four formats in Field Properties (Date format), checks a typed date against it and stores it as text in that format, refuses one it can't read with a short message, and has Triya's own keyboard calendar (the button or Alt+Down, month and day names from `Intl`); date fields made elsewhere with a readable format behave the same; the date field's two fixed marker scripts are never run; Duplicate copies both kinds; D-96, ADR-039 Amendment 1.)_
 
-**Next (lane 1):** M16-07 (small changes in the overlay) is done. Lane 1 continues in plan order
+**Next (lane 1):** M16-13 (stamp maker, My stamps) is done. Lane 1 continues with M16-14 (gallery,
+palette, built-in sets), then M16-15. For M16-14: draw a built-in stamp with `drawField` /
+`stampSize` (`src/workers/render/stamps/stampDraw.ts`) and place it with `placeDesign`
+(`src/features/stamps/my/triyaStamp.ts`); the maker takes `openMaker({ mode: 'new', from: design })`
+for "copy a built-in to change it"; the interim My Stamps split button
+(`src/features/stamps/my/MyStampsSplitButton.tsx`, `comment.myStamps`) folds into the gallery.
+For M16-15: `docs/formats/triya-stamps-v1.md` is written (export only so far, `collectionText`);
+Import still has to read it.
+
+**Earlier next (lane 1):** M16-07 (small changes in the overlay) is done. Lane 1 continues in plan order
 with M16-13 (stamps). For M16-16: Help has one line on Group nearby (Differences › Filters); its
 Help picture of the Differences pane and What's new still need it. The new corpus pairs 20 and 21
 belong on the final hand check (open pair 20 and look at sheet 2 at Normal and Wide).
@@ -174,6 +183,36 @@ interop is in the M6 pack (CHECKLIST §M6 R1–R4). Rev 0 (M0–M4) is complete 
 
 ## Done
 
+- **M16-13 — Stamp maker and My stamps (plan [M16](plan/M16.md) §13, D-98, ADR-039 Amendment 2).**
+  - Model (`src/model/stamps/`): `design.ts` (three layouts, shapes, borders, eight symbols, text
+    limits, `layOut`, `designFrom` checks a design field by field), `values.ts` (live tokens,
+    blanks, date and time formats, `fill`), `triyaData.ts` (the page's `/PieceInfo /TriyaPDF
+/Private /Stamps` entry by `/NM`), `myStamps.ts` (records, names, the collection file),
+    `place.ts` (click, drag with proportions kept, the box after a value change on turned pages),
+    `field.ts` (a placed stamp's `stamp` field).
+  - Drawing: the Render worker draws the vector appearance (`stamps/stampDraw.ts`, a lazy chunk in
+    the background precache with `StampMaker`) and sets it after EmbedPDF's create or update
+    (`stampAppearance.ts`, route A of S38; `/Matrix` keeps it upright on a turned page). `/Name`
+    is staged as a sticky key (`ANNOT_KEYS` gains `Name`: EmbedPDF writes `/Custom` on every
+    update). `setDrawnByUs` is now one test per kind (measurements, stamps); a selected Triya
+    stamp stays in the annotation tiles. The plugin's image of a markup we draw is now a truly
+    transparent pixel (it was half-transparent blue, which tinted a selected Count marker).
+  - UI (`src/features/stamps/my/`): the maker dialog with live preview, the My Stamps split
+    button (Comment › Stamp; New, Edit and Delete in its menu; Tell Me), the blanks dialog
+    ("Use these for every stamp until I change tools"), the `triyaStamp` tool (ghost under the
+    pointer, click, drag, Enter at the centre), Stamp values in the Properties pane
+    (`setStampValues`, one undo step, the reader's top-left corner kept). My stamps in IndexedDB
+    (v13 `myStamps`), on the Privacy page, cleared with the rest; Clear all local data warns and
+    offers Export My Stamps…. Duplicate copies the Triya entry; JSON v3 carries it as `stamp`.
+  - Tests: `tests/stamps/stampModel.test.ts` (layouts, values, blanks, placing geometry),
+    `tests/stamps/stamp-appearance.test.ts` (PDFium: drawn, saved with `/Name`, fonts and Triya
+    data, reopened, turned page), JSON v3 round trip with a stamp, IndexedDB v13;
+    `e2e/my-stamps.spec.ts` (make, place by click, drag and Enter, change a value, undo, save and
+    reopen; axe light and dark on the maker, the blanks dialog, the menu and Clear all; screenshots
+    in /mnt/project-files/M16-13/). `e2e/adaptive-ribbon.spec.ts` narrows the panel to 550 px (the
+    Stamp group is one button wider).
+  - Core precache 9.47 MB of 9.75 MB.
+
 - **M16-12 — Print: Summarize comments (plan [M16](plan/M16.md) §12, D-97, ADR-039 Amendment 3).**
   - One tick, **Summarize comments**, under Print what; off and greyed when Print what is Document
     only. Kept with the other print options; Export Print-Ready PDF never uses it.
@@ -198,6 +237,7 @@ interop is in the M6 pack (CHECKLIST §M6 R1–R4). Rev 0 (M0–M4) is complete 
     first), two cases in `tests/print/sheets.test.ts` (real PDFium: 50 comments, links, fonts),
     one flow in `e2e/print.spec.ts` (50 comments with replies and long text, Save as PDF read
     with qpdf, Print, axe). Screenshots: `/mnt/project-files/M16-12/`.
+
 - **M16-07 — Small changes in the overlay (plan [M16](plan/M16.md) §7, D-99, ADR-039 Amendment 4).**
   - Spike S40 ([RESULTS.md](../spikes/s40-small-marks/RESULTS.md)): new corpus pairs 20 (pipe support
     schedule, 24 seeded small changes on each of three sheets, two control sheets) and 21 (a scan,

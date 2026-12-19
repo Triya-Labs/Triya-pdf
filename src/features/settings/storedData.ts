@@ -119,6 +119,14 @@ export const LOCAL_DATA: readonly LocalDataItem[] = [
     cleared: true,
   },
   {
+    // My stamps (M16-13, D-98): each stamp's name, design and its blanks' last answers.
+    kind: 'indexedDB',
+    location: `${DB_NAME} › myStamps`,
+    store: 'myStamps',
+    what: msg('privacy.data.myStamps'),
+    cleared: true,
+  },
+  {
     // Each file's last view (M11-08·O3, D-53), by fingerprint: never a name or content.
     kind: 'indexedDB',
     location: `${DB_NAME} › lastViews`,

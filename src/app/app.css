@@ -6990,9 +6990,119 @@ circle.measure-hit-fill {
   text-align: center;
 }
 
+/* The stamp maker (M16-13, D-98): the design's fields on the left, its live preview on the
+   right, drawn on the page colour as it will be placed. */
+.ui-dialog.stamp-maker-dialog {
+  width: min(880px, calc(100vw - 2 * var(--space-6)));
+  max-width: none;
+}
+
+.stamp-maker {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-4) var(--space-6);
+  align-items: start;
+}
+
+.stamp-maker-fields {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.stamp-maker-fields fieldset {
+  display: grid;
+  gap: var(--space-3);
+  margin: var(--space-0);
+  padding: var(--space-0);
+  border: none;
+  min-width: 0;
+}
+
+/* Words and Look head their groups of fields. */
+.stamp-maker-words > legend,
+.stamp-maker-look > legend {
+  padding-bottom: var(--space-2);
+  font-weight: var(--font-weight-semibold);
+}
+
+.stamp-maker-layouts {
+  grid-auto-flow: column;
+  justify-content: start;
+  align-items: center;
+}
+
+.stamp-maker-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+.stamp-maker-rows {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.stamp-maker-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-2);
+  align-items: end;
+  width: 100%;
+}
+
+.stamp-maker-insert {
+  display: grid;
+  gap: var(--space-1);
+  justify-items: start;
+}
+
+.stamp-maker-hint {
+  margin: var(--space-0);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.stamp-maker-fields .ui-field-input {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.stamp-maker-preview {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  margin: var(--space-0);
+  position: sticky;
+  top: 0;
+}
+
+.stamp-maker-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 372px;
+  min-height: 252px;
+  padding: var(--space-4);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-m);
+  background: var(--color-page);
+}
+
+.stamp-maker-preview-box img {
+  display: block;
+}
+
 @media (max-width: 720px) {
-  .marks-form {
+  .marks-form,
+  .stamp-maker {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .stamp-maker-preview-box {
+    width: 100%;
   }
 
   .marks-spot-grid,

@@ -70,6 +70,12 @@ import { listNotePopups, placeNotePopup, removePopupOf } from './render/notePopu
 import { CONTENT_METHODS, LAYER_METHODS, THIN_METHODS } from '../engine/mutations';
 import { ViewCopies, type ViewPage } from './render/viewCopies';
 import { TextFitter } from './render/textFit';
+import {
+  applyStampAppearance,
+  prepareStamp,
+  stampCallOf,
+  stampDrawChunk,
+} from './render/stampAppearance';
 import { stampLook } from './render/stampLook';
 import { annotOrder, placeAnnots } from './render/annotOrder';
 
@@ -113,7 +119,10 @@ function blocksForFont(args: unknown): boolean {
     typeof method === 'string' &&
     Array.isArray(a) &&
     // A measurement's caption is shaped in the app's own font too (M14-03, D-74).
-    (commentFontOf(method, a) !== null || !!measureCallOf(method, a)?.text.trim())
+    (commentFontOf(method, a) !== null ||
+      !!measureCallOf(method, a)?.text.trim() ||
+      // A Triya stamp's words too (M16-13, D-98).
+      stampCallOf(method, a) !== null)
   );
 }
 
@@ -246,6 +255,9 @@ const handlers: Handlers<RenderApi> = {
     // The measurement summary's table in the app's own font (M14-10, D-76).
     const summaryFaces =
       typeof docId === 'string' ? await prepareSummary(commentFaces, method, callArgs) : null;
+    // A Triya stamp drawn in its shipped fonts (M16-13, D-98): the drawing first.
+    const stampDrawing =
+      typeof docId === 'string' ? await prepareStamp(commentFaces, method, callArgs) : null;
     // Thin Lines (M13-05) and drawing layers (M15-03): a view render draws the view copy's page.
     const pageIndex = (callArgs[1] as { index?: unknown } | undefined)?.index;
     const thinPage =
@@ -305,6 +317,8 @@ const handlers: Handlers<RenderApi> = {
       // The measurement summary drawn as a table (M14-10, D-76).
       applySummaryAppearance(m, n, method, callArgs, summaryFaces);
       const measured = applyMeasureAppearance(m, n, method, callArgs, captionFaces);
+      // A Triya stamp's own drawing, upright on a turned page (M16-13, D-98).
+      applyStampAppearance(m, n, method, callArgs, stampDrawing);
       if (measured !== 'drawn') {
         // A Distance with an offset: its dimension line and leader lines (M13-10).
         applyDimensionAppearance(m, n, method, callArgs);
@@ -624,6 +638,18 @@ const handlers: Handlers<RenderApi> = {
     const { mod: m, native: n } = ready();
     const data = stampLook(m, n, docId, pageIndex, id);
     return new Transfer({ data }, [data]);
+  },
+
+  stampSizes: async ({ designs }) => {
+    const c = await stampDrawChunk();
+    return { sizes: await c.sizesOf(commentFaces, designs) };
+  },
+
+  stampPreview: async ({ design, scale }) => {
+    const { mod: m } = ready();
+    const c = await stampDrawChunk();
+    const r = await c.previewPng(m, commentFaces, design, scale);
+    return new Transfer(r, [r.png]);
   },
 
   annotOrder: ({ docId, pageIndex }) => {

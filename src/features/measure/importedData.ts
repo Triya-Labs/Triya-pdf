@@ -36,8 +36,31 @@ export function setImportedEntries(docId: string, entries: ReadonlyMap<string, P
   for (const [nm, e] of entries) m.set(nm, e);
 }
 
+/**
+ * Triya stamps' entries that came with a JSON v3 import (M16-13, D-98; the
+ * page's /Stamps entry: the design and its values), kept the same way.
+ */
+const stampsByDoc = new Map<string, Map<string, PdfJson>>();
+
+/** The imported stamp entry of a markup, if one came with it. */
+export function importedStamp(docId: string, nm: string): PdfJson | undefined {
+  return stampsByDoc.get(docId)?.get(nm);
+}
+
+/** Keeps these stamp entries (by /NM) for the document; a later import of the same /NM replaces it. */
+export function setImportedStamps(docId: string, entries: ReadonlyMap<string, PdfJson>): void {
+  if (entries.size === 0) return;
+  let m = stampsByDoc.get(docId);
+  if (!m) {
+    m = new Map();
+    stampsByDoc.set(docId, m);
+  }
+  for (const [nm, e] of entries) m.set(nm, e);
+}
+
 /** Forget a closed document's entries. */
 documentStore.subscribe((s, prev) => {
   if (s.docs === prev.docs) return;
   for (const id of byDoc.keys()) if (!(id in s.docs)) byDoc.delete(id);
+  for (const id of stampsByDoc.keys()) if (!(id in s.docs)) stampsByDoc.delete(id);
 });

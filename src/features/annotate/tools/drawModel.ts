@@ -23,6 +23,8 @@ export const DRAW_TOOLS = [
   // Stamps (M3-14): tools of ours, registered with the plugin (stamps/stampTools.ts).
   'dynamicStamp',
   'imageStamp',
+  // My stamps (M16-13, D-98): a Triya stamp of the person's own design (stamps/my/triyaStamp.ts).
+  'triyaStamp',
   // Calibrate (M3-15): two clicks on the page (measure/calibrate.ts).
   'calibrate',
   // Measurements (M3-16, M14-03): line, polyline and polygon with a dimension intent (measure/measureTools.ts).
@@ -105,6 +107,7 @@ export const KEYBOARD_PLACED: ReadonlySet<DrawTool> = new Set([
   'typewriter',
   'dynamicStamp',
   'imageStamp',
+  'triyaStamp',
   'signatureStamp',
   'signatureInk',
   'formTextField',

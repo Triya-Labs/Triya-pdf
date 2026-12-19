@@ -38,6 +38,10 @@ function executorWith(
     stampLook: () => {
       throw new Error('unused');
     },
+    stampSizes: () => ({ sizes: [] }),
+    stampPreview: () => {
+      throw new Error('unused');
+    },
     annotOrder: () => ({ order: [] }),
     arrangeAnnots: () => ({ moved: false, order: [] }),
     saveIncremental: () => {

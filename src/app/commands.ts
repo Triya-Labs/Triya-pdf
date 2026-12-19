@@ -67,7 +67,7 @@ export interface CommandDef {
    * A menu-only command Tell Me also finds (M15-08, D-89: settings live in Settings and
    * Tell Me), and the place it names: a setting, or the page's right-click menu.
    */
-  findIn?: 'settings' | 'pageMenu' | 'commentsPane';
+  findIn?: 'settings' | 'pageMenu' | 'commentsPane' | 'myStamps';
   /**
    * Behind the Compare build switch (M12-08, D-58, plan question 3): shown in the beta
    * site, PR previews and tests, left out of release builds until M12-23 turns it on.
@@ -969,6 +969,19 @@ export const COMMANDS: readonly CommandDef[] = [
     shipped: true, // M3-14
   },
   {
+    // My stamps (M16-13, D-98): a split button; the main part turns the tool on with the
+    // stamp used last (the maker opens when there is none), its arrow lists My stamps, New
+    // Stamp…, Edit and Delete (MyStampsSplitButton). M16-14 folds it into Stamp's gallery.
+    id: 'comment.myStamps',
+    tab: 'comment',
+    group: 'stamp',
+    size: 'small',
+    fluent: 'Collections',
+    milestone: 'M3',
+    toggle: true,
+    shipped: true,
+  },
+  {
     id: 'comment.link',
     tab: 'comment',
     group: 'stamp',
@@ -1216,6 +1229,17 @@ export const COMMANDS: readonly CommandDef[] = [
     fluent: 'ArrowHookUpLeft',
     milestone: 'M1',
     findIn: 'pageMenu',
+  },
+  {
+    // The stamp maker (M16-13, D-98): My Stamps' menu; Tell Me finds it there.
+    id: 'comment.newStamp',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'Add',
+    milestone: 'M3',
+    shipped: true,
+    findIn: 'myStamps',
   },
   {
     // Hidden comments back on the pages (M16-06, D-95): the Comments pane's menu and the

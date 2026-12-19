@@ -22,6 +22,8 @@ import { msg } from '../../i18n';
 import { openProfileDialog, requestProfile } from '../settings/profile/profileStore';
 import { openSchemes } from '../stamps/schemes/schemeStore';
 import { placeDynamicStamp, placeImageStamp } from '../stamps/stampTools';
+import { loadMyStamps, myStampsStore, openMaker } from '../stamps/my/myStampsStore';
+import { pickMyStamp, placeMyStampAtCentre, TRIYA_STAMP_TOOL } from '../stamps/my/triyaStamp';
 import { stampStore } from '../stamps/stampStore';
 import { loadScales, openScaleDialog, scaleStore } from '../measure/scaleStore';
 import { isMeasureTool, MEASURE_COMMANDS } from '../measure/measureTools';
@@ -400,6 +402,11 @@ export function registerAnnotateCommands(): () => void {
           await placeImageStamp(id, page);
           return;
         }
+        // A My stamp (M16-13, D-98): at the centre of the current page.
+        if (t === 'triyaStamp') {
+          await placeMyStampAtCentre(id);
+          return;
+        }
         // Form fields (M6-14): the tool's default size, mid-page, then selected.
         if (isFieldTool(t)) {
           placeFieldAtCentre(id, page, t);
@@ -558,6 +565,29 @@ export function registerAnnotateCommands(): () => void {
         }
         await requestProfile();
         stampStore.setState({ pickerOpen: true });
+      },
+    }),
+    // My stamps (M16-13, D-98): the tool with the stamp used last, or the maker when
+    // there is none; New Stamp… opens the maker.
+    registerCommand('comment.myStamps', {
+      requires: 'annotate',
+      isPressed: () => appStore.getState().tool === TRIYA_STAMP_TOOL,
+      run: async () => {
+        if (appStore.getState().tool === TRIYA_STAMP_TOOL) {
+          appStore.getState().setTool('select');
+          return;
+        }
+        await loadMyStamps();
+        const { current, list } = myStampsStore.getState();
+        const id = current ?? list[0]?.id;
+        if (id) pickMyStamp(id);
+        else openMaker({ mode: 'new' });
+      },
+    }),
+    registerCommand('comment.newStamp', {
+      requires: 'annotate',
+      run: () => {
+        openMaker({ mode: 'new' });
       },
     }),
     registerCommand('comment.imageStamp', {

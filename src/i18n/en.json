@@ -150,7 +150,9 @@
       "flattenSelected": "Flatten Selected Comments",
       "openPopup": "Open Popup",
       "bringBackOffPage": "Bring Off-Page Markups Back",
-      "showAllComments": "Show All Comments"
+      "showAllComments": "Show All Comments",
+      "myStamps": "My Stamps",
+      "newStamp": "New Stamp…"
     },
     "measure": {
       "length": "Length",
@@ -767,10 +769,10 @@
       "snapshots": "Recovery snapshots",
       "used": "Storage used by {{app}}",
       "unknown": "Not reported by this browser",
-      "note": "Your PDF files stay where they are. {{app}} keeps only settings, the light or dark theme, accent colour and density, your reviewer profile, comment tool defaults and saved comment styles, saved visual signatures, custom status schemes, table templates, the recent files list and recovery snapshots of unsaved changes. Storage used includes the offline copy of the app.",
+      "note": "Your PDF files stay where they are. {{app}} keeps only settings, the light or dark theme, accent colour and density, your reviewer profile, comment tool defaults and saved comment styles, saved visual signatures, My stamps, custom status schemes, table templates, the recent files list and recovery snapshots of unsaved changes. Storage used includes the offline copy of the app.",
       "clear": "Clear all local data…",
       "confirmTitle": "Clear all local data?",
-      "confirmDescription": "This deletes your settings, theme, accent colour and density (back to light, blue and comfortable), reviewer profile, comment tool defaults and saved comment styles, saved visual signatures, custom status schemes, table templates, the recent files list and all recovery snapshots on this device. Your PDF files are not changed. The offline copy of the app is kept, so {{app}} keeps working offline.",
+      "confirmDescription": "This deletes your settings, theme, accent colour and density (back to light, blue and comfortable), reviewer profile, comment tool defaults and saved comment styles, saved visual signatures, My stamps, custom status schemes, table templates, the recent files list and all recovery snapshots on this device. Your PDF files are not changed. The offline copy of the app is kept, so {{app}} keeps working offline.",
       "warnOpen_one": "{{count}} document is open. It stays open.",
       "warnOpen_other": "{{count}} documents are open. They stay open.",
       "warnUnsaved_one": "{{count}} open document has unsaved changes. Its recovery snapshot is deleted too, so those changes could not be recovered after a crash until you change the document again.",
@@ -780,7 +782,10 @@
       "confirm": "Clear data",
       "cancel": "Cancel",
       "cleared": "Local data cleared.",
-      "failed": "Some local data could not be cleared. Try again, or clear this site's data in your browser settings."
+      "failed": "Some local data could not be cleared. Try again, or clear this site's data in your browser settings.",
+      "warnMyStamps_one": "{{count}} stamp in My stamps is deleted too. Export it first to keep it.",
+      "warnMyStamps_other": "{{count}} stamps in My stamps are deleted too. Export them first to keep them.",
+      "exportMyStamps": "Export My Stamps…"
     },
     "appearance": {
       "title": "Appearance",
@@ -1022,7 +1027,8 @@
       "countGroups": "The count groups you made (name, symbol, colour, size) and the last one used",
       "countNumbers": "Whether Same-Size Count Numbers is on",
       "mouse": "The mouse preset and its settings, Return to Select after each markup, and whether the CAD mouse tip was shown",
-      "autoLayers": "Whether new comments and measurements go on automatic layers"
+      "autoLayers": "Whether new comments and measurements go on automatic layers",
+      "myStamps": "My stamps: each stamp's name and design, and the last answers to its blanks"
     },
     "clearHint": "To delete this data, use File → Settings → Clear all local data."
   },
@@ -2413,6 +2419,133 @@
       "pdfLocked": "That PDF needs a password.",
       "pdfNoCopy": "That PDF doesn't allow copying its content.",
       "pdfBroken": "That PDF couldn't be read."
+    },
+    "my": {
+      "menu": "My Stamps",
+      "none": "No stamps yet",
+      "current": "Placed by My Stamps",
+      "newStamp": "New Stamp…",
+      "edit": "Edit Stamp",
+      "delete": "Delete Stamp",
+      "deleteTitle": "Delete stamp?",
+      "deleteBody": "“{{name}}” is deleted from My stamps on this device. Stamps already placed in documents stay as they are.",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel",
+      "subjectStamp": "Stamp",
+      "subjectDate": "Date",
+      "collectionName": "My stamps"
+    },
+    "token": {
+      "date": "Date",
+      "time": "Time",
+      "name": "Reviewer name",
+      "initials": "Reviewer initials",
+      "company": "Company",
+      "file": "File name",
+      "sheet": "Sheet number",
+      "sheetName": "Sheet name",
+      "docNo": "Document number",
+      "rev": "Revision"
+    },
+    "maker": {
+      "titleNew": "New stamp",
+      "titleEdit": "Edit stamp",
+      "description": "Design a stamp for My stamps. The preview shows it as it will be placed, with today's values.",
+      "name": "Name in My stamps",
+      "defaultName": "My stamp",
+      "default": {
+        "title": "Checked",
+        "dateCaption": "Received",
+        "name": "Name",
+        "date": "Date"
+      },
+      "layout": {
+        "legend": "Layout",
+        "word": "Words",
+        "signoff": "Sign-off table",
+        "date": "Date"
+      },
+      "words": "Words",
+      "title": "Title",
+      "caption": "Caption",
+      "subtitle": "Subtitle",
+      "values": "Line of values",
+      "rowLabel": "Row {{n}} label",
+      "rowValue": "Row {{n}} value",
+      "addRow": "Add Row",
+      "removeRow": "Remove Row {{n}}",
+      "date": "Date",
+      "showTime": "Show the time",
+      "insert": "Insert Value",
+      "insertBlank": "Blank to Fill In",
+      "blankName": "Checked by",
+      "hint": "Values in braces are filled in when the stamp is placed: {date}, {name} and the others in Insert Value. Any other words in braces, such as {Checked by}, are a blank you are asked to fill in.",
+      "dateFormat": {
+        "label": "Date format",
+        "iso": "2026-12-18",
+        "dmy": "18/12/2026",
+        "mdy": "12/18/2026",
+        "dmony": "18 Dec 2026"
+      },
+      "timeFormat": {
+        "label": "Time format",
+        "24h": "14:05",
+        "12h": "2:05 PM"
+      },
+      "look": "Look",
+      "shape": {
+        "label": "Shape",
+        "rectangle": "Rectangle",
+        "rounded": "Rounded",
+        "oval": "Oval",
+        "none": "None"
+      },
+      "border": {
+        "label": "Border",
+        "single": "Single",
+        "double": "Double",
+        "heavy": "Heavy",
+        "dashed": "Dashed"
+      },
+      "symbol": {
+        "label": "Symbol",
+        "none": "None",
+        "tick": "Tick",
+        "cross": "Cross",
+        "arrow": "Arrow",
+        "clock": "Clock",
+        "lock": "Lock",
+        "warning": "Warning",
+        "information": "Information",
+        "star": "Star"
+      },
+      "colour": "Colour",
+      "titleFont": "Title font",
+      "bodyFont": "Text font",
+      "previewAlt": "Preview of the stamp: {{words}}",
+      "previewNote": "Blanks show their names here.",
+      "previewFailed": "The preview couldn't be drawn.",
+      "save": "Save to My Stamps",
+      "savePlace": "Save and Place",
+      "cancel": "Cancel",
+      "error": {
+        "name": "Give the stamp a name.",
+        "words": "Type the stamp's words.",
+        "save": "The stamp couldn't be kept on this device. My stamps holds up to 500 stamps."
+      }
+    },
+    "blanks": {
+      "title": "Fill in the stamp",
+      "description": "These go into “{{name}}” each time it is placed.",
+      "keep": "Use these for every stamp until I change tools",
+      "place": "Place",
+      "continue": "Continue",
+      "cancel": "Cancel"
+    },
+    "values": {
+      "heading": "Stamp values",
+      "none": "This stamp has no values to change.",
+      "hint": "A changed value draws the stamp again."
     }
   },
   "scale": {
@@ -3859,7 +3992,8 @@
       "topBar": "Top bar",
       "settings": "Settings",
       "pageMenu": "Page menu",
-      "commentsPane": "Comments pane"
+      "commentsPane": "Comments pane",
+      "myStamps": "Comment › My Stamps"
     }
   },
   "contextMenu": {

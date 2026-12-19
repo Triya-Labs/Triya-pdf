@@ -26,6 +26,7 @@ describe('AppDb (M1-12)', () => {
       'crsTemplates',
       'ignoreZoneSets',
       'lastViews',
+      'myStamps',
       'profile',
       'recent',
       'schemes',
@@ -344,7 +345,7 @@ describe('AppDb v12 (M13-07)', () => {
     const preset = { id: 'p1', name: 'Drawings', type: 'overlay' };
     await v11.putComparePreset(preset);
     v11.close();
-    const db = await AppDb.open({ factory });
+    const db = await AppDb.open({ factory, migrations: MIGRATIONS.slice(0, 12) });
     expect(db.db.version).toBe(12);
     expect(await db.listComparePresets()).toEqual([preset]);
     const workbook = new Uint8Array([0x50, 0x4b, 3, 4]).buffer;
@@ -357,6 +358,27 @@ describe('AppDb v12 (M13-07)', () => {
     await db.putCrsTemplate({ id: 't1', name: 'Project CRS', workbook } as { id: string });
     await db.clearAll();
     expect(await db.listCrsTemplates()).toEqual([]);
+    db.close();
+  });
+});
+
+describe('AppDb v13 (M16-13)', () => {
+  it('adds My stamps to an existing database and keeps, deletes and clears them', async () => {
+    const factory = new IDBFactory();
+    const v12 = await AppDb.open({ factory, migrations: MIGRATIONS.slice(0, 12) });
+    await v12.setSetting('theme', 'dark');
+    v12.close();
+    const db = await AppDb.open({ factory });
+    expect(db.db.version).toBe(13);
+    expect(await db.getSetting('theme')).toBe('dark');
+    const stamp = { id: 's1', name: 'Checked', design: { layout: 'word' } };
+    await db.putMyStamp(stamp);
+    expect(await db.listMyStamps()).toEqual([stamp]);
+    await db.deleteMyStamp('s1');
+    expect(await db.listMyStamps()).toEqual([]);
+    await db.putMyStamp(stamp);
+    await db.clearAll();
+    expect(await db.listMyStamps()).toEqual([]);
     db.close();
   });
 });

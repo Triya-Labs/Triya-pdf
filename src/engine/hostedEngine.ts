@@ -236,18 +236,29 @@ export function taskFromJob<T>(job: TextJob<T>): PdfTask<T> {
  * per Stamp, and EmbedPDF sorts its whole queue before each task: a sheet of
  * 1,000 counts kept the main thread busy for over 100 ms per click.
  */
-let drawnByUs: ((docId: string, a: PdfAnnotationObject) => boolean) | null = null;
+type DrawnByUs = (docId: string, a: PdfAnnotationObject) => boolean;
+/** One test per kind (measurements, Triya stamps: M16-13, ADR-039 Amendment 2 decision 8). */
+const drawnByUs = new Map<string, DrawnByUs>();
 
-export function setDrawnByUs(
-  fn: ((docId: string, a: PdfAnnotationObject) => boolean) | null,
-): void {
-  drawnByUs = fn;
+/** The test for one kind of markup we draw ourselves (`kind`'s earlier one replaced; null removes it). */
+export function setDrawnByUs(kind: string, fn: DrawnByUs | null): void {
+  if (fn) drawnByUs.set(kind, fn);
+  else drawnByUs.delete(kind);
 }
 
-/** A transparent 1 × 1 PNG: the plugin's image of a markup we draw ourselves. */
+const isDrawnByUs = (docId: string, a: PdfAnnotationObject): boolean => {
+  for (const fn of drawnByUs.values()) if (fn(docId, a)) return true;
+  return false;
+};
+
+/**
+ * A transparent 1 × 1 PNG (grey and alpha, alpha 0): the plugin's image of a
+ * markup we draw ourselves. Until M16-13 this pixel was half-transparent blue,
+ * which tinted a selected Count marker's box.
+ */
 const BLANK_PNG = Uint8Array.from(
   atob(
-    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   ),
   (c) => c.charCodeAt(0),
 );
@@ -292,7 +303,7 @@ export class RoutedPdfEngine extends PdfEngine {
     annotation: PdfAnnotationObject,
     options?: Parameters<PdfEngine['renderPageAnnotation']>[3],
   ): PdfTask<Blob> {
-    if (drawnByUs?.(doc.id, annotation)) {
+    if (isDrawnByUs(doc.id, annotation)) {
       const task = new Task<Blob, { code: PdfErrorCode; message: string }>();
       task.resolve(new Blob([BLANK_PNG], { type: 'image/png' }));
       return task;

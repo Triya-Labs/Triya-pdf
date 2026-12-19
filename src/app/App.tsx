@@ -79,6 +79,7 @@ import { DeleteThreadDialog } from '../features/annotate/comments/DeleteThreadDi
 import { SchemesDialog } from '../features/stamps/schemes/SchemesDialog';
 import { CommentStylesDialog } from '../features/annotate/palette/CommentStylesDialog';
 import { ImageStampDialog, StampDialog } from '../features/stamps/StampDialogs';
+import { MyStampsDialogs } from '../features/stamps/my/MyStampsDialogs';
 import { CalibrateDialog, SetScaleDialog } from '../features/measure/ScaleDialogs';
 import { ViewportDialog } from '../features/measure/ViewportDialog';
 import { SnapStatus } from '../features/measure/SnapStatus';
@@ -306,6 +307,7 @@ export function App() {
         <CommentStylesDialog />
         <StampDialog />
         <ImageStampDialog />
+        <MyStampsDialogs />
         <SetScaleDialog />
         <CalibrateDialog />
         <ViewportDialog />

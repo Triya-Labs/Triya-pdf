@@ -39,6 +39,8 @@ export interface V3Triya {
   author?: string;
   /** Its Triya data entry (a measurement's or a summary's). */
   data?: PdfJson;
+  /** A Triya stamp's entry (M16-13, D-98): its design and values (the page's /Stamps entry). */
+  stamp?: PdfJson;
   /** Index into the file's `layers`. */
   layer?: number;
 }
@@ -177,7 +179,7 @@ export function parseTriya(
   if (v === undefined) return undefined;
   if (!isObj(v)) return null;
   const out: V3Triya = {};
-  const { author, data, layer } = v;
+  const { author, data, layer, stamp } = v;
   if (author !== undefined) {
     if (typeof author !== 'string') return null;
     out.author = author;
@@ -185,6 +187,10 @@ export function parseTriya(
   if (data !== undefined) {
     if (!isDictValue(data) || !isPlainPdf(data, budget)) return null;
     out.data = data;
+  }
+  if (stamp !== undefined) {
+    if (!isDictValue(stamp) || !isPlainPdf(stamp, budget)) return null;
+    out.stamp = stamp;
   }
   if (layer !== undefined) {
     if (!Number.isInteger(layer) || (layer as number) < 0 || (layer as number) >= layerCount)

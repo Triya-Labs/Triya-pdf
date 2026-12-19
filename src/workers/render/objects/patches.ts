@@ -55,6 +55,8 @@ export const targetKey = (t: PatchTarget): string =>
 // /Open: a sticky note pop-up's open state, a boolean PDFium can't write (M7-06, S23).
 // /H: a link's highlight mode, a name PDFium can't write (M15-06, D-83).
 // /OC: the markup layer a markup is on (M15-05, D-81; save/markupLayers.ts).
+// /Name: a Triya stamp's name (M16-13, D-98, ADR-039 Amendment 2): EmbedPDF
+// writes /Custom on every stamp update, so ours is sticky.
 const ANNOT_KEYS = new Set([
   'Measure',
   'IT',
@@ -67,6 +69,7 @@ const ANNOT_KEYS = new Set([
   'Open',
   'H',
   'OC',
+  'Name',
 ]);
 /**
  * /Tabs: the page's form tab order (M6-14). /PieceInfo and /LastModified: the

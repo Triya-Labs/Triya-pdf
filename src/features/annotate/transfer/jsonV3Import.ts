@@ -16,7 +16,7 @@ import type { PdfJson } from '../../../model/pdf/wire';
 import type { TransferName } from '../../../workers/work/transferJobs';
 import { importAuthors } from '../../collab/authors';
 import { placeImported } from '../../layers/markupLayerStore';
-import { setImportedEntries } from '../../measure/importedData';
+import { setImportedEntries, setImportedStamps } from '../../measure/importedData';
 import { fingerprintOf, stagePageData } from '../../measure/pageData';
 import {
   changeScales,
@@ -44,6 +44,8 @@ export interface Planned {
   /** Source page (0-based). */
   page: number;
   data?: PdfJson;
+  /** A Triya stamp's entry (M16-13). */
+  stamp?: PdfJson;
   author?: string;
   layer?: number;
 }
@@ -54,6 +56,7 @@ function plannedOf(items: readonly JsonPlanItem[]): Map<string, Planned> {
     out.set(id, {
       page,
       ...(t?.data !== undefined ? { data: t.data } : {}),
+      ...(t?.stamp !== undefined ? { stamp: t.stamp } : {}),
       ...(t?.author !== undefined ? { author: t.author } : {}),
       ...(t?.layer !== undefined ? { layer: t.layer } : {}),
     });
@@ -75,8 +78,13 @@ export function beforeV3Import(
 ): Map<string, Planned> {
   const planned = plannedOf(items);
   const entries = new Map<string, PdfJson>();
-  for (const [id, p] of planned) if (p.data !== undefined) entries.set(id, p.data);
+  const stamps = new Map<string, PdfJson>();
+  for (const [id, p] of planned) {
+    if (p.data !== undefined) entries.set(id, p.data);
+    if (p.stamp !== undefined) stamps.set(id, p.stamp);
+  }
   setImportedEntries(docId, entries);
+  setImportedStamps(docId, stamps);
   return planned;
 }
 
@@ -131,6 +139,7 @@ export async function afterV3Import(
 
   // Triya data under the /NM each markup got, following a markup placed elsewhere.
   const entries = new Map<string, PdfJson>();
+  const stamps = new Map<string, PdfJson>();
   const pages = new Set<number>();
   const authors = new Map<string, string>();
   const layered: { nm: string; layer: number }[] = [];
@@ -146,10 +155,16 @@ export async function afterV3Import(
         entries.set(n.nm, moved ? placeEntry(p.data, n.m, fingerprintOf(docId, a)) : p.data);
       pages.add(a.pageIndex);
     }
+    // A Triya stamp's design and values (M16-13): the same wherever it lands.
+    if (p.stamp !== undefined && a) {
+      if (n.nm !== n.from) stamps.set(n.nm, p.stamp);
+      pages.add(a.pageIndex);
+    }
     if (p.author !== undefined) authors.set(n.nm, p.author);
     if (p.layer !== undefined) layered.push({ nm: n.nm, layer: p.layer });
   }
   setImportedEntries(docId, entries);
+  setImportedStamps(docId, stamps);
   if (scope)
     for (const page of pages)
       stagePageData(docId, page, () =>

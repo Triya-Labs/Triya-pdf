@@ -2,6 +2,7 @@ import { Dismiss20Regular } from '@fluentui/react-icons/svg/dismiss';
 import { useTranslation } from 'react-i18next';
 import { AnnotationProperties } from '../features/annotate/properties/AnnotationProperties';
 import { MeasureInfo } from '../features/measure/MeasureInfo';
+import { StampValues } from '../features/stamps/my/StampValues';
 import { useDocuments } from './store/documentStore';
 import { IconButton } from '../ui/components';
 import { PaneEdge } from './PaneEdge';
@@ -68,6 +69,8 @@ export function PropertiesPane() {
           <AnnotationProperties />
           {/* A measurement's scale (M3-17); the page's viewports are in the Measurements pane (M14-08). */}
           {docId ? <MeasureInfo docId={docId} /> : null}
+          {/* A Triya stamp's values (M16-13, D-98): changed, it is drawn again. */}
+          {docId ? <StampValues docId={docId} /> : null}
         </section>
       ) : null}
     </aside>

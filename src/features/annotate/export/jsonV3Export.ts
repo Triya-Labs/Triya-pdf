@@ -8,7 +8,7 @@ import type { PdfAnnotationObject } from '@embedpdf/models';
 import type { PdfJson } from '../../../model/pdf/wire';
 import { originalAuthor } from '../../collab/authors';
 import { docMarkup, ensureMarkupLayers } from '../../layers/markupLayerStore';
-import { itemsFor } from '../../measure/pageData';
+import { itemsFor, stampsFor } from '../../measure/pageData';
 import { entriesOf, loadScales, scaleStore } from '../../measure/scaleStore';
 import { layersForExport, type V3Triya } from '../transfer/jsonV3';
 import type { JsonV3Out } from './annotationData';
@@ -42,6 +42,16 @@ export async function jsonV3Out(
     }
     return m;
   };
+  // Triya stamps' entries (M16-13), per page as the next Ctrl+S would write them.
+  const stamps = new Map<number, Map<string, PdfJson>>();
+  const stampsOn = (page: number): Map<string, PdfJson> => {
+    let m = stamps.get(page);
+    if (!m) {
+      m = stampsFor(docId, page, onPage.get(page) ?? []);
+      stamps.set(page, m);
+    }
+    return m;
+  };
   const keyOf = (id: string): string | null => layers.assign[id] ?? null;
   const used = exported.flatMap((a) => {
     const k = keyOf(a.id);
@@ -63,6 +73,8 @@ export async function jsonV3Out(
       if (author !== undefined) out.author = author;
       const data = itemsOn(a.pageIndex).get(a.id);
       if (data !== undefined) out.data = data;
+      const stamp = stampsOn(a.pageIndex).get(a.id);
+      if (stamp !== undefined) out.stamp = stamp;
       const k = keyOf(a.id);
       const layer = k === null ? undefined : tree.index.get(k);
       if (layer !== undefined) out.layer = layer;
