@@ -119,7 +119,7 @@ test('the Help page: contents, pager, search on Enter only, screenshots and ligh
   await page.goto('/help#welcome');
   const nav = page.getByRole('navigation', { name: 'Contents' });
   // 44 topics, and 8 in Compare revisions (M12-22; on while Compare is switched on).
-  await expect(nav.getByRole('link')).toHaveCount(74); // + 5 topics (M13-09), + 8 measuring topics (M14-11), + 9 topics (M15-14)
+  await expect(nav.getByRole('link')).toHaveCount(83); // + 5 topics (M13-09), + 8 measuring topics (M14-11), + 9 topics (M15-14), + 9 topics (M16-16)
   await expect(topic(page).getByRole('heading', { level: 1 })).toHaveText('Welcome to Triya PDF');
 
   // Contents and the pager move between topics.

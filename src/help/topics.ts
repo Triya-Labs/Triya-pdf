@@ -41,10 +41,18 @@ export const ALL_CHAPTERS = [
       'sticky-notes',
       'shapes',
       'stamps',
+      // M16-16: the stamp maker, the palette with picture stamps and collections, Place on Pages (D-98).
+      'my-stamps',
+      'stamp-palette',
+      'stamps-on-pages',
       'selecting-comments',
+      // M16-16: Duplicate, Fit Box, Arrange and the ticks (D-94).
+      'comment-menu',
       'comment-properties',
       'comment-styles',
       'reviewing-comments',
+      // M16-16: Hide All Comments (D-95).
+      'hiding-comments',
       'crs-templates',
       'flatten-snapshot',
       'comment-transfer',
@@ -72,7 +80,17 @@ export const ALL_CHAPTERS = [
   },
   // M15-14: layers (D-80, D-81, D-82), their own chapter after Measuring.
   { id: 'layers', topics: ['drawing-layers', 'markup-layers', 'import-layer'] },
-  { id: 'forms', topics: ['filling-forms', 'creating-fields', 'field-order'] },
+  // M16-16: Button, Image, Signature and Date fields (D-96).
+  {
+    id: 'forms',
+    topics: [
+      'filling-forms',
+      'creating-fields',
+      'button-image-fields',
+      'signature-date-fields',
+      'field-order',
+    ],
+  },
   // M15-14: Combine Files (D-84), sheet names and page marks (D-86).
   { id: 'pages', topics: ['organize-pages', 'combine-files', 'sheet-names', 'page-marks'] },
   { id: 'convert', topics: ['export-documents', 'extract-tables', 'ocr'] },
@@ -92,7 +110,11 @@ export const ALL_CHAPTERS = [
     ],
   },
   { id: 'protect', topics: ['redaction', 'passwords', 'signing', 'protected-files'] },
-  { id: 'save', topics: ['saving', 'printing', 'recovery'] },
+  // M16-16: the Print dialog's Tile, Multiple and comment summary (D-97).
+  {
+    id: 'save',
+    topics: ['saving', 'printing', 'print-tile-multiple', 'print-comment-summary', 'recovery'],
+  },
   { id: 'reference', topics: ['keyboard-shortcuts', 'privacy', 'reporting-problems'] },
 ] as const;
 

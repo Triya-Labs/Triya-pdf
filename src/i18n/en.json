@@ -610,6 +610,7 @@
       "layerMove": "Move the Layer Up or Down (Layers pane)",
       "layerNest": "Make the Layer a Sub-layer, or Move It Out One Level (Layers pane)",
       "importNudge": "Move the Imported Page 10 pt, while placing it (the arrow keys alone: 1 pt)",
+      "dateCalendar": "Calendar (in a date field)",
       "nextDifference": "Next Difference or Change (in a comparison)",
       "prevDifference": "Previous Difference or Change (in a comparison)",
       "blink": "Blink between Old and New (in a PDF overlay)",

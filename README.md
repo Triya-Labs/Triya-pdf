@@ -13,7 +13,7 @@ leave your computer.
 [![CI](https://github.com/shubhs650/Triya-pdf/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/shubhs650/Triya-pdf/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-16a34a)](LICENSE)
 
-**[Open Triya PDF](https://app.triyapdf.com)** · [triya-pdf.openengtools.com](https://triya-pdf.openengtools.com) · [What's new](docs/release-notes/v1.2.0.md) · [Report an issue](https://github.com/shubhs650/Triya-pdf/issues/new)
+**[Open Triya PDF](https://app.triyapdf.com)** · [triya-pdf.openengtools.com](https://triya-pdf.openengtools.com) · [What's new](docs/release-notes/v1.3.0.md) · [Report an issue](https://github.com/shubhs650/Triya-pdf/issues/new)
 
 <img src="docs/images/window-light.webp" alt="Triya PDF with an engineering drawing marked up with a rectangle, an oval and a line, and the Comments pane listing them" width="900">
 
