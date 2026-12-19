@@ -215,7 +215,12 @@ export function setAppearanceContent(
   return setAppearanceFromFile(mod, annot, file);
 }
 
-function setAppearanceFromFile(mod: WrappedPdfiumModule, annot: number, file: Uint8Array): boolean {
+/** `file`'s first page as `annot`'s normal appearance (EPDFAnnot_SetAppearanceFromPage). */
+export function setAppearanceFromFile(
+  mod: WrappedPdfiumModule,
+  annot: number,
+  file: Uint8Array,
+): boolean {
   const heap = mod.pdfium as unknown as Heap;
   const ptr = heap.wasmExports.malloc(file.length);
   try {
