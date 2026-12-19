@@ -27,7 +27,7 @@ Largest file: PDF Oxide's WASM, ~17.6 MB (Pages limit 25 MiB per file); about 35
 ## Steps
 
 1. **Create the project.** Workers & Pages → Create → Pages → **Connect to Git** → choose
-   `shubhs650/Triya-pdf`.
+   `Triya-Labs/Triya-pdf`.
    - Project name: `pdftools` (gives `pdftools.pages.dev`).
    - Production branch: **`main`**.
    - Framework preset: **None**.

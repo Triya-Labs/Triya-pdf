@@ -35,7 +35,7 @@ test(
     await expect(about(page).getByTestId('app-version')).toHaveText(/^\d+\.\d+\.\d+/);
     // The source code link (ADR-029): the repository, in a new tab, no opener or referrer.
     const source = about(page).getByRole('link', { name: 'Source code on GitHub' });
-    await expect(source).toHaveAttribute('href', 'https://github.com/shubhs650/Triya-pdf');
+    await expect(source).toHaveAttribute('href', 'https://github.com/Triya-Labs/Triya-pdf');
     await expect(source).toHaveAttribute('target', '_blank');
     await expect(source).toHaveAttribute('rel', 'noopener noreferrer');
     await expect(about(page).getByTestId('app-commit')).toHaveText(/^[0-9a-f]{7,}$/);
@@ -115,7 +115,7 @@ test(
     const issue = about(page).getByRole('link', { name: 'Report an issue on GitHub' });
     await expect(issue).toHaveAttribute(
       'href',
-      /^https:\/\/github\.com\/shubhs650\/Triya-pdf\/issues\/new\?/,
+      /^https:\/\/github\.com\/Triya-Labs\/Triya-pdf\/issues\/new\?/,
     );
     await expect(issue).toHaveAttribute('target', '_blank');
 

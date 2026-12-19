@@ -226,7 +226,7 @@ test('the owner pack: every M15 feature in one file, saved and checked', async (
   await link.getByLabel('A web address').check();
   await link
     .getByRole('textbox', { name: 'Web address' })
-    .fill('https://github.com/shubhs650/Triya-pdf');
+    .fill('https://github.com/Triya-Labs/Triya-pdf');
   await link.getByRole('button', { name: 'Create link' }).click();
   await expect(link).toBeHidden();
   link = await drawLink(page, [540, 20], [740, 50]);
