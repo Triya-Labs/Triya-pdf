@@ -4372,8 +4372,65 @@ textarea.form-field {
   flex: 0 1 6rem;
 }
 
+.print-row > .print-per-sheet {
+  flex: 0 0 auto;
+}
+
 .print-indent {
   padding-inline-start: var(--space-6);
+}
+
+/* Page handling (M16-11, D-97): Size, Tile and Multiple as one segmented control. */
+.print-handling {
+  display: flex;
+  margin-bottom: var(--space-1);
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border-strong);
+  border-radius: var(--radius-l);
+  background: var(--color-surface);
+}
+
+.print-handling-option {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--control-height-s);
+  padding: var(--space-0) var(--space-3);
+  border-radius: var(--radius-m);
+  cursor: pointer;
+}
+
+.print-handling-option input {
+  position: absolute;
+  inset: var(--space-0);
+  margin: var(--space-0);
+  border-radius: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.print-handling-option:has(input:checked) {
+  background: var(--color-selected);
+  color: var(--color-selected-text);
+  font-weight: var(--font-weight-semibold);
+}
+
+.print-handling-option:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
+.print-handling-option:has(input:disabled) {
+  color: var(--color-text-disabled);
+  cursor: default;
+}
+
+@media (forced-colors: active) {
+  .print-handling-option:has(input:checked) {
+    outline: var(--focus-width) solid Highlight;
+  }
 }
 
 .print-preview {
@@ -4394,6 +4451,52 @@ textarea.form-field {
 .print-preview-sheet {
   background: var(--color-page);
   box-shadow: var(--elevation-2);
+}
+
+/* A tile's sheet over a strip that shows where it sits on its page (M16-11). */
+.print-preview-box.has-tile-map {
+  grid-template-rows: minmax(0, 1fr) auto;
+  padding-bottom: var(--space-2);
+}
+
+.print-tile-map {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.print-tile-map-page {
+  position: relative;
+  flex: none;
+  background: var(--color-page);
+  box-shadow: var(--elevation-1);
+}
+
+.print-tile-map-page > canvas,
+.print-tile-map-page > svg {
+  position: absolute;
+  inset: var(--space-0);
+  width: 100%;
+  height: 100%;
+}
+
+.print-tile-map-page rect {
+  fill: none;
+  stroke: var(--color-text-muted);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.print-tile-map-page rect.is-current {
+  fill: color-mix(in srgb, var(--color-accent) 30%, transparent);
+  stroke: var(--color-accent);
+  stroke-width: 2;
+}
+
+.print-tile-map-text {
+  max-width: 8rem;
 }
 
 .print-preview-sheet > canvas {

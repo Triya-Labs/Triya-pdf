@@ -3,7 +3,8 @@
 // where on which sheet of paper. The sheet PDF builder
 // (src/workers/work/printSheets.ts), the dialog's preview and the picture
 // route all draw from the same sheets, so what the preview shows is what
-// prints. M16-08 uses Size; M16-11 adds Tile and Multiple to the dialog.
+// prints. M16-08 uses Size; M16-11 adds Tile and Multiple to the dialog,
+// a label strip under tiles and the tile map the preview's overview draws.
 //
 // Spaces. All lengths are PDF points. A page is laid out in its DISPLAYED
 // space: the crop box with /Rotate applied, origin at the bottom-left, y up
@@ -304,12 +305,18 @@ function tileCount(
   return { cols: n(sw, area.width), rows: n(sh, area.height) };
 }
 
+/** The least room at the foot of a tile for its label (M16-11): a label never covers the page. */
+export const LABEL_ROOM = mm(5);
+
 function tileSheets(
   p: SourcePage,
   o: LayoutOptions,
   h: Extract<Handling, { mode: 'tile' }>,
 ): Sheet[] {
   const c = contentOf(p);
+  // Labels go in the bottom margin; a smaller margin grows to a strip for them.
+  const margins: Margins =
+    h.labels && o.margins.bottom < LABEL_ROOM ? { ...o.margins, bottom: LABEL_ROOM } : o.margins;
   const s = h.percent / 100;
   const sw = c.width * s;
   const sh = c.height * s;
@@ -340,7 +347,7 @@ function tileSheets(
     null;
   for (const l of choices) {
     const sz = oriented(paper, l);
-    const area = printable(sz.width, sz.height, o.margins);
+    const area = printable(sz.width, sz.height, margins);
     const overlap = Math.min(h.overlap, area.width / 2, area.height / 2);
     const { cols, rows } = tileCount(sw, sh, area, overlap);
     if (!best || cols * rows < best.cols * best.rows)
@@ -381,19 +388,19 @@ function tileSheets(
         const right = area.x + wX;
         const topY = top - (r > 0 ? overlap : 0);
         const bottom = top - hY;
-        sheet.cutMarks = cropMarks({ left, right, top: topY, bottom }, area, o.margins);
+        sheet.cutMarks = cropMarks({ left, right, top: topY, bottom }, area, margins);
       }
       if (h.labels) {
-        const room = o.margins.bottom;
-        sheet.label =
-          room >= 8
-            ? {
-                x: area.x,
-                y: Math.max(2, (room - 6) / 2),
-                size: Math.min(7, room - 2),
-                maxWidth: area.width,
-              }
-            : { x: area.x + 2, y: area.y + 2, size: 6, maxWidth: area.width - 4 };
+        // In the bottom margin (at least LABEL_ROOM), between the tile's own trim lines so
+        // no cut mark runs through it.
+        const room = margins.bottom;
+        const left = area.x + (k > 0 ? overlap : 0) + mm(2);
+        sheet.label = {
+          x: left,
+          y: Math.max(2, (room - 6) / 2),
+          size: Math.min(7, room - 2),
+          maxWidth: Math.max(mm(10), area.x + wX - mm(2) - left),
+        };
       }
       sheets.push(sheet);
     }
@@ -428,6 +435,64 @@ function cropMarks(
     tick(m.right, y, right, 1, false);
   }
   return out;
+}
+
+/** Every tile of a tiled page, for the preview's overview (M16-11). */
+export interface TileMap {
+  pageIndex: number;
+  rows: number;
+  cols: number;
+  /** The part of the page tiled (displayed space, y up): the page, or the part in view. */
+  content: Rect;
+  /** Each tile's part of the page (its clip), rows from the top, columns from the left. */
+  tiles: Rect[];
+  /** The tile on the sheet asked for, 0-based in `tiles`. */
+  current: number;
+}
+
+/** The tiles of the page sheet `index` shows a tile of (null: not a tile). */
+export function tileMapOf(sheets: readonly Sheet[], index: number): TileMap | null {
+  const t = sheets[index]?.tile;
+  if (!t) return null;
+  const current = (t.row - 1) * t.cols + (t.col - 1);
+  const run = sheets.slice(index - current, index - current + t.rows * t.cols);
+  const tiles = run.flatMap((s) =>
+    s.tile?.pageIndex === t.pageIndex && s.placements[0] ? [s.placements[0].clip] : [],
+  );
+  if (tiles.length !== t.rows * t.cols) return null;
+  const x0 = Math.min(...tiles.map((r) => r.x));
+  const y0 = Math.min(...tiles.map((r) => r.y));
+  const x1 = Math.max(...tiles.map((r) => r.x + r.width));
+  const y1 = Math.max(...tiles.map((r) => r.y + r.height));
+  return {
+    pageIndex: t.pageIndex,
+    rows: t.rows,
+    cols: t.cols,
+    content: { x: x0, y: y0, width: x1 - x0, height: y1 - y0 },
+    tiles,
+    current,
+  };
+}
+
+/** The whole tiled part of the page on a sheet of its own size, drawn small for the overview. */
+export function overviewSheet(map: TileMap): Sheet {
+  const c = map.content;
+  return {
+    width: c.width,
+    height: c.height,
+    placements: [
+      {
+        pageIndex: map.pageIndex,
+        matrix: clean([1, 0, 0, 1, -c.x, -c.y]),
+        clip: c,
+        turned: false,
+        scale: 1,
+        cell: { x: 0, y: 0, width: c.width, height: c.height },
+      },
+    ],
+    cutMarks: [],
+    borders: [],
+  };
 }
 
 // --------------------------------------------------------------- multiple

@@ -146,11 +146,12 @@ const prints = new PrintSessions(
   },
   need,
   docs,
+  () => faces,
 );
 
 /**
- * The font library's faces (the comparison file's summary page, M12-21), from
- * our own origin on first use (rule 4).
+ * The font library's faces (the comparison file's summary page, M12-21; print
+ * sheet labels, M16-11), from our own origin on first use (rule 4).
  */
 const faces = new FaceStore(
   workerFontSource(self.location.origin, new URL(subsetWasmUrl, self.location.href).href),

@@ -58,3 +58,33 @@ test('save as PDF: the 500-page contract on A4, no long tasks', async ({
     description: String(Math.round(((await savedFiles(page))[0]?.bytes ?? 0) / 1024)),
   });
 });
+
+// M16-11 (plan §11): an A0 drawing (20k segments, "typical") tiled on A4 at
+// 100 % with labels, saved as PDF: 18 sheets, one shared page form and one
+// label font, with no main-thread long task up to the saved file.
+test('save as PDF: an A0 drawing tiled on A4, no long tasks', async ({
+  page,
+  pdfs,
+  guard,
+}, testInfo) => {
+  test.setTimeout(120_000);
+  await page.goto('/');
+  await drop(page, [{ name: 'plan.pdf', b64: pdfs.a0(20_000).toString('base64') }]);
+  await page.locator('[data-page="0"] img.page-preview').waitFor();
+  await stubSavePicker(page);
+  await page.keyboard.press('Control+P');
+  const dialog = page.getByRole('dialog', { name: 'Print' });
+  await dialog.getByRole('combobox', { name: 'Paper size' }).selectOption('A4');
+  await guard.startMeasuring();
+  const t0 = Date.now();
+  await dialog.getByRole('radio', { name: 'Tile' }).check();
+  await expect(dialog.getByTestId('print-count')).toHaveText('1 page will print on 18 sheets.');
+  await dialog.getByRole('button', { name: 'Save as PDF…' }).click();
+  await expect.poll(() => savedFiles(page), { timeout: 60_000 }).toHaveLength(1);
+  await expect(dialog).toHaveCount(0);
+  testInfo.annotations.push({ type: 'm16-tile-a0-ms', description: String(Date.now() - t0) });
+  testInfo.annotations.push({
+    type: 'm16-tile-a0-kb',
+    description: String(Math.round(((await savedFiles(page))[0]?.bytes ?? 0) / 1024)),
+  });
+});

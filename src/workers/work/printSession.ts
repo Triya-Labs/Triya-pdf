@@ -10,6 +10,7 @@ import type { WrappedPdfiumModule } from '@embedpdf/pdfium';
 import { RpcError } from '../../engine/errors';
 import type { PdfReader } from '../../model/pdf/reader';
 import type { Sheet } from '../../model/print/layout';
+import type { FaceStore } from '../render/commentFonts/faces';
 import { docPtrOf } from '../render/pdfium';
 import type { WorkDocs } from './docs';
 import {
@@ -47,11 +48,19 @@ export class PrintSessions {
   private readonly mod: () => WrappedPdfiumModule;
   private readonly native: () => PdfiumNative;
   private readonly docs: WorkDocs;
+  /** The shipped fonts tile labels are drawn with (M16-11). */
+  private readonly faces: () => FaceStore;
 
-  constructor(mod: () => WrappedPdfiumModule, native: () => PdfiumNative, docs: WorkDocs) {
+  constructor(
+    mod: () => WrappedPdfiumModule,
+    native: () => PdfiumNative,
+    docs: WorkDocs,
+    faces: () => FaceStore,
+  ) {
     this.mod = mod;
     this.native = native;
     this.docs = docs;
+    this.faces = faces;
   }
 
   /**
@@ -117,6 +126,7 @@ export class PrintSessions {
       gray,
       markupsOnly: s.what === 'only',
       labels: [label],
+      faces: this.faces(),
       password: s.password,
       reader: s.reader,
       raw: true,
@@ -157,6 +167,7 @@ export class PrintSessions {
         gray,
         markupsOnly: s.what === 'only',
         ...(labels ? { labels } : {}),
+        faces: this.faces(),
         password: s.password,
         reader: s.reader,
         raw: target === 'pictures',

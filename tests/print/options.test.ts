@@ -146,10 +146,56 @@ describe('the pages and sheets of a print', () => {
     expect(sheets.every((s) => s.placements[0]?.scale === 1)).toBe(true);
   });
 
+  it('Tile splits the turned A3 page over A4 at 100 % with 10 mm overlap; A4 pages print whole', () => {
+    expect(o({})).toMatchObject({ handling: 'size', tilePercent: 100, cutMarks: true });
+    expect(o({}).overlap).toBeCloseTo(lengthToPoints('10', 'mm') ?? 0, 5);
+    const { sheets } = planSheets(all, boxes, o({ handling: 'tile', margin: 28.35 }));
+    // With the overlap, the A3 page needs two by two landscape A4 sheets.
+    expect(sheets.map((s) => s.tile && [s.tile.pageIndex, s.tile.row, s.tile.col])).toEqual([
+      undefined,
+      [1, 1, 1],
+      [1, 1, 2],
+      [1, 2, 1],
+      [1, 2, 2],
+      undefined,
+    ]);
+    expect(sheets[1]?.placements[0]?.scale).toBe(1);
+    expect(sheets[1]?.cutMarks.length).toBeGreaterThan(0);
+    expect(sheets[1]?.label).toBeDefined();
+    const plain = planSheets(
+      all,
+      boxes,
+      o({ handling: 'tile', cutMarks: false, tileLabels: false }),
+    );
+    expect(plain.sheets[1]?.cutMarks).toEqual([]);
+    expect(plain.sheets[1]?.label).toBeUndefined();
+  });
+
+  it('Multiple puts the three pages four to a sheet, down then across, with borders', () => {
+    const { sheets } = planSheets(
+      all,
+      boxes,
+      o({ handling: 'multiple', perSheet: 4, order: 'down', border: true }),
+    );
+    expect(sheets).toHaveLength(1);
+    expect(sheets[0]?.placements.map((p) => p.pageIndex)).toEqual([0, 1, 2]);
+    expect(sheets[0]?.borders).toHaveLength(3);
+    // Down then across: the second page is under the first.
+    const [a, b] = sheets[0]?.placements ?? [];
+    expect(a?.cell.x).toBe(b?.cell.x);
+    expect(b?.cell.y ?? 0).toBeLessThan(a?.cell.y ?? 0);
+  });
+
   it('refuses a scale, margin or paper size out of range', () => {
+    expect(optionsError(o({ handling: 'tile', tilePercent: 500 }))).toBe('percent');
+    expect(optionsError(o({ handling: 'tile', overlap: Number.NaN }))).toBe('overlap');
+    expect(optionsError(o({ handling: 'size', overlap: Number.NaN }))).toBeNull();
     expect(optionsError(o({ size: 'custom', percent: 5 }))).toBe('percent');
     expect(optionsError(o({ margin: lengthToPoints('80', 'mm') ?? 0 }))).toBe('margin');
     expect(optionsError(o({ paper: 'match', margin: Number.NaN }))).toBeNull();
+    expect(optionsError(o({ paper: 'match', handling: 'multiple', margin: Number.NaN }))).toBe(
+      'margin',
+    );
     expect(optionsError(o({ paper: 'custom', customWidth: 10 }))).toBe('paper');
     expect(optionsError(o({}))).toBeNull();
   });
@@ -182,8 +228,19 @@ describe('kept options', () => {
       orientation: 'landscape',
       gray: true,
       markups: 'off',
+      handling: 'multiple',
+      perSheet: 9,
+      order: 'down',
+      border: true,
+      tilePercent: 50,
+      overlap: 0,
+      cutMarks: false,
+      tileLabels: false,
     };
     const back = parseKept(JSON.stringify(keptOf(used)), base);
+    expect(back).toMatchObject({ handling: 'multiple', perSheet: 9, order: 'down', border: true });
+    expect(back).toMatchObject({ tilePercent: 50, overlap: 0, cutMarks: false, tileLabels: false });
+    expect(parseKept('{"handling":"booklet","perSheet":3,"overlap":-1}', base)).toEqual(base);
     expect(back).toMatchObject({ paper: 'A3', size: 'shrink', margin: 14.17, gray: true });
     expect(back).toMatchObject({ orientation: 'landscape', markups: 'off' });
     expect(back).toMatchObject({ range: 'all', custom: '', subset: 'all' });
