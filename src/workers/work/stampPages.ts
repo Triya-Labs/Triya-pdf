@@ -33,12 +33,7 @@ import {
 } from '../../model/pdf/objects';
 import { PdfReader, type Inflate } from '../../model/pdf/reader';
 import { contentsOf, designFrom, iconName, type StampDesign } from '../../model/stamps/design';
-import {
-  placedRect,
-  uprightMatrix,
-  type Box,
-  type Position,
-} from '../../model/stamps/pagesPlace';
+import { placedRect, uprightMatrix, type Box, type Position } from '../../model/stamps/pagesPlace';
 import { sniffPicture } from '../../model/stamps/picture';
 import { cleanValues, fill, type Values } from '../../model/stamps/values';
 import { fontObjects } from '../render/commentFonts/appearance';
@@ -171,9 +166,7 @@ async function pdfForm(
     const v = await src.resolve(await inherited(key));
     const n = Array.isArray(v) ? v.filter((x): x is number => typeof x === 'number') : [];
     const [a = 0, b = 0, c = 0, d = 0] = n;
-    return n.length === 4
-      ? [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)]
-      : null;
+    return n.length === 4 ? [Math.min(a, c), Math.min(b, d), Math.max(a, c), Math.max(b, d)] : null;
   };
   const crop = (await box('CropBox')) ?? (await box('MediaBox')) ?? [0, 0, 612, 792];
   const rot = await src.resolve(await inherited('Rotate'));

@@ -76,6 +76,14 @@ export function pictureFrom(v: unknown): StampPicture | null {
   return out;
 }
 
+/** A picture as a collection file keeps it: a PDF page's small PNG is made again when read. */
+export const withoutThumb = (p: StampPicture): StampPicture => ({
+  type: p.type,
+  data: p.data,
+  width: p.width,
+  height: p.height,
+});
+
 /** The picture a preview shows: itself, or a PDF page's thumbnail (null: none yet). */
 export function previewOf(p: StampPicture): { data: ArrayBuffer; mime: string } | null {
   if (p.type !== 'pdf') return { data: p.data, mime: PICTURE_MIME[p.type] };

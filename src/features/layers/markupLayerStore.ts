@@ -785,6 +785,38 @@ export async function placeImported(
   await (first.p ?? Promise.resolve());
 }
 
+/**
+ * Markups a page step added (Place on Pages, M16-15) go where a new markup
+ * goes: on the active layer, else on the automatic Markups layer when that is
+ * on, else on none. Part of that step, as an import's layers are.
+ */
+export async function placeAdded(
+  docId: string,
+  nms: readonly string[],
+  ready: () => Promise<void> = () => Promise.resolve(),
+): Promise<void> {
+  if (nms.length === 0) return;
+  await ensureMarkupLayers(docId);
+  const d = docMarkup(docId);
+  if (d.status !== 'ready') return;
+  const spec = (name: string): LayerSpec => ({ name, on: true, locked: false });
+  const path =
+    d.active && layerOf(d.tree, d.active)
+      ? ancestry(d.tree, d.active)
+          .reverse()
+          .map((l) => spec(l.name))
+      : autoLayersStore.getState().on
+        ? [spec(AUTO_MARKUPS)]
+        : null;
+  if (!path) return;
+  await placeImported(
+    docId,
+    nms.map((nm) => ({ nm, path })),
+    'pages',
+    ready,
+  );
+}
+
 /** Assignments not yet sent for markups the document has now (after a reload, e.g. a Redo). */
 function hasUnsent(docId: string): boolean {
   const d = markupLayerStore.getState().docs[docId];

@@ -80,7 +80,12 @@ describe('anchors', () => {
     const big = placedSpot(A4, 120, 40, { anchor: 'centre', marginX: 0, marginY: 0, scale: 2 });
     expect([big.width, big.height]).toEqual([240, 80]);
     const small: PageView = { crop: [0, 0, 100, 100], rotate: 0 };
-    const fit = placedSpot(small, 240, 80, { anchor: 'centre', marginX: 10, marginY: 10, scale: 1 });
+    const fit = placedSpot(small, 240, 80, {
+      anchor: 'centre',
+      marginX: 10,
+      marginY: 10,
+      scale: 1,
+    });
     expect(fit.width).toBeCloseTo(80);
     expect(fit.height).toBeCloseTo(80 / 3);
   });

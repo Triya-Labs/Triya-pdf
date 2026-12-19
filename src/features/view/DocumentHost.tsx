@@ -5,7 +5,6 @@ import { HAND_MODE, PLUGINS, SELECT_COMMENTS_MODE } from './plugins';
 import { installAuthoring } from '../annotate/authoring';
 import { installFlagPolicy } from '../annotate/flagPolicy';
 import { installDrawTools } from '../annotate/tools/drawTools';
-import { installStampTools } from '../stamps/stampTools';
 import { installTriyaStamps } from '../stamps/my/triyaStamp';
 import { installCalibrateTool } from '../measure/calibrate';
 import { installMeasurements } from '../measure/measurements';
@@ -57,7 +56,6 @@ const onInitialized = (registry: Parameters<typeof setRegistry>[0]): Promise<voi
     installDrawTools(registry);
     // A measurement in progress lives outside the handlers: view changes keep it (M14-02).
     installGestures(registry);
-    installStampTools(registry);
     // My stamps (M16-13, D-98): their tool, page data, /Name and tiles.
     installTriyaStamps(registry);
     installCalibrateTool(registry);

@@ -12,8 +12,10 @@ import {
   cleanStampName,
   myStampFrom,
   uniqueStampName,
+  type CollectionStamp,
   type MyStamp,
 } from '../../../model/stamps/myStamps';
+import type { StampPicture } from '../../../model/stamps/picture';
 import { cleanValues, type Values } from '../../../model/stamps/values';
 import { appDb } from '../../../storage/appDb';
 import { forgetStamp } from '../gallery/galleryStore';
@@ -153,7 +155,9 @@ export async function saveMyStamp(
   const stamp = myStampFrom({
     id: was?.id ?? newId(),
     name: uniqueStampName(clean, others),
-    design,
+    // A picture stamp keeps its picture (a rename); its set stays its set.
+    ...(was?.picture ? { picture: was.picture } : { design }),
+    ...(was?.set ? { set: was.set } : {}),
     // The answers kept for blanks the design still has.
     blanks: was ? cleanValues(design, was.blanks) : {},
     created: was?.created ?? now,
@@ -165,6 +169,80 @@ export async function saveMyStamp(
     current: stamp.id,
   }));
   return stamp.id;
+}
+
+/**
+ * Keeps a picture (a PNG, a JPG or a PDF page: From File, From Clipboard,
+ * From Page Area, M16-15) as a new My stamp under `name` (made unique). Its
+ * id, or null when it could not be kept.
+ */
+export async function savePictureStamp(
+  picture: StampPicture,
+  name: string,
+): Promise<string | null> {
+  await loadMyStamps();
+  const { list } = myStampsStore.getState();
+  if (list.length >= MAX_MY_STAMPS) return null;
+  const now = Date.now();
+  const stamp = myStampFrom({
+    id: newId(),
+    name: uniqueStampName(
+      cleanStampName(name),
+      list.map((s) => s.name),
+    ),
+    picture,
+    created: now,
+    modified: now,
+  });
+  if (!stamp || !(await put(stamp))) return null;
+  myStampsStore.setState((s) => ({ list: [...s.list, stamp].sort(byName), current: stamp.id }));
+  return stamp.id;
+}
+
+/** The names of the imported sets, in the list's order of first use. */
+export const importedSets = (list: readonly MyStamp[]): string[] => [
+  ...new Set(list.flatMap((s) => (s.set ? [s.set] : []))),
+];
+
+/**
+ * Adds a collection's stamps as a set of their own named `set` (already made
+ * unique among the sets). The number kept: fewer than given when My stamps
+ * is full (500) or the device refuses.
+ */
+export async function importStampSet(
+  set: string,
+  stamps: readonly CollectionStamp[],
+): Promise<number> {
+  await loadMyStamps();
+  const room = MAX_MY_STAMPS - myStampsStore.getState().list.length;
+  // Names are kept as the file has them: unique within the set only.
+  const taken: string[] = [];
+  const now = Date.now();
+  const kept: MyStamp[] = [];
+  for (const c of stamps.slice(0, Math.max(0, room))) {
+    const stamp = myStampFrom({
+      id: newId(),
+      name: uniqueStampName(cleanStampName(c.name), taken),
+      ...(c.picture ? { picture: c.picture } : { design: c.design }),
+      set,
+      created: now,
+      modified: now,
+    });
+    if (!stamp || !(await put(stamp))) continue;
+    taken.push(stamp.name);
+    kept.push(stamp);
+  }
+  if (kept.length) myStampsStore.setState((s) => ({ list: [...s.list, ...kept].sort(byName) }));
+  return kept.length;
+}
+
+/** Deletes an imported set: every stamp in it. */
+export async function deleteStampSet(set: string): Promise<void> {
+  const ids = myStampsStore
+    .getState()
+    .list.filter((s) => s.set === set)
+    .map((s) => s.id);
+  for (const id of ids) await deleteMyStamp(id);
 }
 
 /** Keeps the blanks' answers with the stamp (asked again next time with these filled in). */

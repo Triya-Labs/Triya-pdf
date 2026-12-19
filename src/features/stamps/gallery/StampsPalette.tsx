@@ -5,18 +5,27 @@
 // Rename, Delete, Favourite and Status Schemes. Built-in stamps and the
 // scheme's are never changed or deleted: Copy to My Stamps opens a copy in
 // the maker. Place (or Enter, or a double click) turns the Stamp tool on with
-// the selected stamp. From File, From Clipboard, From Page Area, Export and
-// Import join the toolbar in M16-15.
+// the selected stamp. A second toolbar (M16-15, plan §15) makes a stamp from
+// a file, the clipboard or an area of the page, imports and exports
+// collection files, deletes an imported set and opens Place on Pages.
 import { Add20Regular } from '@fluentui/react-icons/svg/add';
+import { ArrowExport20Regular } from '@fluentui/react-icons/svg/arrow-export';
+import { ArrowImport20Regular } from '@fluentui/react-icons/svg/arrow-import';
+import { ClipboardImage20Regular } from '@fluentui/react-icons/svg/clipboard-image';
 import { Copy20Regular } from '@fluentui/react-icons/svg/copy';
 import { Delete20Regular } from '@fluentui/react-icons/svg/delete';
+import { DeleteDismiss20Regular } from '@fluentui/react-icons/svg/delete-dismiss';
 import { Dismiss20Regular } from '@fluentui/react-icons/svg/dismiss';
+import { DocumentMultiple20Regular } from '@fluentui/react-icons/svg/document-multiple';
 import { Edit20Regular } from '@fluentui/react-icons/svg/edit';
+import { ImageAdd20Regular } from '@fluentui/react-icons/svg/image-add';
 import { Rename20Regular } from '@fluentui/react-icons/svg/rename';
+import { ScreenCut20Regular } from '@fluentui/react-icons/svg/screen-cut';
 import { Star20Filled, Star20Regular } from '@fluentui/react-icons/svg/star';
 import { TagMultiple20Regular } from '@fluentui/react-icons/svg/tag-multiple';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useDocuments } from '../../../app/store/documentStore';
 import { MAX_MY_STAMPS, MAX_STAMP_NAME } from '../../../model/stamps/myStamps';
 import { Button, Dialog } from '../../../ui/components';
 import {
@@ -30,11 +39,20 @@ import {
   myStampsStore,
   openMaker,
   saveMyStamp,
+  savePictureStamp,
   useMyStamps,
 } from '../my/myStampsStore';
 import { pickMyStamp } from '../my/triyaStamp';
 import { loadSchemes, openSchemes } from '../schemes/schemeStore';
-import { MY_SET, useCatalog, type GallerySet, type GalleryStamp } from './catalog';
+import {
+  fromClipboard,
+  fromPageArea,
+  importCollectionFile,
+  openFromFile,
+  pageAreaBlocked,
+} from '../sources/sources';
+import { openPlaceOnPages, sourceStore, useSources } from '../sources/sourceStore';
+import { importedSetName, MY_SET, useCatalog, type GallerySet, type GalleryStamp } from './catalog';
 import { closePalette, galleryStore, toggleFavourite, useGallery } from './galleryStore';
 import { StampPreview } from './StampPreview';
 import { tileMove } from './tiles';
@@ -62,10 +80,41 @@ function PaletteWindow() {
   const [renaming, setRenaming] = useState(false);
   const [message, setMessage] = useState('');
   const tilesRef = useRef<HTMLDivElement>(null);
+  const importRef = useRef<HTMLInputElement>(null);
+  const activeId = useDocuments((s) => s.activeId);
+  const note = useSources((s) => s.note);
+  const wanted = useSources((s) => s.select);
+  const working = useSources((s) => s.busy);
   useEffect(() => {
     void loadMyStamps();
     void loadSchemes();
   }, []);
+  // What a source, an import or an export did, said in the status line; a stamp just added
+  // is shown selected (state adjusted while rendering, as React asks).
+  const [seenNote, setSeenNote] = useState(0);
+  if (note && note.seq !== seenNote) {
+    setSeenNote(note.seq);
+    setMessage(note.text);
+  }
+  const [seenWanted, setSeenWanted] = useState(0);
+  if (wanted && wanted.seq !== seenWanted) {
+    setSeenWanted(wanted.seq);
+    setSelected(wanted.key);
+    setRenaming(false);
+  }
+  useEffect(() => {
+    if (!wanted) return;
+    tilesRef.current
+      ?.querySelector<HTMLElement>(`[data-stamp-key="${CSS.escape(wanted.key)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [wanted]);
+  // Said once: gone when the window closes.
+  useEffect(
+    () => () => {
+      sourceStore.setState({ note: null, select: null });
+    },
+    [],
+  );
 
   const sets = useMemo((): GallerySet[] => {
     const byKey = new Map(catalog.flatMap((s) => s.stamps).map((s) => [s.key, s]));
@@ -109,7 +158,9 @@ function PaletteWindow() {
     // A copy is a stamp of the person's own: no longer the scheme's status stamp.
     const design = { ...stamp.design };
     delete design.status;
-    const id = await saveMyStamp(design, stamp.name);
+    const id = stamp.picture
+      ? await savePictureStamp(stamp.picture, stamp.name)
+      : await saveMyStamp(design, stamp.name);
     if (!id) {
       setMessage(t('stamps.palette.notKept'));
       return;
@@ -153,7 +204,8 @@ function PaletteWindow() {
       id: 'edit',
       label: t('stamps.palette.edit'),
       icon: <Edit20Regular />,
-      disabled: !mine,
+      // A picture stamp has no design to edit.
+      disabled: !mine || Boolean(mine.picture),
       run: () => {
         if (mine?.myId) openMaker({ mode: 'edit', id: mine.myId });
       },
@@ -189,6 +241,67 @@ function PaletteWindow() {
       label: t('stamps.palette.schemes'),
       icon: <TagMultiple20Regular />,
       run: openSchemes,
+    },
+  ];
+
+  const importedName = set ? importedSetName(set.id) : null;
+  const sources: ToolbarAction[] = [
+    {
+      id: 'fromFile',
+      label: t('stamps.source.fromFile'),
+      icon: <ImageAdd20Regular />,
+      disabled: full,
+      run: openFromFile,
+    },
+    {
+      id: 'fromClipboard',
+      label: t('stamps.source.fromClipboard'),
+      icon: <ClipboardImage20Regular />,
+      disabled: full || working,
+      run: fromClipboard,
+    },
+    {
+      id: 'fromArea',
+      label: t('stamps.source.fromArea'),
+      icon: <ScreenCut20Regular />,
+      disabled: full || pageAreaBlocked(activeId) !== null,
+      run: fromPageArea,
+    },
+    {
+      id: 'import',
+      label: t('stamps.collection.import'),
+      icon: <ArrowImport20Regular />,
+      disabled: full,
+      run: () => {
+        importRef.current?.click();
+      },
+    },
+    {
+      id: 'export',
+      label: t('stamps.collection.exportAction'),
+      icon: <ArrowExport20Regular />,
+      disabled: stamps.length === 0,
+      run: () => {
+        if (set) sourceStore.setState({ exporting: { stamp, set: { name: set.name, stamps } } });
+      },
+    },
+    {
+      id: 'deleteSet',
+      label: t('stamps.collection.deleteSet'),
+      icon: <DeleteDismiss20Regular />,
+      disabled: importedName === null,
+      run: () => {
+        if (importedName !== null) sourceStore.setState({ deletingSet: importedName });
+      },
+    },
+    {
+      id: 'pages',
+      label: t('stamps.pages.action'),
+      icon: <DocumentMultiple20Regular />,
+      disabled: none || !activeId,
+      run: () => {
+        if (stamp) openPlaceOnPages({ key: stamp.key });
+      },
     },
   ];
 
@@ -256,6 +369,19 @@ function PaletteWindow() {
         <SetList sets={sets} current={set?.id ?? ''} onChoose={chooseSet} />
         <div className="styles-window-main">
           <Toolbar actions={actions} label={t('stamps.palette.toolbar')} />
+          <Toolbar actions={sources} label={t('stamps.source.toolbar')} />
+          <input
+            ref={importRef}
+            type="file"
+            hidden
+            accept=".json,application/json"
+            data-testid="stamps-import-file"
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              if (file) void importCollectionFile(file);
+            }}
+          />
           {loaded || set?.id !== MY_SET ? (
             <div
               ref={tilesRef}
@@ -290,7 +416,12 @@ function PaletteWindow() {
                         place(s);
                       }}
                     >
-                      <StampPreview design={s.design} width={ART_W} height={ART_H} />
+                      <StampPreview
+                        design={s.design}
+                        picture={s.picture}
+                        width={ART_W}
+                        height={ART_H}
+                      />
                       {renaming && isSelected && !s.fixed ? (
                         <RenameField
                           initial={s.name}

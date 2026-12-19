@@ -4239,7 +4239,7 @@ textarea.form-field {
 
 .form-calendar-day:focus-visible {
   outline: var(--focus-width) solid var(--color-focus);
-  outline-offset: -2px;
+  outline-offset: var(--focus-offset);
 }
 
 .form-calendar-foot {
@@ -6145,7 +6145,7 @@ circle.measure-hit-fill {
 
 .table-preview td:focus-visible {
   outline: 2px solid var(--color-focus);
-  outline-offset: -2px;
+  outline-offset: var(--focus-offset);
 }
 
 .table-preview .table-preview-header {
@@ -7622,9 +7622,101 @@ circle.measure-hit-fill {
   justify-content: space-between;
 }
 
+/* Stamp sources, collections and Place on Pages (M16-15, D-98). */
+.stamp-source-preview {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  height: 160px;
+  padding: var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-page);
+  color: var(--color-sheet-ink);
+  overflow: hidden;
+}
+
+.stamp-source-preview img {
+  display: block;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+}
+
+.stamp-pages-form {
+  gap: var(--space-3);
+  min-width: min(26rem, 100%);
+}
+
+.stamp-pages-note {
+  margin: var(--space-0);
+  color: var(--color-text-muted);
+  font-size: var(--font-size-s);
+}
+
+.stamp-pages-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: start;
+}
+
+.stamp-pages-row > .ui-field {
+  flex: 1 1 7rem;
+}
+
+/* The nine places on a page: a small sheet with a mark at each. */
+.stamp-anchor-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-1);
+  width: 96px;
+  height: 120px;
+  padding: var(--space-1);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius-s);
+  background: var(--color-surface);
+}
+
+.stamp-anchor {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-s);
+  cursor: pointer;
+}
+
+.stamp-anchor:hover {
+  background: var(--color-hover);
+}
+
+.stamp-anchor-mark {
+  width: 12px;
+  height: 8px;
+  border: var(--border-width) solid var(--color-text-muted);
+  border-radius: var(--radius-s);
+}
+
+.stamp-anchor[data-checked='true'] .stamp-anchor-mark {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+}
+
+.stamp-anchor:has(input:focus-visible) {
+  outline: var(--focus-width) solid var(--color-focus);
+  outline-offset: var(--focus-offset);
+}
+
 @media (forced-colors: active) {
   .stamp-gallery-popover {
     border: var(--border-width) solid ButtonText;
+  }
+
+  .stamp-anchor[data-checked='true'] .stamp-anchor-mark {
+    border-color: Highlight;
+    background: Highlight;
   }
 
   .stamp-tile[aria-selected='true'] {
@@ -9099,7 +9191,7 @@ circle.measure-hit-fill {
   overflow: hidden;
   border-radius: 50%;
   outline: 2px solid var(--color-accent);
-  outline-offset: -2px;
+  outline-offset: var(--focus-offset);
   background: var(--color-page);
   box-shadow: var(--elevation-2);
 }
@@ -11579,7 +11671,7 @@ circle.measure-hit-fill {
 .crs-pv-colhead--active,
 .crs-pv-rowhead--active {
   outline: 2px solid var(--color-sheet-mark);
-  outline-offset: -2px;
+  outline-offset: var(--focus-offset);
   background: var(--color-sheet-mark-medium);
   color: var(--color-sheet-mark-strong);
   font-weight: 600;
@@ -11633,7 +11725,7 @@ circle.measure-hit-fill {
 .crs-pv--cell .crs-pv-cell:hover,
 .crs-pv--column .crs-pv-cell:hover {
   outline: 2px dashed var(--color-sheet-mark);
-  outline-offset: -2px;
+  outline-offset: var(--focus-offset);
 }
 
 .crs-pv-cell--active {

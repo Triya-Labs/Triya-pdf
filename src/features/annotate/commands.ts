@@ -21,12 +21,12 @@ import { documentStore, selectActive } from '../../app/store/documentStore';
 import { msg } from '../../i18n';
 import { openProfileDialog, requestProfile } from '../settings/profile/profileStore';
 import { loadSchemes, openSchemes } from '../stamps/schemes/schemeStore';
-import { placeImageStamp } from '../stamps/stampTools';
 import { FIRST_STAMP, stampByKey } from '../stamps/gallery/catalog';
 import { galleryStore, openPalette } from '../stamps/gallery/galleryStore';
 import { loadMyStamps, myStampsStore, openMaker } from '../stamps/my/myStampsStore';
 import { pickMyStamp, placeMyStampAtCentre, TRIYA_STAMP_TOOL } from '../stamps/my/triyaStamp';
-import { stampStore } from '../stamps/stampStore';
+import { openPagesFor } from '../stamps/sources/placeOnPages';
+import { openFromFile } from '../stamps/sources/sources';
 import { loadScales, openScaleDialog, scaleStore } from '../measure/scaleStore';
 import { isMeasureTool, MEASURE_COMMANDS } from '../measure/measureTools';
 import { lastMeasureTool, measureCommandOf } from '../measure/lastMeasureTool';
@@ -396,10 +396,6 @@ export function registerAnnotateCommands(): () => void {
           placeSignatureAtCentre(id);
           return;
         }
-        if (t === 'imageStamp') {
-          await placeImageStamp(id, page);
-          return;
-        }
         // A stamp (M16-13, M16-14, D-98): at the centre of the current page.
         if (t === 'triyaStamp') {
           await placeMyStampAtCentre(id);
@@ -580,15 +576,19 @@ export function registerAnnotateCommands(): () => void {
         openPalette();
       },
     }),
+    // Image Stamp is From File since M16-15 (plan §15): the picture is named, kept in My
+    // stamps and placed by the Stamp tool.
     registerCommand('comment.imageStamp', {
       requires: 'annotate',
-      isPressed: () => appStore.getState().tool === 'imageStamp',
-      run: () => {
-        if (appStore.getState().tool === 'imageStamp') {
-          appStore.getState().setTool('select');
-          return;
-        }
-        stampStore.setState({ imageOpen: true });
+      run: openFromFile,
+    }),
+    // Place on Pages (M16-15, D-98, Q21): the selected stamp, else the Stamp tool's.
+    registerCommand('comment.placeOnPages', {
+      requires: 'annotate',
+      requiresDocument: true,
+      run: async () => {
+        const id = activeId();
+        if (id) await openPagesFor(id);
       },
     }),
     // Scales (M3-15): Set Scale and Units open the scale dialog; Calibrate its sibling.

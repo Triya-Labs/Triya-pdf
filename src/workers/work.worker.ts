@@ -1507,7 +1507,10 @@ serve<WorkApi>(self, {
       if (!mod) throw new RpcError('not-initialized', 'The work worker is not initialized');
       type Out = ResultOf<WorkApi, 'stampSource'>;
       const list = (o: Out): Transfer<Out> =>
-        new Transfer(o, o.source ? [o.source.data, ...(o.source.thumb ? [o.source.thumb] : [])] : []);
+        new Transfer(
+          o,
+          o.source ? [o.source.data, ...(o.source.thumb ? [o.source.thumb] : [])] : [],
+        );
       try {
         if ('file' in req) {
           const r = await pdfPageSource(mod, new Uint8Array(req.file.data), req.file.page);
@@ -1538,7 +1541,8 @@ serve<WorkApi>(self, {
     scheduler.run('interactive', ctx.signal, () => {
       type Read = ResultOf<WorkApi, 'stampCollectionRead'>;
       const read = (): Read | Transfer<Read> => {
-        if (data.byteLength > COLLECTION_MAX_BYTES) return { collection: null, problem: 'tooLarge' };
+        if (data.byteLength > COLLECTION_MAX_BYTES)
+          return { collection: null, problem: 'tooLarge' };
         let parsed: unknown;
         try {
           parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(data));

@@ -1233,8 +1233,8 @@ export const COMMANDS: readonly CommandDef[] = [
     findIn: 'stampGallery',
   },
   {
-    // Image Stamp left the ribbon in M16-14 (plan §14); Tell Me still finds and opens it.
-    // It becomes From File in the Stamps Palette (M16-15).
+    // Image Stamp left the ribbon in M16-14 (plan §14); Tell Me still finds it. Since M16-15
+    // it opens From File of the Stamps Palette: the picture is kept in My stamps.
     id: 'comment.imageStamp',
     tab: 'menu',
     group: 'menu',
@@ -1242,6 +1242,17 @@ export const COMMANDS: readonly CommandDef[] = [
     fluent: 'ImageAdd',
     milestone: 'M3',
     shipped: true, // M3-14
+    findIn: 'stampGallery',
+  },
+  {
+    // Place on Pages (M16-15, D-98, Q21): the gallery's foot, the palette and a stamp's menu.
+    id: 'comment.placeOnPages',
+    tab: 'menu',
+    group: 'menu',
+    size: 'small',
+    fluent: 'DocumentMultiple',
+    milestone: 'M3',
+    shipped: true,
     findIn: 'stampGallery',
   },
   {

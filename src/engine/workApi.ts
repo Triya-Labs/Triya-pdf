@@ -15,11 +15,7 @@ import type { BuildTarget } from '../workers/work/printSession';
 import type { PrintWhat } from '../workers/work/printSheets';
 import type { StampPagesJob, StampedPage } from '../workers/work/stampPages';
 import type { PictureSource, SourceProblem } from '../workers/work/stampSource';
-import type {
-  CollectionProblem,
-  CollectionRead,
-  CollectionStamp,
-} from '../model/stamps/myStamps';
+import type { CollectionProblem, CollectionRead, CollectionStamp } from '../model/stamps/myStamps';
 import type { LayerList } from '../model/ocg';
 import type { LayerStates } from '../workers/shared/layerCopy';
 import type { VectorOverlayRequest, VectorOverlayStats } from '../workers/work/vectorOverlay';

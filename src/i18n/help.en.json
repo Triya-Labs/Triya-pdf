@@ -725,7 +725,9 @@
             "<b>Review status</b> has one stamp for each code of the active status scheme, with your name, today's date, and the document's number and revision. <b>Status Schemes</b> sets the codes for your project's own review process.",
             "<b>Stamps Palette…</b> at the foot of the gallery opens a window with every set. There you mark favourites, and copy a ready-made stamp to <b>My stamps</b> to change it.",
             "<b>New Stamp…</b> makes a stamp of your own.",
-            "To place a picture, search for <b>Image Stamp</b> in <b>Tell me</b>. It takes a PNG or JPG picture, or the first page of a PDF."
+            "To make a stamp from a picture, open <b>Stamps Palette…</b> and choose <b>From File…</b> (a PNG or JPG picture, or a page of a PDF), <b>From Clipboard</b> or <b>From Page Area</b> (drag an area on the page). Give it a name: it is kept in <b>My stamps</b> on this device.",
+            "<b>Export Stamps…</b> saves the selected stamp or a whole set as a file. <b>Import Stamps…</b> adds such a file as a set of its own.",
+            "<b>Place on Pages…</b> puts one stamp on many pages at once: all pages or a range, at a corner, an edge or the centre. One <b>Undo</b> takes them all away. A placed stamp's right-click menu has it too, to repeat that stamp at the same spot."
           ]
         },
         {

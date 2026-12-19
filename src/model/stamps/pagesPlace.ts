@@ -39,8 +39,7 @@ export interface Spot {
 
 /** Where the stamp goes on every page: an anchor with margins and a scale, or one spot. */
 export type Position =
-  | { anchor: Anchor; marginX: number; marginY: number; scale: number }
-  | { spot: Spot };
+  { anchor: Anchor; marginX: number; marginY: number; scale: number } | { spot: Spot };
 
 /** The scale a stamp may be placed at (1 = its own size). */
 export const SCALE_MIN = 0.25;

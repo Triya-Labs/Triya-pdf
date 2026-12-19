@@ -179,7 +179,8 @@ async function stampsOf(bytes: Uint8Array) {
       const ap = await r.resolve(d.get('AP'));
       const n = isDict(ap) ? ap.get('N') : undefined;
       const wrapper = n instanceof PdfRef ? await r.get(n) : null;
-      const res = wrapper instanceof PdfStream ? await r.resolve(wrapper.dict.get('Resources')) : null;
+      const res =
+        wrapper instanceof PdfStream ? await r.resolve(wrapper.dict.get('Resources')) : null;
       const xo = isDict(res) ? await r.resolve(res.get('XObject')) : null;
       const ts = isDict(xo) ? xo.get('TS') : undefined;
       out.push({
@@ -230,12 +231,17 @@ describe('Place on Pages', () => {
       [842, 595],
     ] as const;
     for (const [i, [w, h]] of shown.entries()) {
-      expect(inkShown(d.doc.id, i, [w - 200, h - 90, w - 20, h - 20], red), `sheet ${String(i + 1)}`).toBe(true);
+      expect(
+        inkShown(d.doc.id, i, [w - 200, h - 90, w - 20, h - 20], red),
+        `sheet ${String(i + 1)}`,
+      ).toBe(true);
       expect(inkShown(d.doc.id, i, [0, 0, 200, 90], red)).toBe(false);
     }
     // Upright on the turned sheet: wider than high as shown, so higher than wide in user space.
     const turned = stamps[3]?.rect ?? [];
-    expect((turned[3] ?? 0) - (turned[1] ?? 0)).toBeGreaterThan((turned[2] ?? 0) - (turned[0] ?? 0));
+    expect((turned[3] ?? 0) - (turned[1] ?? 0)).toBeGreaterThan(
+      (turned[2] ?? 0) - (turned[0] ?? 0),
+    );
   });
 
   it('places a picture and a PDF page as one shared drawing', async () => {

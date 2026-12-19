@@ -309,6 +309,7 @@ export const FLUENT_GLYPHS: Record<string, FluentGlyphs> = {
   'comment.newStamp': { regular: { small: Add20Regular } },
   'comment.stampsPalette': { regular: { small: Collections20Regular } },
   'comment.imageStamp': { regular: { small: ImageAdd20Regular } },
+  'comment.placeOnPages': { regular: { small: DocumentMultiple20Regular } },
   'comment.showAllComments': { regular: { small: Comment20Regular } },
   'comment.bringBackOffPage': { regular: { small: ArrowMoveInward20Regular } },
   'measure.length': { regular: { small: Ruler20Regular, large: Ruler32Regular, largeNative: 32 }, filled: { small: Ruler20Filled, large: Ruler32Filled, largeNative: 32 } },

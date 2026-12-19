@@ -51,7 +51,10 @@ import { annotationCapability } from '../../annotate/selection';
 import { profileStore, requestProfile } from '../../settings/profile/profileStore';
 import { currentSheets, sheetNamesOf } from '../../sheets/sheetStore';
 import { capability, hostStore, renderEngine } from '../../view/host';
+import { PICTURE_MIME } from '../../../model/stamps/picture';
 import { stampByKey, type GalleryStamp } from '../gallery/catalog';
+import { pictureUrl } from '../gallery/pictureUrl';
+import { placeImage } from '../stampTools';
 import { noteStampUsed } from '../gallery/galleryStore';
 import { schemeStore } from '../schemes/schemeStore';
 import { stampStore } from '../stampStore';
@@ -136,7 +139,7 @@ function answersFor(stamp: GalleryStamp): Values | null {
  * document's number and revision only when the document has them, so it never
  * shows "Rev." alone.
  */
-function templateOf(stamp: GalleryStamp, docId: string): StampDesign {
+export function templateOf(stamp: GalleryStamp, docId: string): StampDesign {
   if (!stamp.design.status) return stamp.design;
   const info = stampStore.getState().docInfo[docId];
   return withStatusLine(stamp.design, {
@@ -146,8 +149,40 @@ function templateOf(stamp: GalleryStamp, docId: string): StampDesign {
 }
 
 /** Values Triya PDF fixes itself: a status stamp's date in the UI's own date format (M3-14). */
-const fixedValues = (design: StampDesign): Values =>
+export const fixedValues = (design: StampDesign): Values =>
   design.status ? { date: format.date(new Date()) } : {};
+
+/**
+ * Places a picture stamp (M16-15, ADR-039 Amendment 2 decision 7): a standard
+ * Stamp whose appearance PDFium makes from the PNG, the JPG or the PDF page,
+ * as Image Stamp always placed pictures; its name is its /Subj and /Contents.
+ */
+async function placePicture(
+  docId: string,
+  page: number,
+  stamp: GalleryStamp,
+  where: Placement,
+): Promise<string | null> {
+  const pg = pageOf(docId, page);
+  const p = stamp.picture;
+  if (!pg || !p) return null;
+  // Upright as the page is read: across on a page turned a quarter, as the ghost shows.
+  const size = onPage({ width: p.width, height: p.height }, pg.rotation);
+  const rect =
+    where === 'centre'
+      ? boxAt({ x: pg.size.width / 2, y: pg.size.height / 2 }, size, pg.size)
+      : 'box' in where
+        ? where.box
+        : boxAt(where.at, size, pg.size);
+  return placeImage(
+    docId,
+    page,
+    { data: p.data, mimeType: PICTURE_MIME[p.type], ...size },
+    { subject: stamp.name, contents: stamp.name },
+    undefined,
+    rect,
+  );
+}
 
 /**
  * Places the current My stamp on `page`. With blanks to ask (and no answers
@@ -162,6 +197,7 @@ export async function placeMyStamp(
   const { current } = myStampsStore.getState();
   const stamp = stampByKey(current);
   if (!stamp) return null;
+  if (stamp.picture) return placePicture(docId, page, stamp, where);
   const answers = answersFor(stamp);
   if (!answers) {
     myStampsStore.setState({ blanks: { id: stamp.key, then: { docId, page, where } } });
@@ -185,6 +221,7 @@ export async function placeStampByKey(
 ): Promise<string | null> {
   const stamp = stampByKey(key);
   if (!stamp) return null;
+  if (stamp.picture) return placePicture(docId, page, stamp, where);
   const template = templateOf(stamp, docId);
   return placeDesign(docId, page, template, stamp.blanks, where, fixedValues(template));
 }
@@ -285,12 +322,14 @@ interface Ghost {
   id: string;
   url: string;
   size: Size;
+  /** A picture stamp's own URL, kept with the stamp (never revoked here). */
+  kept?: true;
 }
 let ghost: Ghost | null = null;
 let ghostFor: Promise<Ghost | null> | null = null;
 
 function dropGhost(): void {
-  if (ghost) URL.revokeObjectURL(ghost.url);
+  if (ghost && !ghost.kept) URL.revokeObjectURL(ghost.url);
   ghost = null;
   ghostFor = null;
 }
@@ -300,6 +339,18 @@ function currentGhost(docId: string, page: number): Promise<Ghost | null> {
   const stamp = stampByKey(myStampsStore.getState().current);
   if (!stamp) return Promise.resolve(null);
   if (ghost?.id === stamp.key) return Promise.resolve(ghost);
+  if (stamp.picture) {
+    const url = pictureUrl(stamp.picture);
+    dropGhost();
+    if (url)
+      ghost = {
+        id: stamp.key,
+        url,
+        size: { width: stamp.picture.width, height: stamp.picture.height },
+        kept: true,
+      };
+    return Promise.resolve(ghost);
+  }
   if (ghostFor) return ghostFor;
   const answers = myStampsStore.getState().answers?.values ?? stamp.blanks;
   const template = templateOf(stamp, docId);

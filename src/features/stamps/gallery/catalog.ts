@@ -15,9 +15,10 @@ import {
 } from '../../../model/stamps/builtIn';
 import type { StampDesign } from '../../../model/stamps/design';
 import type { MyStamp } from '../../../model/stamps/myStamps';
+import type { StampPicture } from '../../../model/stamps/picture';
 import type { StatusCode, StatusScheme } from '../../../model/statusScheme';
 import type { Values } from '../../../model/stamps/values';
-import { myStampsStore, rememberBlanks, useMyStamps } from '../my/myStampsStore';
+import { importedSets, myStampsStore, rememberBlanks, useMyStamps } from '../my/myStampsStore';
 import { activeScheme, useSchemes } from '../schemes/schemeStore';
 import { builtInKey, keyKind, statusKey } from './galleryModel';
 import { galleryStore } from './galleryStore';
@@ -40,6 +41,8 @@ export interface GalleryStamp {
   fixed: boolean;
   /** A My stamp's id. */
   myId?: string;
+  /** A picture stamp's picture (M16-15): placed as it is, never drawn from the design. */
+  picture?: StampPicture;
 }
 
 export interface GallerySet {
@@ -52,16 +55,23 @@ const tr = (k: MessageKey): string => t(k);
 
 const labelOf = (c: StatusCode): string => (c.labelKey ? t(c.labelKey as never) : (c.label ?? ''));
 
-function myStamp(s: MyStamp, setName: string): GalleryStamp {
+/** An imported set's id among the sets (M16-15): `set:Site office stamps`. */
+export const importedSetId = (name: string): string => `set:${name}`;
+/** The imported set a set id names, or null. */
+export const importedSetName = (id: string): string | null =>
+  id.startsWith('set:') ? id.slice(4) : null;
+
+function myStamp(s: MyStamp, myName: string): GalleryStamp {
   return {
     key: s.id,
-    set: MY_SET,
+    set: s.set ? importedSetId(s.set) : MY_SET,
     name: s.name,
-    setName,
+    setName: s.set ?? myName,
     design: s.design,
     blanks: s.blanks,
     fixed: false,
     myId: s.id,
+    ...(s.picture ? { picture: s.picture } : {}),
   };
 }
 
@@ -88,7 +98,13 @@ export function catalog(
   const myName = t(msg('stamps.set.my'));
   const statusName = t(msg('stamps.set.status'));
   return [
-    { id: MY_SET, name: myName, stamps: my.map((s) => myStamp(s, myName)) },
+    { id: MY_SET, name: myName, stamps: my.filter((s) => !s.set).map((s) => myStamp(s, myName)) },
+    // Imported collections, each a set of its own (M16-15).
+    ...importedSets(my).map((set): GallerySet => ({
+      id: importedSetId(set),
+      name: set,
+      stamps: my.filter((s) => s.set === set).map((s) => myStamp(s, myName)),
+    })),
     ...BUILT_IN_SETS.map((set): GallerySet => {
       const name = t(SET_NAMES[set]);
       return {

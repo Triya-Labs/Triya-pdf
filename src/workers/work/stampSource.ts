@@ -321,13 +321,13 @@ export async function areaSource(
     let file: Uint8Array | null = null;
     if (view.rotate === 0) {
       try {
-        let clean = false;
+        const trimmed = { clean: false };
         const bytes = pageAlone(mod, doc, index, (copy) => {
-          clean = trimTo(mod, copy, a);
+          trimmed.clean = trimTo(mod, copy, a);
           rawCall(mod, 'FPDFPage_SetMediaBox', copy, a[0], a[1], a[2], a[3]);
           rawCall(mod, 'FPDFPage_SetCropBox', copy, a[0], a[1], a[2], a[3]);
         });
-        if (clean) file = bytes;
+        if (trimmed.clean) file = bytes;
       } catch {
         file = null;
       }

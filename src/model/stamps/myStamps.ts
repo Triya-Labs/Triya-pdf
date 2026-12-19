@@ -117,7 +117,11 @@ export interface CollectionStamp {
  * person's, not the design's), never a PDF picture's thumbnail (made again
  * when read).
  */
-export function collectionText(name: string, stamps: readonly CollectionStamp[], now: Date): string {
+export function collectionText(
+  name: string,
+  stamps: readonly CollectionStamp[],
+  now: Date,
+): string {
   return `${JSON.stringify(
     {
       format: COLLECTION_FORMAT,

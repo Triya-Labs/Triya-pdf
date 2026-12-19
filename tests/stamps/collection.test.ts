@@ -50,7 +50,9 @@ describe('picture stamps', () => {
     expect(s?.design.title).toBe('Site seal');
     expect(s?.set).toBe('Site office');
     // A record whose picture is not a picture is not a stamp.
-    expect(myStampFrom({ id: 'p2', name: 'x', picture: { type: 'png', data: JPG.buffer } })).toBeNull();
+    expect(
+      myStampFrom({ id: 'p2', name: 'x', picture: { type: 'png', data: JPG.buffer } }),
+    ).toBeNull();
   });
 });
 

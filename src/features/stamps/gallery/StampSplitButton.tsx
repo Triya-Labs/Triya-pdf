@@ -7,6 +7,7 @@ import * as Popover from '@radix-ui/react-popover';
 import { forwardRef, useEffect, useState, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CommandDef } from '../../../app/commands';
+import { runCommand } from '../../../app/commands/dispatch';
 import { useCommandState } from '../../../app/commands/useCommandState';
 import { RibbonButton } from '../../../app/ribbon/RibbonButton';
 import { loadMyStamps, openMaker } from '../my/myStampsStore';
@@ -74,6 +75,10 @@ export function StampSplitButton({
                 setOpen(false);
                 openPalette();
               }}
+              onPages={() => {
+                setOpen(false);
+                void runCommand(PLACE_ON_PAGES);
+              }}
             />
           </Popover.Content>
         </Popover.Portal>
@@ -81,6 +86,8 @@ export function StampSplitButton({
     </span>
   );
 }
+
+const PLACE_ON_PAGES = 'comment.placeOnPages';
 
 const GalleryArrow = forwardRef<
   HTMLButtonElement,

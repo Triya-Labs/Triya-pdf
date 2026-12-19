@@ -1,6 +1,6 @@
 // Stamp state (M3-14): each document's number and revision (asked once per
 // document, kept in memory for the session and written only into its stamps
-// and its CRS), and the image chosen for Image Stamp.
+// and its CRS). `StampImage` is a picture as the plugin places it (stampTools.ts).
 import { createStore, useStore } from 'zustand';
 
 export interface DocInfo {
@@ -19,15 +19,10 @@ export interface StampImage {
 
 interface StampState {
   docInfo: Record<string, DocInfo>;
-  /** The Image Stamp dialog. */
-  imageOpen: boolean;
-  image: StampImage | null;
 }
 
 export const stampStore = createStore<StampState>()(() => ({
   docInfo: {},
-  imageOpen: false,
-  image: null,
 }));
 
 export function useStamps<T>(selector: (s: StampState) => T): T {

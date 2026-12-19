@@ -118,7 +118,11 @@ type JobMethod =
   | 'compareFileProbe'
   | 'compareFileRead'
   | 'compareNotesSeed'
-  | 'compareFileInput';
+  | 'compareFileInput'
+  | 'stampPages'
+  | 'stampSource'
+  | 'stampCollectionBuild'
+  | 'stampCollectionRead';
 
 export interface WorkClientOptions {
   wasmUrl?: string;

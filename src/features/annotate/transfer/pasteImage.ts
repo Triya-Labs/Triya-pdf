@@ -52,7 +52,7 @@ export function imageOf(data: DataTransfer | null): File | null {
 type Read = { image: Blob | null } | { refused: true };
 
 /** The menu's read of the system clipboard: its first image, if any. */
-async function readClipboardImage(): Promise<Read> {
+export async function readClipboardImage(): Promise<Read> {
   try {
     const items = await navigator.clipboard.read();
     for (const item of items) {
