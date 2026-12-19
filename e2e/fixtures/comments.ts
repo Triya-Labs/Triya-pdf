@@ -84,3 +84,111 @@ export function flattenSourcePdf(): Uint8Array {
   ];
   return buildPdf(objs);
 }
+
+/** A long review comment of `printReviewPdf` (wraps over several lines of the printed list). */
+export const PRINT_REVIEW_LONG =
+  'The pump schedule lists P-101 at 45 m3/h but the datasheet says 54 m3/h. Please confirm which value governs, update the other document, and check that the motor rating still covers the duty point with the usual margin.';
+
+/**
+ * Print summary fixture (M16-12): three A4 pages (the third shown landscape
+ * by /Rotate 90) with 50 rectangles by two reviewers, as a drawing review
+ * leaves them. Every seventh comment is long, every fourth has a reply and a
+ * reply to that reply, comment 1 is Accepted. One more rectangle on page 1 is
+ * not printable (/F 0) and one on page 2 has no text: neither is numbered on
+ * paper or listed, so the printed numbers skip 21 and 37 and end at 52.
+ */
+export function printReviewPdf(): Uint8Array {
+  const objs: PdfObject[] = [];
+  const add = (o: PdfObject): number => objs.push(o);
+  add('<< /Type /Catalog /Pages 2 0 R >>');
+  add(''); // 2: the page tree, set below
+  const pages: { num: number; annots: number[] }[] = [];
+  for (let p = 0; p < 3; p++) {
+    const num = add('');
+    const content = add({
+      dict: '<< >>',
+      stream: '0.85 g 40 40 515 762 re f 1 g 50 50 495 742 re f',
+    });
+    pages.push({ num, annots: [content] });
+  }
+  const square = (
+    page: number,
+    rect: [number, number, number, number],
+    rest: string,
+    rgb: string,
+  ): number => {
+    const [x0, y0, x1, y1] = rect;
+    const box = rect.join(' ');
+    const ap = add({
+      dict: `<< /Type /XObject /Subtype /Form /BBox [${box}] >>`,
+      stream: `${rgb} RG 1.5 w ${String(x0 + 1)} ${String(y0 + 1)} ${String(x1 - x0 - 2)} ${String(y1 - y0 - 2)} re S`,
+    });
+    const parent = pages[page];
+    if (!parent) throw new Error('no page');
+    const num = add(
+      `<< /Type /Annot /Subtype /Square /Rect [${box}] /C [${rgb}] /AP << /N ${String(ap)} 0 R >> /P ${String(parent.num)} 0 R ${rest} >>`,
+    );
+    parent.annots.push(num);
+    return num;
+  };
+  const stamp = (i: number): string => {
+    const mm = String(i % 60).padStart(2, '0');
+    return `/CreationDate (D:202612181000${mm}Z) /M (D:202612181000${mm}Z)`;
+  };
+  for (let i = 0; i < 50; i++) {
+    const page = i < 20 ? 0 : i < 35 ? 1 : 2;
+    const k = page === 0 ? i : page === 1 ? i - 20 : i - 35;
+    const x = 70 + (k % 4) * 120;
+    const y = 700 - Math.floor(k / 4) * 110;
+    const author = i % 3 === 0 ? 'Bo Lindqvist' : 'Ana de Vries';
+    const text =
+      i % 7 === 0 ? PRINT_REVIEW_LONG : `Check dimension ${String(i + 1)} against the model.`;
+    const id = `pr-${String(i + 1).padStart(2, '0')}`;
+    const num = square(
+      page,
+      [x, y, x + 80, y + 50],
+      `/NM (${id}) /T (${author}) /Contents (${text}) ${stamp(i)} /F 4`,
+      i % 3 === 0 ? '0 0.4 0.8' : '0.85 0.1 0.1',
+    );
+    const parent = pages[page];
+    if (!parent) continue;
+    const reply = (irt: number, nm: string, who: string, words: string, extra = ''): number => {
+      const r = add(
+        `<< /Type /Annot /Subtype /Text /Rect [${String(x)} ${String(y + 50)} ${String(x + 20)} ${String(y + 70)}] /IRT ${String(irt)} 0 R /NM (${nm}) /T (${who}) /Contents (${words}) ${stamp(i + 1)} /F ${extra ? '30' : '28'} /P ${String(parent.num)} 0 R ${extra} >>`,
+      );
+      parent.annots.push(r);
+      return r;
+    };
+    if (i % 4 === 0) {
+      const first = reply(num, `${id}-r1`, 'Bo Lindqvist', 'Agreed, updated in rev C.');
+      reply(first, `${id}-r2`, 'Ana de Vries', 'Thanks.');
+    }
+    if (i === 0)
+      reply(
+        num,
+        `${id}-state`,
+        'Ana de Vries',
+        'Accepted set by Ana de Vries',
+        '/StateModel /Review /State /Accepted',
+      );
+  }
+  square(
+    0,
+    [450, 100, 530, 150],
+    '/NM (pr-screen-only) /T (Ana de Vries) /Contents (Screen only) /CreationDate (D:20261218110000Z) /F 0',
+    '0 0.6 0',
+  );
+  square(
+    1,
+    [450, 100, 530, 150],
+    '/NM (pr-no-text) /T (Bo Lindqvist) /CreationDate (D:20261218120000Z) /F 4',
+    '0 0.6 0',
+  );
+  for (const [p, pg] of pages.entries()) {
+    const [content, ...annots] = pg.annots;
+    objs[pg.num - 1] =
+      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] ${p === 2 ? '/Rotate 90 ' : ''}/Contents ${String(content)} 0 R /Resources << >> /Annots [${annots.map((a) => `${String(a)} 0 R`).join(' ')}] >>`;
+  }
+  objs[1] = `<< /Type /Pages /Kids [${pages.map((p) => `${String(p.num)} 0 R`).join(' ')}] /Count 3 >>`;
+  return buildPdf(objs);
+}

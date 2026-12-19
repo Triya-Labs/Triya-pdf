@@ -53,6 +53,7 @@ type JobMethod =
   | 'printPrepare'
   | 'printPreview'
   | 'printBuild'
+  | 'printSummary'
   | 'printBand'
   | 'printRelease'
   | 'docProperties'

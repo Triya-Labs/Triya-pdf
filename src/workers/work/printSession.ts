@@ -9,9 +9,11 @@ import type { PdfiumNative } from '@embedpdf/engines/pdfium';
 import type { WrappedPdfiumModule } from '@embedpdf/pdfium';
 import { RpcError } from '../../engine/errors';
 import type { PdfReader } from '../../model/pdf/reader';
+import type { ListRequest } from '../../model/print/commentList';
 import type { Sheet } from '../../model/print/layout';
 import type { FaceStore } from '../render/commentFonts/faces';
 import { docPtrOf } from '../render/pdfium';
+import { layoutList, type LaidList } from './commentList';
 import type { WorkDocs } from './docs';
 import {
   buildSheetPdf,
@@ -39,10 +41,15 @@ interface Session {
   pictures: MemDoc | null;
 }
 
+/** Laid-out comment lists kept at a time. */
+const KEPT_LISTS = 4;
+
 type Progress = (p: { done: number; total: number }) => void;
 
 export class PrintSessions {
   private readonly sessions = new Map<string, Session>();
+  /** The comment lists laid out last (M16-12): a sheet names one by its id. */
+  private readonly lists = new Map<string, LaidList>();
   private seq = 0;
 
   private readonly mod: () => WrappedPdfiumModule;
@@ -105,6 +112,24 @@ export class PrintSessions {
     return printId;
   }
 
+  /**
+   * Summarize comments (M16-12): shapes, wraps and paginates the comment list
+   * for its paper and keeps it; the sheets of the list are then built and
+   * previewed like any other. Only the last few are kept (one per change of
+   * paper or pages in the dialog).
+   */
+  async summarize(req: ListRequest, slice: JobSlice): Promise<{ listId: string; sheets: number }> {
+    const laid = await layoutList(this.faces(), req, () => slice.checkpoint());
+    const listId = `list${String(++this.seq)}`;
+    this.lists.set(listId, laid);
+    while (this.lists.size > KEPT_LISTS) {
+      const oldest = this.lists.keys().next().value;
+      if (oldest === undefined) break;
+      this.lists.delete(oldest);
+    }
+    return { listId, sheets: laid.sheets.length };
+  }
+
   private get(printId: string): Session {
     const s = this.sessions.get(printId);
     if (!s) throw new RpcError('not-open', 'The print copy is not open');
@@ -127,6 +152,7 @@ export class PrintSessions {
       markupsOnly: s.what === 'only',
       labels: [label],
       faces: this.faces(),
+      list: (id) => this.lists.get(id),
       password: s.password,
       reader: s.reader,
       raw: true,
@@ -168,6 +194,7 @@ export class PrintSessions {
         markupsOnly: s.what === 'only',
         ...(labels ? { labels } : {}),
         faces: this.faces(),
+        list: (id) => this.lists.get(id),
         password: s.password,
         reader: s.reader,
         raw: target === 'pictures',

@@ -72,6 +72,11 @@ export interface PrintOptions {
   asImage: boolean;
   quality: Quality;
   markups: Markups;
+  /**
+   * Summarize comments (M16-12): a number beside each comment and the comment
+   * list after the document. Only when markups are printed.
+   */
+  summary: boolean;
   /** Print the file's default drawing layers, not the layers as shown (M15-03, D-80). */
   fileLayers: boolean;
 }
@@ -118,6 +123,7 @@ export function defaultOptions(locale: string): PrintOptions {
     asImage: false,
     quality: 'standard',
     markups: 'on',
+    summary: false,
     fileLayers: false,
   };
 }
@@ -282,6 +288,10 @@ export function optionsError(o: PrintOptions): OptionsError | null {
   return null;
 }
 
+/** Whether the job numbers the comments and adds their list (only when markups print). */
+export const summarizes = (o: Pick<PrintOptions, 'summary' | 'markups'>): boolean =>
+  o.summary && o.markups !== 'off';
+
 /** The page handling the options ask for. */
 export function handlingOf(o: PrintOptions): Handling {
   switch (o.handling) {
@@ -391,6 +401,7 @@ const KEPT = [
   'asImage',
   'quality',
   'markups',
+  'summary',
 ] as const satisfies readonly (keyof PrintOptions)[];
 
 export type KeptOptions = Pick<PrintOptions, (typeof KEPT)[number]>;
@@ -444,5 +455,6 @@ export function parseKept(text: string | null, base: PrintOptions): PrintOptions
     asImage: bool(o.asImage, base.asImage),
     quality: oneOf(o.quality, ['standard', 'high'], base.quality),
     markups: oneOf(o.markups, ['on', 'off', 'only'], base.markups),
+    summary: bool(o.summary, base.summary),
   };
 }
