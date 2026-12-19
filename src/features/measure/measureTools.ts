@@ -265,6 +265,7 @@ export function installMeasureTools(registry: PluginRegistry): void {
   }
   // Our measurement Stamps are drawn by the annotation tiles: the plugin never asks for an image of one.
   setDrawnByUs(
+    'measure',
     (docId, a) =>
       a.type === PdfAnnotationSubtype.STAMP && isStampTool(metaOf(withFileMeta(docId, a))?.tool),
   );

@@ -63,6 +63,10 @@ Optional on every record and reply; absent when there is nothing to carry.
 /<NM>`), as a PDF value in wire form: `null`, booleans, finite numbers, `{ "name": … }`,
   `{ "text": … }`, `{ "hex": … }`, arrays and `{ "dict": { … } }`. References are not allowed.
   The points it holds (`P`, `Rc`, `Ho`) are in the page's user space.
+- `stamp` — for a Triya stamp (M16-13, D-98), its entry in the page's Triya data
+  (`/PieceInfo /TriyaPDF /Private /Stamps /<NM>`): the design it was drawn from, with its
+  `{token}`s, and the values filled in (`/Lv`), in the same wire form as `data`. Its `Rc` is the
+  stamp's `/Rect` when exported, in the page's user space.
 - `layer` — the index in `layers` of the markup's layer.
 
 ## `layers`
@@ -85,11 +89,13 @@ stays incremental). Then, in the same undo step:
 1. Each markup's `data` is staged in its new page's Triya data under the `/NM` it has in the
    document. A markup placed on a page with another box moves its entry's points with it and gets
    a new fingerprint (`F`).
-2. Each `author` is kept as that markup's original author.
-3. Each markup goes on its layer: the layer is found by its path of names (case-insensitive,
+2. Each stamp's `stamp` is staged the same way (`/Stamps`), unchanged wherever it lands, so it
+   stays a Triya stamp whose values can be changed.
+3. Each `author` is kept as that markup's original author.
+4. Each markup goes on its layer: the layer is found by its path of names (case-insensitive,
    under the same parent) or made, with the `on`, `locked` and `print` the file gives it. A layer
    the document has already keeps its own state.
-4. Each page that received markups gets the scales and viewports of `scales` it lacks: its scale
+5. Each page that received markups gets the scales and viewports of `scales` it lacks: its scale
    (the whole-page viewport) when it has none, and each detail viewport whose name it lacks. A
    scale or viewport the page has already is **never changed**: when the file's differs, the
    page's is kept and the import says how many were kept.

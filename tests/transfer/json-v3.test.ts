@@ -17,6 +17,8 @@ import {
 } from '../../src/model/markupLayers';
 import type { PdfJson } from '../../src/model/pdf/wire';
 import { viewportToPdf } from '../../src/model/scale';
+import { newDesign } from '../../src/model/stamps/design';
+import { stampEntryFromPdf, stampEntryToPdf } from '../../src/model/stamps/triyaData';
 
 // M15-15 (ADR-036 Amendment 3): JSON v3 carries what Triya PDF keeps beside
 // the markups — Triya data, original authors, layers, page scales — and reads
@@ -28,12 +30,25 @@ const rect = { origin: { x: 10, y: 20 }, size: { width: 30, height: 40 } };
 const a = (o: Partial<PdfAnnotationObject> & { id: string; type: S }) =>
   ({ pageIndex: 0, rect, author: 'Ana', ...o }) as PdfAnnotationObject;
 
-// A Volume (polygon) with a reply, and a Count (stamp) from a file without /NM.
+// A Volume (polygon) with a reply, a Count (stamp) from a file without /NM,
+// and a Triya stamp (M16-13) with its design and values.
 const doc = [
   a({ id: 'vol', type: S.POLYGON, contents: '17.69 m³' }),
   a({ id: 'r1', type: S.TEXT, inReplyToId: 'vol', author: 'Bo', contents: 'Check depth' }),
   a({ id: 'obj-7', type: S.STAMP, pageIndex: 1, author: 'Cy' }),
+  a({ id: 'st', type: S.STAMP, contents: 'CHECKED\nAna · 18 Dec 2026' }),
 ];
+const checked = newDesign('word', {
+  title: 'CHECKED',
+  dateCaption: 'RECEIVED',
+  name: 'Name',
+  date: 'Date',
+});
+const stampEntry = stampEntryToPdf({
+  template: checked,
+  values: { name: 'Ana', date: '2026-12-18' },
+  rect: [10, 732, 40, 772],
+});
 
 const volume: PdfJson = {
   dict: {
@@ -79,6 +94,7 @@ describe('JSON v3 writer and reader', () => {
       vol: { author: 'Ana', data: volume, layer: index.get('new2') ?? -1 },
       r1: { author: 'Bo' },
       'obj-7': { author: 'Cy (original)', data: count },
+      st: { author: 'Ana', stamp: stampEntry },
     };
     const json = [
       ...jsonPieces(
@@ -104,12 +120,15 @@ describe('JSON v3 writer and reader', () => {
     const r = parseAnnotationJson(json);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    const [v, c] = r.doc.records;
+    const byId = (id: string) => r.doc.records.find((x) => x.annotation.id === id);
+    const [v, c, st] = [byId('vol'), byId('6f1c0f52-0d4a-4c1b-9c7e-111111111111'), byId('st')];
     expect(v?.triya).toEqual(triya.vol);
     expect(v?.replies[0]?.triya).toEqual({ author: 'Bo' });
     expect(c?.id).toBe('6f1c0f52-0d4a-4c1b-9c7e-111111111111');
     expect(c?.annotation.id).toBe(c?.id);
     expect(c?.triya).toEqual(triya['obj-7']);
+    expect(st?.triya).toEqual(triya.st);
+    expect(stampEntryFromPdf(st?.triya?.stamp)?.template).toEqual(checked);
     expect(r.doc.v3).toEqual({ layers, scales: [{ page: 1, vp: [pageVp] }] });
     expect(r.doc.pdf?.pages).toEqual([0, 1]);
   });
@@ -138,6 +157,7 @@ describe('JSON v3 writer and reader', () => {
       { layers, annotations: [rec({ layer: 1 })] }, // no such layer
       { layers, annotations: [rec({ data: { dict: { P: { ref: [4, 0] } } } })] }, // a reference
       { layers, annotations: [rec({ author: 7 })] },
+      { layers, annotations: [rec({ stamp: 'CHECKED' })] },
       { scales: [{ page: 0, vp: [] }] },
       { scales: [{ page: 1, vp: [[1, 2]] }] },
     ];

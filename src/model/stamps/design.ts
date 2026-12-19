@@ -535,7 +535,10 @@ export function designFrom(v: unknown): StampDesign | null {
     title,
     shape,
     border,
-    color: typeof v['color'] === 'string' && HEX.test(v['color']) ? v['color'].toLowerCase() : DEFAULT_COLOR,
+    color:
+      typeof v['color'] === 'string' && HEX.test(v['color'])
+        ? v['color'].toLowerCase()
+        : DEFAULT_COLOR,
     titleFont: font(v['titleFont'], DEFAULT_TITLE_FONT),
     bodyFont: font(v['bodyFont'], DEFAULT_BODY_FONT),
   };
@@ -553,12 +556,11 @@ export function designFrom(v: unknown): StampDesign | null {
     d.rows = rows.slice(0, MAX_ROWS).flatMap((r): SignOffRow[] => {
       if (!isObj(r) || !Array.isArray(r['cells'])) return [];
       const label = text(r['label'], TEXT_LIMITS.label) ?? '';
-      const cells = r['cells']
-        .slice(0, MAX_CELLS)
-        .map((c) => text(c, TEXT_LIMITS.cell) ?? '');
+      const cells = r['cells'].slice(0, MAX_CELLS).map((c) => text(c, TEXT_LIMITS.cell) ?? '');
       return [{ label, cells: cells.length ? cells : [''] }];
     });
-  if (DATE_FORMATS.some((f) => f.id === v['dateFormat'])) d.dateFormat = v['dateFormat'] as DateFormatId;
+  if (DATE_FORMATS.some((f) => f.id === v['dateFormat']))
+    d.dateFormat = v['dateFormat'] as DateFormatId;
   if (oneOf(TIME_FORMATS, v['timeFormat'])) d.timeFormat = v['timeFormat'];
   return d;
 }

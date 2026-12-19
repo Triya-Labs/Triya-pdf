@@ -15,16 +15,9 @@ import {
   type Measure,
   type StampDesign,
 } from '../../src/model/stamps/design';
-import {
-  collectionText,
-  myStampFrom,
-  uniqueStampName,
-} from '../../src/model/stamps/myStamps';
-import {
-  readStamps,
-  stampEntryFromPdf,
-  stampEntryToPdf,
-} from '../../src/model/stamps/triyaData';
+import { collectionText, myStampFrom, uniqueStampName } from '../../src/model/stamps/myStamps';
+import { dragBox, onPage, redrawnBox } from '../../src/model/stamps/place';
+import { readStamps, stampEntryFromPdf, stampEntryToPdf } from '../../src/model/stamps/triyaData';
 import {
   blanksOf,
   fill,
@@ -221,7 +214,12 @@ describe('live values and blanks', () => {
   });
 
   it('keeps a sign-off cell left blank as a space to write in', () => {
-    const t = newDesign('signoff', { title: 'Checked by', dateCaption: 'Date', name: 'Name', date: 'Date' });
+    const t = newDesign('signoff', {
+      title: 'Checked by',
+      dateCaption: 'Date',
+      name: 'Name',
+      date: 'Date',
+    });
     const f = fill({ ...t, rows: [...(t.rows ?? []), { label: 'Signature', cells: [''] }] }, {});
     expect(f.rows?.map((r) => r.cells)).toEqual([[''], [''], ['']]);
   });
@@ -255,7 +253,9 @@ describe('Triya data and My stamps', () => {
 
   it('refuses an entry it cannot draw', () => {
     expect(stampEntryFromPdf({ dict: { V: 2 } })).toBeNull();
-    expect(stampEntryFromPdf({ dict: { V: 1, L: { name: 'Canvas' }, Tt: { text: 'x' } } })).toBeNull();
+    expect(
+      stampEntryFromPdf({ dict: { V: 1, L: { name: 'Canvas' }, Tt: { text: 'x' } } }),
+    ).toBeNull();
   });
 
   it('checks a stored record field by field', () => {
@@ -279,7 +279,16 @@ describe('Triya data and My stamps', () => {
     expect(uniqueStampName('Checked', ['checked', 'Checked (2)'])).toBe('Checked (3)');
     const text = collectionText(
       'Site office',
-      [{ id: 'a', name: 'Checked', design: template, blanks: { 'NCR no.': '17' }, created: 0, modified: 0 }],
+      [
+        {
+          id: 'a',
+          name: 'Checked',
+          design: template,
+          blanks: { 'NCR no.': '17' },
+          created: 0,
+          modified: 0,
+        },
+      ],
       new Date('2026-12-18T10:00:00Z'),
     );
     const file = JSON.parse(text) as { format: string; version: number; stamps: unknown[] };
@@ -287,5 +296,29 @@ describe('Triya data and My stamps', () => {
     expect(file.version).toBe(1);
     expect(file.stamps).toEqual([{ name: 'Checked', design: template }]);
     expect(text).not.toContain('NCR');
+  });
+});
+
+describe('placing (M16-13)', () => {
+  it('keeps a drag’s proportions, and a value change keeps the reader’s top-left corner and scale', () => {
+    const page = { width: 595, height: 842 };
+    // Dragged up and left from (300, 300): the box ends at the press, 3 : 1.
+    const drag = dragBox({ x: 300, y: 300 }, { x: 150, y: 290 }, 3, page);
+    expect(drag).toEqual({ origin: { x: 150, y: 250 }, size: { width: 150, height: 50 } });
+    // Drawn at 1.5 × (150 × 50 of a 100 × 33.3 design); the words grow to 120 × 40.
+    const now = { origin: { x: 100, y: 200 }, size: { width: 150, height: 50 } };
+    expect(redrawnBox(now, { width: 100, height: 100 / 3 }, { width: 120, height: 40 }, 0)).toEqual(
+      {
+        origin: { x: 100, y: 200 },
+        size: { width: 180, height: 60 },
+      },
+    );
+    // On a page turned 90°: the box lies across and its bottom-left (shown top-left) stays.
+    const across = { origin: { x: 100, y: 200 }, size: { width: 50, height: 150 } };
+    const r = redrawnBox(across, { width: 100, height: 100 / 3 }, { width: 120, height: 40 }, 1);
+    expect(r.size).toEqual({ width: 60, height: 180 });
+    expect(r.origin.x).toBe(100);
+    expect(r.origin.y + r.size.height).toBe(350);
+    expect(onPage({ width: 120, height: 40 }, 3)).toEqual({ width: 40, height: 120 });
   });
 });

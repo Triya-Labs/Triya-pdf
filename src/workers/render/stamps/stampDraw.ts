@@ -14,10 +14,17 @@
 import type { WrappedPdfiumModule } from '@embedpdf/pdfium';
 import { zlibSync } from 'fflate';
 import { libraryFamily } from '../../../model/fonts/library';
-import { PdfName, PdfRef, serialize, type PdfDict, type PdfValue } from '../../../model/pdf/objects';
+import {
+  PdfName,
+  PdfRef,
+  serialize,
+  type PdfDict,
+  type PdfValue,
+} from '../../../model/pdf/objects';
 import {
   borderWidths,
   DEFAULT_TITLE_FONT,
+  designFrom,
   faceFor,
   layOut,
   textsByRole,
@@ -28,6 +35,7 @@ import {
   type TextSize,
 } from '../../../model/stamps/design';
 import { symbolOps } from '../../../model/stamps/symbols';
+import { cleanValues, fill } from '../../../model/stamps/values';
 import { content, fontObjects, type Usage } from '../commentFonts/appearance';
 import type { CommentFaces, FaceStore } from '../commentFonts/faces';
 import type { Subsetter } from '../commentFonts/hbsubset';
@@ -257,6 +265,23 @@ export async function drawStamp(store: FaceStore, d: StampDesign): Promise<Stamp
   };
 }
 
+/**
+ * An annotation's `stamp` field (the design with its `{token}`s and the
+ * values) checked, filled and drawn; null when it is not a design.
+ */
+export async function drawField(
+  store: FaceStore,
+  field: { template: unknown; values: unknown },
+): Promise<StampDrawing | null> {
+  const t = designFrom(field.template);
+  if (!t) return null;
+  const v =
+    field.values && typeof field.values === 'object'
+      ? cleanValues(t, field.values as Record<string, unknown>)
+      : {};
+  return drawStamp(store, fill(t, v));
+}
+
 // ------------------------------------------------------------------ the preview
 
 /** The drawing as a one-page PDF of its own, the page its natural size. */
@@ -405,4 +430,31 @@ export async function pngOf(img: {
   ctx.putImageData(new ImageData(img.data, img.width, img.height), 0, 0);
   const blob = await canvas.convertToBlob({ type: 'image/png' });
   return blob.arrayBuffer();
+}
+
+/** Each filled design's natural size (null: not a design, or it could not be laid out). */
+export async function sizesOf(
+  store: FaceStore,
+  designs: readonly unknown[],
+): Promise<({ width: number; height: number } | null)[]> {
+  const out: ({ width: number; height: number } | null)[] = [];
+  for (const v of designs) {
+    const d = designFrom(v);
+    out.push(d ? await stampSize(store, d).catch(() => null) : null);
+  }
+  return out;
+}
+
+/** A filled design as a PNG at `scale` pixels a point, with its natural size. */
+export async function previewPng(
+  mod: WrappedPdfiumModule,
+  store: FaceStore,
+  design: unknown,
+  scale: number,
+): Promise<{ png: ArrayBuffer; width: number; height: number }> {
+  const d = designFrom(design);
+  if (!d) throw new Error('not a stamp design');
+  const drawing = await drawStamp(store, d);
+  const img = renderPreview(mod, previewFile(drawing), scale);
+  return { png: await pngOf(img), width: drawing.width, height: drawing.height };
 }

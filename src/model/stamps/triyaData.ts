@@ -42,7 +42,8 @@ const nameOf = (j: PdfJson | undefined): string | undefined =>
 const T = (s: string): PdfJson => ({ text: s });
 const N = (s: string): PdfJson => ({ name: s });
 const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
-const low = (s: string | undefined): string => (s ?? '').charAt(0).toLowerCase() + (s ?? '').slice(1);
+const low = (s: string | undefined): string =>
+  (s ?? '').charAt(0).toLowerCase() + (s ?? '').slice(1);
 const r3 = (n: number): number => Math.round(n * 1000) / 1000;
 
 const LAYOUT_NAME = { word: 'Word', signoff: 'SignOff', date: 'Date' } as const;
@@ -72,7 +73,7 @@ export function stampEntryToPdf(e: StampEntry): PdfJson {
 /** An entry read back, or null when it is not one this version can draw (kept as read). */
 export function stampEntryFromPdf(j: PdfJson | undefined): StampEntry | null {
   const d = dictOf(j);
-  if (!d || d['V'] !== 1) return null;
+  if (d?.['V'] !== 1) return null;
   const layoutName = nameOf(d['L']);
   const layout = layoutName === 'SignOff' ? 'signoff' : low(layoutName);
   const rw = d['Rw'];
@@ -112,7 +113,9 @@ export function stampEntryFromPdf(j: PdfJson | undefined): StampEntry | null {
     }
   const rc = d['Rc'];
   const rect = (
-    Array.isArray(rc) && rc.length === 4 && rc.every((n) => typeof n === 'number' && Number.isFinite(n))
+    Array.isArray(rc) &&
+    rc.length === 4 &&
+    rc.every((n) => typeof n === 'number' && Number.isFinite(n))
       ? rc
       : [0, 0, 0, 0]
   ) as [number, number, number, number];

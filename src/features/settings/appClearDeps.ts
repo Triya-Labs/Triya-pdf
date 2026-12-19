@@ -29,6 +29,7 @@ import { resetCrsTemplates } from '../crs/templates/crsTemplateStore';
 import { resetThinLines } from '../view/thinLines';
 import { resetLayerViews } from '../layers/layerViewStore';
 import { resetPrintOptions } from '../print/printStore';
+import { resetMyStamps } from '../stamps/my/myStampsStore';
 import type { ClearDeps } from './clearAll';
 
 const hasCaches = (): boolean => typeof caches !== 'undefined';
@@ -92,5 +93,7 @@ export const appClearDeps: ClearDeps = {
     resetExportSettings();
     // The Print dialog's choices used last (M16-08).
     resetPrintOptions();
+    // My stamps (M16-13): read again (none) when next needed.
+    resetMyStamps();
   },
 };

@@ -89,7 +89,11 @@ export function fill(t: StampDesign, v: Values): StampDesign {
   if (vl !== undefined) out.values = vl;
   if (tm !== undefined) out.time = tm;
   if (date !== undefined) out.date = fillText(date, v);
-  if (rows) out.rows = rows.map((r) => ({ label: fillText(r.label, v), cells: r.cells.map((c) => fillText(c, v)) }));
+  if (rows)
+    out.rows = rows.map((r) => ({
+      label: fillText(r.label, v),
+      cells: r.cells.map((c) => fillText(c, v)),
+    }));
   return out;
 }
 
@@ -167,11 +171,16 @@ function liveValue(k: LiveToken, t: StampDesign, c: LiveContext): string {
 }
 
 /** Values cleaned for keeping: known tokens of the template only, trimmed, at most `max` characters. */
-export function cleanValues(t: StampDesign, v: Readonly<Record<string, unknown>>, max = 80): Values {
+export function cleanValues(
+  t: StampDesign,
+  v: Readonly<Record<string, unknown>>,
+  max = 80,
+): Values {
   const out: Values = {};
   for (const k of tokensOf(t)) {
     const s = v[k];
-    if (typeof s === 'string') out[k] = Array.from(s.replace(/\s+/gu, ' ').trim()).slice(0, max).join('');
+    if (typeof s === 'string')
+      out[k] = Array.from(s.replace(/\s+/gu, ' ').trim()).slice(0, max).join('');
   }
   return out;
 }

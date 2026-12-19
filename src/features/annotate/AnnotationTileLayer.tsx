@@ -4,21 +4,24 @@
 // tiles follow the tiling plugin's visible set (same rects and scales), are
 // re-drawn after every committed edit of the document, and leave out the
 // selected annotations, which the annotation plugin's layer draws while they
-// are being edited, and the markups on a hidden markup layer (M15-05).
+// are being edited (a Triya stamp is kept: M16-13, ADR-039 Amendment 2
+// decision 8), and the markups on a hidden markup layer (M15-05).
 // Encoding happens in the encoder worker (rule 1).
 // Neighbouring tiles overlap (TILE_OVERLAP_PX); each annotation tile hides
 // the strip it shares with the tile to its left and above (M7-07), as the
 // images are transparent: a 50 % highlight would otherwise show darker seams.
 import { useDocumentState } from '@embedpdf/core/react';
+import { PdfAnnotationSubtype } from '@embedpdf/models';
 import type { Tile } from '@embedpdf/plugin-tiling';
 import { useTilingCapability } from '@embedpdf/plugin-tiling/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDocuments } from '../../app/store/documentStore';
 import { isAbortError } from '../../engine/errors';
 import { hiddenOnPage, useLayerReachVersion } from '../layers/markupLayerStore';
+import { stampOf } from '../measure/pageData';
 import { renderEngine } from '../view/host';
 import { TILE_OVERLAP_PX } from '../view/plugins';
-import { useSelectedIds } from './selection';
+import { annotationCapability, useSelectedIds } from './selection';
 
 interface Frame {
   height: number;
@@ -168,7 +171,15 @@ export function AnnotationTileLayer({
   const reach = useLayerReachVersion();
   const exclude = useMemo(() => {
     const hidden = hiddenOnPage(documentId, pageIndex);
-    return hidden.length ? [...new Set([...selected, ...hidden])].sort() : selected;
+    // A selected Triya stamp stays in the tiles: the plugin has no picture of it (M16-13).
+    const scope = selected.length ? annotationCapability()?.forDocument(documentId) : null;
+    const edited = scope
+      ? selected.filter((id) => {
+          const a = scope.getAnnotationById(id)?.object;
+          return a?.type !== PdfAnnotationSubtype.STAMP || !stampOf(documentId, a);
+        })
+      : selected;
+    return hidden.length ? [...new Set([...edited, ...hidden])].sort() : edited;
     // `reach` and `version`: what is hidden changes with the layers and the markups.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selected, documentId, pageIndex, reach, version]);

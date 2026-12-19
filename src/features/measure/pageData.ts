@@ -7,7 +7,8 @@
 // entry it had; a removed one loses its entry. Other applications' /PieceInfo
 // entries are kept (model/measureData.ts). Never undoable on its own: it
 // follows the annotations, which are. The markups' original authors (M15-04,
-// D-88, collab/authors.ts) ride the same page data.
+// D-88, collab/authors.ts) and Triya stamps' designs and values (M16-13,
+// D-98) ride the same page data.
 import { PdfAnnotationSubtype, type PdfAnnotationObject } from '@embedpdf/models';
 import { recordError } from '../../app/diagnostics';
 import { documentStore } from '../../app/store/documentStore';
@@ -29,8 +30,10 @@ import { summaryOf, summaryToPdf } from '../../model/measureSummary';
 import { fromUserSpace, measurePoints, toUserSpace } from '../../model/measurement';
 import type { PdfJson } from '../../model/pdf/wire';
 import type { Scale } from '../../model/scale';
+import { stampFieldOf, type StampField } from '../../model/stamps/field';
+import { readStamps, stampEntryFromPdf, stampEntryToPdf } from '../../model/stamps/triyaData';
 import { renderEngine } from '../view/host';
-import { importedEntry } from './importedData';
+import { importedEntry, importedStamp } from './importedData';
 import { scaleStore } from './scaleStore';
 import { boxFromPoints, frameOf } from './viewports';
 
@@ -208,6 +211,65 @@ export function itemsFor(
   return out;
 }
 
+// ------------------------------------------------------------------ Triya stamps
+
+/** The file's stamp entries of a page, read once per /PieceInfo object. */
+const fileStampLists = new WeakMap<object, Map<string, PdfJson>>();
+
+function fileStamps(docId: string, page: number): Map<string, PdfJson> {
+  const info = filePieceInfo(docId, page);
+  if (!info || typeof info !== 'object') return new Map();
+  let m = fileStampLists.get(info);
+  if (!m) fileStampLists.set(info, (m = readStamps(info)));
+  return m;
+}
+
+/**
+ * A Triya stamp's design and values (M16-13, D-98, ADR-039 Amendment 2): its
+ * own `stamp` field when made or changed here, else the entry a JSON v3
+ * import brought, else the file's; null when it is not a Triya stamp (a
+ * stamp is one when its page's /Stamps has its /NM).
+ */
+export function stampOf(docId: string, a: PdfAnnotationObject): StampField | null {
+  if (!isStamp(a)) return null;
+  const own = stampFieldOf(a);
+  if (own) return own;
+  const raw = importedStamp(docId, a.id) ?? fileStamps(docId, a.pageIndex).get(a.id);
+  const e = raw === undefined ? null : stampEntryFromPdf(raw);
+  return e ? { template: e.template, values: e.values } : null;
+}
+
+const near3 = (a: readonly number[], b: readonly number[]): boolean =>
+  a.length === b.length && a.every((v, i) => Math.abs(v - (b[i] ?? NaN)) < 0.01);
+
+/**
+ * The page's Triya stamp entries now: ours from `stamp`, the import's or the
+ * file's for the others still there (their /Rc follows a move made here, so
+ * only another editor's change shows as one).
+ */
+export function stampsFor(
+  docId: string,
+  page: number,
+  annots: readonly PdfAnnotationObject[],
+): Map<string, PdfJson> {
+  const file = fileStamps(docId, page);
+  const out = new Map<string, PdfJson>();
+  for (const a of annots) {
+    if (a.pageIndex !== page || !isStamp(a)) continue;
+    const own = stampFieldOf(a);
+    if (own) {
+      out.set(a.id, stampEntryToPdf({ ...own, rect: userRect(docId, a) }));
+      continue;
+    }
+    const raw = importedStamp(docId, a.id) ?? file.get(a.id);
+    if (raw === undefined) continue;
+    const e = stampEntryFromPdf(raw);
+    const rect = userRect(docId, a);
+    out.set(a.id, e && !near3(e.rect, rect) ? stampEntryToPdf({ ...e, rect }) : raw);
+  }
+  return out;
+}
+
 /**
  * The original authors to keep on a page (M15-04, D-88; collab/authors.ts sets
  * it): by /NM, for the annotations on it now. None until it is set.
@@ -252,13 +314,19 @@ async function stageNow(
   const key = `${docId}/${String(page)}`;
   const items = itemsFor(docId, page, annots);
   const authors = authorsOf(docId, page, annots);
+  const stamps = stampsFor(docId, page, annots);
   const file = filePieceInfo(docId, page);
-  const sig = JSON.stringify([sorted(items), sorted(authors)]);
+  const sig = JSON.stringify([sorted(items), sorted(authors), sorted(stamps)]);
   const before =
-    staged.get(key) ?? JSON.stringify([sorted(readItems(file)), sorted(readAuthors(file))]);
+    staged.get(key) ??
+    JSON.stringify([
+      sorted(readItems(file)),
+      sorted(readAuthors(file)),
+      sorted(fileStamps(docId, page)),
+    ]);
   if (sig === before) return;
   staged.set(key, sig);
-  const { set, remove } = pageData(file, items, pdfDate(new Date()), authors);
+  const { set, remove } = pageData(file, items, pdfDate(new Date()), authors, stamps);
   try {
     await renderEngine().rpc.call('stageObjects', {
       docId,

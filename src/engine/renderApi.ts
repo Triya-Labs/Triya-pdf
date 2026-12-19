@@ -277,6 +277,24 @@ export interface RenderApi {
    * its copy's create call (a picture, a status stamp, a visual signature).
    */
   stampLook: MethodSpec<{ docId: string; pageIndex: number; id: string }, { data: ArrayBuffer }>;
+  /**
+   * Stamps (M16-13, D-98): each design's natural size in points, laid out in
+   * its shipped fonts (the values already filled in). Reads no document; null
+   * for a design that could not be laid out.
+   */
+  stampSizes: MethodSpec<
+    { designs: unknown[] },
+    { sizes: ({ width: number; height: number } | null)[] }
+  >;
+  /**
+   * Stamps (M16-13, D-98): a filled design drawn as a PNG at `scale` pixels a
+   * point on a see-through background (the maker's preview, the tool's ghost),
+   * from a one-page PDF of its own (never a document), with its natural size.
+   */
+  stampPreview: MethodSpec<
+    { design: unknown; scale: number },
+    { png: ArrayBuffer; width: number; height: number }
+  >;
   /** Arrange (M16-05, D-94): the page's annotations in /Annots order (later = on top). */
   annotOrder: MethodSpec<{ docId: string; pageIndex: number }, { order: OrderEntry[] }>;
   /**

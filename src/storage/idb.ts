@@ -88,6 +88,12 @@ export const MIGRATIONS: readonly Migration[] = [
   (db) => {
     db.createObjectStore('crsTemplates', { keyPath: 'id' });
   },
+  // v13 (M16-13, D-98): My stamps (each a design, its name and its blanks' last
+  // answers), by id (validate them: model/stamps/myStamps.ts). They never leave
+  // this device except in a collection file the person exports.
+  (db) => {
+    db.createObjectStore('myStamps', { keyPath: 'id' });
+  },
 ];
 
 const SESSION_KEY = 'last';
@@ -374,6 +380,24 @@ export class AppDb {
   async deleteCrsTemplate(id: string): Promise<void> {
     const tx = this.db.transaction('crsTemplates', 'readwrite');
     tx.objectStore('crsTemplates').delete(id);
+    await done(tx);
+  }
+
+  /** My stamps, as stored (validate them: model/stamps/myStamps.ts). */
+  async listMyStamps(): Promise<unknown[]> {
+    const tx = this.db.transaction('myStamps', 'readonly');
+    return request(tx.objectStore('myStamps').getAll());
+  }
+
+  async putMyStamp(value: { id: string }): Promise<void> {
+    const tx = this.db.transaction('myStamps', 'readwrite');
+    tx.objectStore('myStamps').put(value);
+    await done(tx);
+  }
+
+  async deleteMyStamp(id: string): Promise<void> {
+    const tx = this.db.transaction('myStamps', 'readwrite');
+    tx.objectStore('myStamps').delete(id);
     await done(tx);
   }
 

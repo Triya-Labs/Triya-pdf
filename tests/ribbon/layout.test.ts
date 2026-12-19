@@ -307,7 +307,7 @@ describe('group cells (UI01)', () => {
       ?.groups.find((g) => g.group === 'stamp');
     expect(groupCells(stamp?.commands ?? []).map((cell) => cell.map((c) => c.id))).toEqual([
       ['comment.stamp'],
-      ['comment.imageStamp', 'comment.link'],
+      ['comment.imageStamp', 'comment.myStamps', 'comment.link'],
     ]);
     expect(groupCells([])).toEqual([]);
   });

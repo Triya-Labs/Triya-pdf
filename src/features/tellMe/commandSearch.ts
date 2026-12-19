@@ -56,11 +56,13 @@ export function commandIndex(
     if (c.tab === 'rail') add(c.id, [msg('tellMe.where.panes')]);
     else if (c.tab === 'topBar') add(c.id, [msg('tellMe.where.topBar')]);
   }
-  // Settings, page-menu and Comments pane commands Tell Me also finds (M15-08, D-89; M16-06).
+  // Settings, page-menu, Comments pane and My Stamps commands Tell Me also finds (M15-08,
+  // D-89; M16-06; M16-13).
   for (const c of commands.filter(isAvailable)) {
     if (c.findIn === 'settings') add(c.id, [msg('tellMe.where.settings')]);
     else if (c.findIn === 'pageMenu') add(c.id, [msg('tellMe.where.pageMenu')]);
     else if (c.findIn === 'commentsPane') add(c.id, [msg('tellMe.where.commentsPane')]);
+    else if (c.findIn === 'myStamps') add(c.id, [msg('tellMe.where.myStamps')]);
   }
   return out;
 }

@@ -240,7 +240,8 @@ export function metaFromEntry(e: MeasureEntry, fp: string): MeasureMeta {
 /**
  * The page's /PieceInfo and /LastModified with `items` as Triya PDF's
  * measurement entries and `authors` as its original authors (M15-04, D-88,
- * model/markupAuthors.ts): the rest of the file's /PieceInfo (other
+ * model/markupAuthors.ts) and `stamps` as its Triya stamps' entries (M16-13,
+ * D-98, model/stamps/triyaData.ts): the rest of the file's /PieceInfo (other
  * applications') is kept, and so are keys of our own /Private this version
  * does not write. Nothing of ours left: our entry goes, and with nothing else
  * /PieceInfo goes too (`remove`).
@@ -250,6 +251,7 @@ export function pageData(
   items: ReadonlyMap<string, PdfJson>,
   modified: string,
   authors: ReadonlyMap<string, string> = new Map(),
+  stamps: ReadonlyMap<string, PdfJson> = new Map(),
 ): { set: Record<string, PdfJson>; remove: string[] } {
   const others: Dict = Object.fromEntries(
     Object.entries(dictOf(filePieceInfo) ?? {}).filter(([k]) => k !== APP_KEY),
@@ -259,7 +261,7 @@ export function pageData(
     filePriv?.['V'] === 1
       ? Object.fromEntries(Object.entries(filePriv).filter(([k]) => !OWN_PRIVATE_KEYS.has(k)))
       : {};
-  if (items.size === 0 && authors.size === 0 && Object.keys(kept).length === 0) {
+  if (items.size === 0 && authors.size === 0 && stamps.size === 0 && !Object.keys(kept).length) {
     return Object.keys(others).length
       ? { set: { PieceInfo: { dict: others }, LastModified: { text: modified } }, remove: [] }
       : { set: {}, remove: ['PieceInfo'] };
@@ -271,6 +273,8 @@ export function pageData(
     priv['Authors'] = {
       dict: Object.fromEntries([...authors].map(([nm, name]) => [nm, { text: name }])),
     };
+  // Triya stamps' designs and values (M16-13, D-98; model/stamps/triyaData.ts).
+  if (stamps.size) priv['Stamps'] = { dict: Object.fromEntries(stamps) };
   const app: Dict = { LastModified: { text: modified }, Private: { dict: priv } };
   return {
     set: {
@@ -282,4 +286,4 @@ export function pageData(
 }
 
 /** Keys of our /Private that `pageData` writes itself. */
-const OWN_PRIVATE_KEYS = new Set(['Type', 'V', 'Items', 'Authors']);
+const OWN_PRIVATE_KEYS = new Set(['Type', 'V', 'Items', 'Authors', 'Stamps']);

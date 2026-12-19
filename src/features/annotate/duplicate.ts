@@ -9,7 +9,8 @@
 // - Comments keep their layer (D-81, D-88) and their author, as a paste does.
 // - A stamp's look is the original's (the Render worker exports it upright);
 //   a measurement's appearance is drawn again from its Triya data, which
-//   follows the new id; a Count takes its group's next number.
+//   follows the new id; a Count takes its group's next number. A Triya stamp
+//   (M16-13) is drawn again from its design and values, which follow the new id.
 // - An Attach File comment carries a copy of its file.
 // - Form fields (the design tools) take the next free name; a radio button's
 //   copy joins its group as a new choice.
@@ -38,6 +39,7 @@ import { duplicateOwnFields } from '../forms/ownFields';
 import { placeLikeOriginal } from '../layers/markupLayerStore';
 import { countsOf, nextCountNumber } from '../measure/countGroups';
 import { withFileMeta } from '../measure/measurements';
+import { stampOf } from '../measure/pageData';
 import { renderEngine } from '../view/host';
 import { pageSizeOf, turnsOf } from '../view/pagePoint';
 import { copyFieldName, DUPLICATE_STEP, duplicateOffset } from './duplicateModel';
@@ -86,8 +88,9 @@ async function contextFor(docId: string, a: PdfAnnotationObject): Promise<unknow
     return { attachFile: { name, data } };
   }
   if (a.type !== PdfAnnotationSubtype.STAMP) return undefined;
-  // A measurement's appearance is ours, drawn again from its Triya data (M14-05, M14-07).
-  if (metaOf(withFileMeta(docId, a)))
+  // A measurement's appearance is ours, drawn again from its Triya data (M14-05, M14-07);
+  // so is a Triya stamp's, from its design and values (M16-13).
+  if (metaOf(withFileMeta(docId, a)) || stampOf(docId, a))
     return { data: BLANK_STAMP_PDF.slice().buffer, mimeType: 'application/pdf' };
   const { data } = await renderEngine().rpc.call('stampLook', {
     docId,
@@ -191,6 +194,9 @@ export async function duplicateSelected(docId: string): Promise<string[]> {
       }
       if (isWidget(original) && names)
         copy = fieldCopy(original, copy as PdfWidgetAnnoObject, names);
+      // A Triya stamp's design and values go with its copy, under the new /NM (M16-13).
+      const stamp = stampOf(docId, original);
+      if (stamp) copy = { ...copy, stamp } as unknown as PdfAnnotationObject;
       return { copy, ctx, from: original.id };
     });
   copies.forEach(({ copy, ctx, from }, i) => {

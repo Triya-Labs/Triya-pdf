@@ -35,6 +35,10 @@ const BACKGROUND = [
   /(^|\/)fonts\/lib\//,
   // HarfBuzz (shaping and subsetting comment fonts, M11-07): its chunk and both WASM files.
   /(^|\/)assets\/harfbuzz[\w.-]*\.(js|wasm)$/,
+  // Stamps (M16-13, D-98): the Render worker's drawing chunk (it needs HarfBuzz and the font
+  // library, background too) and the maker, only when a stamp is made or placed.
+  /(^|\/)assets\/stampDraw-[\w-]+\.js$/,
+  /(^|\/)assets\/StampMaker-[\w-]+\.js$/,
   // Typed signatures' handwriting fonts (M6-13, ADR-022 d3): only for Sign Document.
   /(^|\/)fonts\/sig-[\w-]+\//,
   // OCR (M5, ADR-020 d2): the worker, Tesseract's WASM and the English data, only for OCR.

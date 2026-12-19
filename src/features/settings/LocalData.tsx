@@ -7,19 +7,26 @@ import { format } from '../../i18n';
 import { appDb } from '../../storage/appDb';
 import { Button, Dialog } from '../../ui/components';
 import { appClearDeps } from './appClearDeps';
+import { exportMyStamps } from '../stamps/my/exportMyStamps';
 import { clearAllLocalData } from './clearAll';
 
 interface Usage {
   recent: number;
   snapshots: number;
+  /** My stamps (M16-13): deleted too, so the confirmation offers to export them first. */
+  myStamps: number;
   /** Everything this site stores, as the browser reports it (includes the offline app). */
   bytes: number | null;
 }
 
 async function measure(): Promise<Usage> {
-  const [recent, snapshots, estimate] = await Promise.all([
+  const [recent, snapshots, myStamps, estimate] = await Promise.all([
     appDb()
       .then((db) => db.listRecent(1000))
+      .then((l) => l.length)
+      .catch(() => 0),
+    appDb()
+      .then((db) => db.listMyStamps())
       .then((l) => l.length)
       .catch(() => 0),
     storageClient()
@@ -28,7 +35,7 @@ async function measure(): Promise<Usage> {
       .catch(() => 0),
     navigator.storage.estimate().catch(() => undefined),
   ]);
-  return { recent, snapshots, bytes: estimate?.usage ?? null };
+  return { recent, snapshots, myStamps, bytes: estimate?.usage ?? null };
 }
 
 type Outcome = 'cleared' | 'failed' | null;
@@ -132,6 +139,19 @@ export function LocalData() {
               ? t('settings.localData.warnUnsaved', { count: unsaved })
               : t('settings.localData.warnOpen', { count: open })}
           </p>
+        ) : null}
+        {usage && usage.myStamps > 0 ? (
+          <div className="local-data-warning" data-testid="local-data-warn-stamps">
+            <p>{t('settings.localData.warnMyStamps', { count: usage.myStamps })}</p>
+            <Button
+              size="small"
+              label={t('settings.localData.exportMyStamps')}
+              disabled={busy}
+              onClick={() => {
+                void exportMyStamps();
+              }}
+            />
+          </div>
         ) : null}
         {usage && usage.snapshots > unsaved ? (
           <p className="local-data-warning" data-testid="local-data-warn-snapshots">

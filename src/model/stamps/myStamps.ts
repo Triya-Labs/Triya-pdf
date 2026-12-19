@@ -84,7 +84,10 @@ export function collectionText(name: string, stamps: readonly MyStamp[], now: Da
 
 /** A file name for a collection called `name` ("My stamps" → "My stamps.triya-stamps.json"). */
 export function collectionFileName(name: string): string {
-  // eslint-disable-next-line no-control-regex -- characters no file system takes
-  const safe = name.replace(/[\u0000-\u001f<>:"/\\|?*]+/gu, ' ').replace(/\s+/gu, ' ').trim();
+  const safe = name
+    // eslint-disable-next-line no-control-regex -- characters no file system takes
+    .replace(/[\u0000-\u001f<>:"/\\|?*]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
   return `${safe || 'stamps'}${COLLECTION_SUFFIX}`;
 }
