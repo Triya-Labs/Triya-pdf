@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import AxeBuilder from '@axe-core/playwright';
 import type { Locator, Page } from '@playwright/test';
 import { hasQpdf, OWNER_PW, qpdfEncrypt, USER_PW } from './fixtures/encrypted.ts';
+import { PRINT_REVIEW_LONG, printReviewPdf } from './fixtures/comments.ts';
 import { fullFormPdf, printPdf } from './fixtures/generate.ts';
 import { makeSigner, signedPdf } from './fixtures/signed.ts';
 import { cap, drop } from './support/app.ts';
@@ -543,4 +544,74 @@ test('Multiple: four pages a sheet down then across, with borders; kept for next
     .click();
   await expect(d.getByRole('radio', { name: 'Size' })).toBeChecked();
   await expect(d.getByTestId('print-count')).toHaveText('3 pages will print on 3 sheets.');
+});
+
+// M16-12 (D-97, plan §12): Summarize comments.
+test('Summarize comments: numbers beside the comments, the list after the document, in Save as PDF and Print', async ({
+  page,
+}) => {
+  test.skip(!hasQpdf(), 'qpdf reads the saved file');
+  await noFilePickers(page);
+  await stubFramePrint(page);
+  await page.goto('/');
+  await openFixture(page, printReviewPdf(), 'review.pdf');
+  await page.keyboard.press('Control+P');
+  const d = dialog(page);
+  await d.getByRole('combobox', { name: 'Units' }).selectOption('mm');
+  await d.getByRole('combobox', { name: 'Paper size' }).selectOption('A4');
+  const count = d.getByTestId('print-count');
+  await expect(count).toHaveText('3 pages will print on 3 sheets.');
+  const tick = d.getByRole('checkbox', { name: 'Summarize comments' });
+  await expect(tick).not.toBeChecked();
+  await tick.check();
+  // 50 comments with replies and long text: the list takes four more sheets of the same paper.
+  await expect(count).toHaveText('3 pages will print on 7 sheets.');
+  await d.getByRole('button', { name: 'Last sheet' }).click();
+  await expect(d.getByTestId('print-preview-caption')).toHaveText(/^Sheet 7 of 7 · A4/);
+  await expect(d.getByRole('img', { name: 'Sheet 7 of 7 as it will print' })).toHaveAttribute(
+    'data-sheet',
+    '6',
+  );
+  // Only when markups are printed.
+  const what = d.getByRole('combobox', { name: 'Content' });
+  await what.selectOption({ label: 'Document only' });
+  await expect(tick).toBeDisabled();
+  await expect(tick).not.toBeChecked();
+  await expect(count).toHaveText('3 pages will print on 3 sheets.');
+  await what.selectOption({ label: 'Document and markups' });
+  await expect(tick).toBeChecked();
+  await expect(count).toHaveText('3 pages will print on 7 sheets.');
+  const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
+  expect(violations.map((v) => v.id)).toEqual([]);
+
+  const saved = await saveAsPdf(page, d);
+  const q = qpdf(saved.bytes);
+  expect(q?.check).toBe(0);
+  const qdf = q?.qdf ?? '';
+  const boxes = mediaBoxes(qdf);
+  expect(boxes).toHaveLength(7);
+  // The list is on the document's paper, upright.
+  expect(boxes.slice(3).every((b) => Math.round(b[2] ?? 0) === 595)).toBe(true);
+  expect(qdf).toContain(actualText('Comments'));
+  expect(qdf).toContain(actualText('Comments (continued)'));
+  // Number, page, author and status; the text; replies under their comment.
+  expect(qdf).toContain(actualText('Page 1 · Bo Lindqvist · Accepted'));
+  expect(qdf).toContain(actualText(PRINT_REVIEW_LONG.slice(0, 40)).slice(0, -1));
+  expect(qdf).toContain(actualText('Agreed, updated in rev C.'));
+  expect(qdf).toContain(actualText('Page 3 · Ana de Vries'));
+  expect(qdf).toContain(actualText('Check dimension 48 against the model.'));
+  // The comment that does not print is not listed; each of the 50 numbers links to its sheet.
+  expect(qdf).not.toContain(actualText('Screen only'));
+  expect(qdf.match(/\/Subtype \/Link/g)).toHaveLength(50);
+  expect(qdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSans/);
+  expect(qdf).not.toContain('Helvetica');
+
+  // The tick is kept; Print sends the same seven sheets.
+  await page.getByTestId('document-view').focus();
+  await page.keyboard.press('Control+P');
+  await expect(tick).toBeChecked();
+  await expect(count).toHaveText('3 pages will print on 7 sheets.');
+  await printButton(d).click();
+  await expect.poll(() => printCalls(page)).toBe(1);
+  expect((await printDocument(page)).sheets).toHaveLength(7);
 });

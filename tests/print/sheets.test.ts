@@ -24,9 +24,17 @@ import {
   mm,
   type LayoutOptions,
 } from '../../src/model/print/layout';
+import {
+  listSheetSize,
+  listSheets,
+  withNumbers,
+  type ListEntry,
+  type PageMark,
+} from '../../src/model/print/commentList';
 import { prunePrintReady, PrintReadyFormatError, removeKey } from '../../src/model/printReady';
 import { FaceStore } from '../../src/workers/render/commentFonts/faces';
 import { docPtrOf, rawCall } from '../../src/workers/render/pdfium';
+import { layoutList } from '../../src/workers/work/commentList';
 import { extractPageText } from '../../src/workers/work/search';
 import {
   buildSheetPdf,
@@ -81,6 +89,8 @@ async function sheetPdf(
     password?: string;
     raw?: boolean;
     label?: (s: { pageIndex: number; row: number; col: number }) => string;
+    /** Summarize comments (M16-12): the numbers on the pages and the list's entries. */
+    summary?: { marks: Map<number, PageMark[]>; entries: ListEntry[] };
   } = {},
 ) {
   const doc = await native
@@ -101,9 +111,27 @@ async function sheetPdf(
       slice,
       (p) => steps.push(p.done),
     );
-    const sheets = layoutSheets(sizes, layout);
+    let sheets = layoutSheets(sizes, layout);
+    let list: Awaited<ReturnType<typeof layoutList>> | undefined;
+    if (o.summary) {
+      const size = listSheetSize(layout, sheets[sheets.length - 1]);
+      list = await layoutList(
+        faces,
+        { ...size, title: 'Comments', continued: 'Comments (continued)', ...o.summary },
+        () => Promise.resolve(),
+      );
+      sheets = [
+        ...withNumbers(
+          sheets,
+          o.summary.marks,
+          doc.pages.map((p) => ({ ...p.size, rotation: p.rotation })),
+        ),
+        ...listSheets('list1', list.sheets.length, size),
+      ];
+    }
     const label = o.label;
     const out = await buildSheetPdf(mod, flat, sheets, {
+      ...(list ? { faces, list: () => list } : {}),
       gray: o.gray ?? false,
       markupsOnly: what === 'only',
       password: o.password,
@@ -466,5 +494,89 @@ describe('prunePrintReady', () => {
     expect(() => prunePrintReady(Buffer.from('%PDF-1.7\nno xref'))).toThrow(PrintReadyFormatError);
     const prev = pdf(['<< /Type /Catalog >>'], '/Root 1 0 R /Prev 5');
     expect(() => prunePrintReady(prev)).toThrow(PrintReadyFormatError);
+  });
+});
+
+describe('M16-12 Summarize comments', () => {
+  const LONG =
+    'The pump schedule lists P-101 at 45 m³/h, the datasheet says 54 m³/h. Please confirm which one governs and update the other. ';
+  // 50 comments over the three pages, as a review leaves them: short notes, a few long ones, replies.
+  const entries: ListEntry[] = Array.from({ length: 50 }, (_, i) => ({
+    number: String(i + 1),
+    page: i < 20 ? 0 : i < 35 ? 1 : 2,
+    meta: `Page ${String(i < 20 ? 1 : i < 35 ? 2 : 3)} · Asha Rao${i % 5 === 0 ? ' · Accepted' : ''}`,
+    text: i % 7 === 0 ? LONG.repeat(6) : `Check dimension ${String(i + 1)} against the model.`,
+    replies:
+      i % 4 === 0
+        ? [
+            { depth: 0, meta: 'Björn Åkesson, 12/18/2026', text: 'Agreed, updated in rev C.' },
+            { depth: 1, meta: 'Asha Rao, 12/19/2026', text: 'Thanks.' },
+          ]
+        : [],
+  }));
+  const marks = new Map<number, PageMark[]>([
+    [0, [{ x: 300, y: 400, text: '1' }]],
+    [2, [{ x: 200, y: 300, text: '36' }]],
+  ]);
+
+  it('numbers beside the comments, then the list on the same paper, each number a link to its sheet', async () => {
+    const { out, sheets } = await sheetPdf(printPdf(), A4_FIT, 'on', {
+      summary: { marks, entries },
+    });
+    const listed = sheets.filter((s) => s.list);
+    expect(listed.length).toBeGreaterThan(1);
+    expect(sheets).toHaveLength(3 + listed.length);
+    expect(listed.every((s) => s.width === sheets[0]?.width && s.height === sheets[0].height)).toBe(
+      true,
+    );
+    // The badge on the sheet where the model put it (page 3 is shown turned).
+    for (const i of [0, 2]) {
+      const n = sheets[i]?.numbers?.[0];
+      expect(n).toBeDefined();
+      const px = printed(out, i).at(
+        Math.round((n?.x ?? 0) - 4),
+        Math.round((sheets[i]?.height ?? 0) - (n?.y ?? 0)),
+      );
+      expect(px[2]).toBeGreaterThan(200);
+      expect(px[0]).toBeLessThan(140);
+    }
+    const texts = await sheetTexts(out);
+    expect(texts[0]).toContain('1');
+    expect(texts[3]?.trim().startsWith('Comments')).toBe(true);
+    expect(texts[3]).toContain('Page 1 · Asha Rao · Accepted');
+    expect(texts[3]).toContain('54 m³/h');
+    expect(texts[3]).toContain('Björn Åkesson, 12/18/2026');
+    expect(texts[4]?.trim().startsWith('Comments (continued)')).toBe(true);
+    const all = texts.slice(3).join('\n');
+    // Every comment is there, in number order, to the last one.
+    for (const e of entries) expect(all).toContain(`${e.number} ${e.meta}`);
+    expect(all).toContain('Check dimension 48 against the model.');
+    // One regular and one bold subset for the whole file, no system font.
+    const raw = text(out);
+    expect(raw.match(/\/Subtype\s*\/Type0/g)).toHaveLength(2);
+    expect(raw).not.toContain('Helvetica');
+    // Every comment's number links to the sheet that shows its page.
+    const reader = await PdfReader.open(out);
+    const pages = await reader.pages();
+    const dests: number[] = [];
+    for (const pg of pages.slice(3)) {
+      const annots = (await reader.resolve(pg.dict.get('Annots'))) as PdfValue[] | undefined;
+      for (const a of annots ?? []) {
+        const d = await reader.resolve(a);
+        if (!isDict(d)) continue;
+        const dest = (await reader.resolve(d.get('Dest'))) as PdfValue[];
+        dests.push(pages.findIndex((p) => p.num === (dest[0] as { num: number }).num));
+      }
+    }
+    expect(dests).toEqual(entries.map((e) => e.page));
+    expect(qpdfCheck(out)).toBe(hasQpdf() ? 0 : null);
+  });
+
+  it('no comments: no list sheets and no font in the file', async () => {
+    const { out, sheets } = await sheetPdf(printPdf(), A4_FIT, 'on', {
+      summary: { marks: new Map(), entries: [] },
+    });
+    expect(sheets).toHaveLength(3);
+    expect(text(out)).not.toContain('/Type0');
   });
 });

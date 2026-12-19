@@ -43,16 +43,19 @@ import {
   type Quality,
   type RangeKind,
   type SizeMode,
+  summarizes,
   type Subset,
 } from './options';
 import { PrintLayers } from './PrintLayers';
 import {
   cancelPrint,
   closePrint,
+  ensureListed,
   ensurePrepared,
   localPaper,
   pagesOf,
   planOf,
+  printStore,
   routeOf,
   setOptions,
   setSheet,
@@ -196,6 +199,20 @@ function PrintDialogBody({ docId }: { docId: string }) {
       clearTimeout(timer);
     };
   }, [prepKey, pagesKey]);
+
+  // Summarize comments: the list is laid out for its paper a short pause after each change.
+  usePrint((s) => s.list);
+  const listKey = plan.ok ? (plan.list?.key ?? null) : null;
+  useEffect(() => {
+    if (listKey === null) return;
+    const timer = setTimeout(() => {
+      const now = planOf(docId, printStore.getState().options);
+      if (now.ok) ensureListed(now).catch(() => undefined);
+    }, 150);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [docId, listKey]);
 
   const sheets: Sheet[] = plan.ok ? plan.sheets : [];
   const shown = Math.min(sheetIndex, Math.max(0, sheets.length - 1));
@@ -568,6 +585,14 @@ function PrintDialogBody({ docId }: { docId: string }) {
             <fieldset>
               <legend>{t('print.markups.legend')}</legend>
               {markupsSelect}
+              {check(
+                t('print.summary.label'),
+                summarizes(o),
+                (summary) => {
+                  setOptions({ summary });
+                },
+                o.markups === 'off',
+              )}
               <PrintLayers
                 docId={docId}
                 fileDefault={o.fileLayers}

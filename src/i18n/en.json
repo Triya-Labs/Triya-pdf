@@ -1709,6 +1709,15 @@
       "custom": "Custom scale",
       "percent": "Scale (%)"
     },
+    "summary": {
+      "label": "Summarize comments",
+      "title": "Comments",
+      "continued": "Comments (continued)",
+      "page": "Page {{page}}",
+      "sheet": "Sheet {{number}}",
+      "separator": " · ",
+      "reply": "{{name}}, {{date}}"
+    },
     "tile": {
       "percent": "Tile scale (%)",
       "overlap": "Overlap ({{unit}})",

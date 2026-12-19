@@ -77,6 +77,7 @@ function fakeSpawn(world: FakeWorld) {
         throw new Error('not used');
       },
       printBuild: () => ({ bytes: null }),
+      printSummary: () => ({ listId: 'list1', sheets: 0 }),
       printBand: () => ({ data: new Uint8ClampedArray(4), width: 1, height: 1 }),
       printRelease: () => null,
       formFacts: () => ({ tabs: [], annotated: [], defaults: {}, encrypted: false }),

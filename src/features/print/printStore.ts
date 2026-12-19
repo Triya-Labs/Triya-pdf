@@ -11,6 +11,12 @@ import { createStore, useStore } from 'zustand';
 import { documentStore } from '../../app/store/documentStore';
 import { metaCan } from '../../app/store/capabilities';
 import { format, t } from '../../i18n';
+import {
+  listSheetSize,
+  listSheets,
+  withNumbers,
+  type ListRequest,
+} from '../../model/print/commentList';
 import type { Sheet, SourcePage } from '../../model/print/layout';
 import {
   accessStrategy,
@@ -20,13 +26,16 @@ import {
 } from '../../storage/fileAccess';
 import { editsSettled } from '../save/pendingEdits';
 import { renderEngine, workClient } from '../view/host';
+import { commentSummary } from './commentSummary';
 import {
   DPI,
   defaultOptions,
   keptOf,
+  layoutOptionsOf,
   optionsError,
   parseKept,
   planSheets,
+  summarizes,
   type PrintOptions,
 } from './options';
 import { buildPrintFrame, printFrame } from './printFrame';
@@ -51,6 +60,8 @@ interface PrintState {
   error: 'failed' | null;
   /** The sheet shown in the preview, 0-based. */
   sheet: number;
+  /** Summarize comments: the comment list as the Work worker laid it out last (M16-12). */
+  list: { key: string; listId: string; sheets: number } | null;
 }
 
 export const printStore = createStore<PrintState>()(() => ({
@@ -63,6 +74,7 @@ export const printStore = createStore<PrintState>()(() => ({
   running: null,
   error: null,
   sheet: 0,
+  list: null,
 }));
 
 export function usePrint<T>(selector: (s: PrintState) => T): T {
@@ -123,7 +135,15 @@ export function openPrint(docId: string, intent: 'print' | 'save' = 'print'): vo
   const kept = keptOptions();
   const options: PrintOptions =
     intent === 'save'
-      ? { ...kept, handling: 'size', paper: 'match', size: 'actual', markups: 'on', gray: false }
+      ? {
+          ...kept,
+          handling: 'size',
+          paper: 'match',
+          size: 'actual',
+          markups: 'on',
+          gray: false,
+          summary: false,
+        }
       : kept;
   hold?.();
   // The print copy lives in the Work worker: no respawn while the dialog is open.
@@ -138,6 +158,7 @@ export function openPrint(docId: string, intent: 'print' | 'save' = 'print'): vo
     running: null,
     error: null,
     sheet: 0,
+    list: null,
   });
 }
 
@@ -153,6 +174,8 @@ export function closePrint(): void {
   job = null;
   prep?.ac.abort();
   prep = null;
+  listing?.ac.abort();
+  listing = null;
   releaseSession(printStore.getState().session?.printId);
   printStore.setState({
     docId: null,
@@ -162,6 +185,7 @@ export function closePrint(): void {
     running: null,
     error: null,
     sheet: 0,
+    list: null,
   });
   const release = hold;
   hold = null;
@@ -181,17 +205,90 @@ export function cancelPrint(): void {
 }
 
 export type Plan =
-  { ok: true; pages: SourcePage[]; sheets: Sheet[] } | { ok: false; error: string };
+  | {
+      ok: true;
+      pages: SourcePage[];
+      sheets: Sheet[];
+      /** Summarize comments: what the Work worker lays out as the list (null: off, or no comments). */
+      list: { key: string; request: ListRequest } | null;
+    }
+  | { ok: false; error: string };
 
-/** The pages and sheets the options make for the document (or why they can't). */
+/**
+ * The pages and sheets the options make for the document (or why they can't).
+ * With Summarize comments each comment's number is on its sheet, and the
+ * list's sheets follow once the Work worker has laid the list out
+ * (`ensureListed`).
+ */
 export function planOf(docId: string, o: PrintOptions): Plan {
   const targets = targetsOf(docId, o);
   if (!targets.ok) return targets;
   const err = optionsError(o);
   if (err) return { ok: false, error: err };
-  const { pages, sheets } = planSheets(targets.targets, boxesOf(docId), o);
+  const boxes = boxesOf(docId);
+  const { pages, sheets } = planSheets(targets.targets, boxes, o);
   if (pages.length === 0) return { ok: false, error: 'noPages' };
-  return { ok: true, pages, sheets };
+  if (!summarizes(o)) return { ok: true, pages, sheets, list: null };
+  const summary = commentSummary(
+    docId,
+    pages.map((p) => p.pageIndex),
+    !o.fileLayers,
+  );
+  if (!summary.entries.length) return { ok: true, pages, sheets, list: null };
+  const numbered = withNumbers(sheets, summary.marks, boxes);
+  const size = listSheetSize(layoutOptionsOf(o), sheets[sheets.length - 1]);
+  const key = [summary.key, size.width, size.height, size.margin].join('|');
+  const laid = printStore.getState().list;
+  return {
+    ok: true,
+    pages,
+    sheets:
+      laid?.key === key ? [...numbered, ...listSheets(laid.listId, laid.sheets, size)] : numbered,
+    list: {
+      key,
+      request: {
+        ...size,
+        title: t('print.summary.title'),
+        continued: t('print.summary.continued'),
+        entries: summary.entries,
+      },
+    },
+  };
+}
+
+let listing: { key: string; ac: AbortController; promise: Promise<void> } | null = null;
+
+/**
+ * Summarize comments: has the Work worker lay out the plan's comment list
+ * (shaped in the shipped font, wrapped to the paper, cut into sheets) unless
+ * it is the one laid out last. The plan made after it has the list's sheets.
+ */
+export function ensureListed(plan: Extract<Plan, { ok: true }>): Promise<void> {
+  const want = plan.list;
+  if (!want || printStore.getState().list?.key === want.key) return Promise.resolve();
+  if (listing?.key === want.key) return listing.promise;
+  listing?.ac.abort();
+  const ac = new AbortController();
+  const { docId } = printStore.getState();
+  const promise = workClient()
+    .run('printSummary', want.request, { signal: ac.signal })
+    .promise.then(({ listId, sheets }) => {
+      if (ac.signal.aborted || printStore.getState().docId !== docId) return;
+      printStore.setState({ list: { key: want.key, listId, sheets } });
+    })
+    .finally(() => {
+      if (listing?.ac === ac) listing = null;
+    });
+  listing = { key: want.key, ac, promise };
+  return promise;
+}
+
+/** The plan to print or save: with the comment list's sheets when it is asked for. */
+async function finalPlan(docId: string, o: PrintOptions): Promise<Plan> {
+  const plan = planOf(docId, o);
+  if (!plan.ok || !plan.list) return plan;
+  await ensureListed(plan);
+  return planOf(docId, o);
 }
 
 /** The pages a plan flattens, once each, in document order. */
@@ -370,13 +467,16 @@ async function printPictures(
 export async function startPrint(): Promise<void> {
   const { docId, options, running, intent } = printStore.getState();
   if (!docId || running) return;
-  const plan = planOf(docId, options);
-  if (!plan.ok) return;
+  const first = planOf(docId, options);
+  if (!first.ok) return;
   const controller = new AbortController();
   job = controller;
   const { signal } = controller;
   try {
-    const printId = await begin(plan, controller);
+    const printId = await begin(first, controller);
+    const plan = await finalPlan(docId, options);
+    if (!plan.ok) throw new Error('no sheets');
+    signal.throwIfAborted();
     if (intent === 'print') keep(options);
     const { route } = routeOf(docId, options);
     if (route === 'viewer') {
@@ -418,8 +518,8 @@ export async function startSave(): Promise<void> {
   const { docId, options, running, intent } = printStore.getState();
   const name = docId ? documentStore.getState().docs[docId]?.meta.name : undefined;
   if (!docId || name === undefined || running) return;
-  const plan = planOf(docId, options);
-  if (!plan.ok) return;
+  const first = planOf(docId, options);
+  if (!first.ok) return;
   const fileName = printReadyName(name);
   const controller = new AbortController();
   job = controller;
@@ -430,7 +530,9 @@ export async function startSave(): Promise<void> {
       handle = await pickSaveTarget(fileName);
       if (!handle) return;
     }
-    const printId = await begin(plan, controller);
+    const printId = await begin(first, controller);
+    const plan = await finalPlan(docId, options);
+    if (!plan.ok) throw new Error('no sheets');
     if (intent === 'print') keep(options);
     const { bytes } = await build(printId, plan.sheets, options.gray, 'file', signal);
     if (!bytes) throw new Error('no sheets');

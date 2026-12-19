@@ -54,7 +54,8 @@ import { narrowTail, type ExtraObject } from '../render/save/narrowTail';
 import { FPDF_NO_INCREMENTAL, saveWithFlags } from '../render/save/writer';
 import { saveBaseOf } from '../render/save/xref';
 import type { JobSlice } from './scheduler';
-import { layoutLabels } from './sheetLabels';
+import { drawListSheet, drawNumbers, numberFaces, type LaidList } from './commentList';
+import { SheetText, layoutLabels } from './sheetLabels';
 
 const FLAT_PRINT = 1;
 const FLATTEN_FAIL = 0;
@@ -136,8 +137,10 @@ export interface BuildOptions {
   markupsOnly: boolean;
   /** Each sheet's label, localized by the caller (tiles, M16-11); null: none. */
   labels?: readonly (string | null)[];
-  /** The shipped fonts labels are drawn with (none: no labels). */
+  /** The shipped fonts labels, comment numbers and the comment list are drawn with (none: no text). */
   faces?: FaceStore;
+  /** The laid-out comment list a sheet names (M16-12). */
+  list?: (id: string) => LaidList | undefined;
   /** The document's password (encrypted files). */
   password?: string | undefined;
   /** The flattened copy already read (kept by the print session). */
@@ -356,20 +359,33 @@ export async function buildSheetPdf(
     return f;
   };
 
-  // Tile labels: shaped in a shipped font, one subset per face for the whole file (M16-11).
-  const labels = o.faces && o.labels ? await layoutLabels(o.faces, sheets, o.labels) : null;
-  const labelFonts = new Map<string, PdfRef>();
-  if (labels)
-    for (const [face, used] of labels.usage) {
-      const name = labels.names.get(face);
-      if (!name || !used.size) continue;
-      const nums = Array.from({ length: 5 }, () => w.alloc()); // Type0 first, in a row
-      const f = fontParts(face, used, nums[0] ?? 0, labels.faces.sub, { italic: false });
-      for (const part of f.parts)
-        if (part.data) await w.putStream(part.num, part.dict, part.data, true);
-        else w.put(part.num, part.dict);
-      labelFonts.set(name, f.type0);
+  // Text in a shipped font, one subset per face for the whole file: tile labels (M16-11),
+  // the numbers beside comments and the comment list (M16-12).
+  const text = new SheetText();
+  const labels = o.faces && o.labels ? await layoutLabels(o.faces, sheets, o.labels, text) : null;
+  const digits = o.faces ? await numberFaces(o.faces, sheets) : null;
+  const fontRefs = new Map<string, PdfRef>();
+  const fontsOf = (names: ReadonlySet<string>): PdfDict => {
+    const fonts: PdfDict = new Map();
+    for (const name of names) {
+      let ref = fontRefs.get(name);
+      if (!ref) {
+        // A face's five objects in a row, the Type0 first; written once every sheet is drawn.
+        ref = new PdfRef(w.alloc());
+        for (let k = 0; k < 4; k++) w.alloc();
+        fontRefs.set(name, ref);
+      }
+      fonts.set(name, ref);
     }
+    return fonts;
+  };
+  // The sheets' own numbers, known before they are written: the list links to them.
+  const pageNums = sheets.map(() => w.alloc());
+  const firstSheetOf = new Map<number, number>();
+  sheets.forEach((sh, i) => {
+    for (const p of sh.placements)
+      if (!firstSheetOf.has(p.pageIndex)) firstSheetOf.set(p.pageIndex, i);
+  });
   const lum = w.alloc();
   w.put(lum, D({ Type: N('ExtGState'), BM: N('Luminosity') }));
   const pagesRoot = w.alloc();
@@ -428,19 +444,41 @@ export async function buildSheetPdf(
       lines.push(
         `q 0 G 0.4 w ${sh.cutMarks.map((l) => `${fmt(l[0])} ${fmt(l[1])} m ${fmt(l[2])} ${fmt(l[3])} l`).join(' ')} S Q`,
       );
-    const label = labels?.ops[i];
-    if (labels && label) {
-      lines.push(label);
-      const fonts: PdfDict = new Map();
-      for (const name of labels.fonts[i] ?? []) {
-        const ref = labelFonts.get(name);
-        if (ref) fonts.set(name, ref);
-      }
-      res.set('Font', fonts);
+    const used = new Set<string>();
+    const label = labels?.[i];
+    if (label) {
+      lines.push(label.ops);
+      for (const name of label.fonts) used.add(name);
     }
+    if (digits && sh.numbers?.length)
+      lines.push(drawNumbers(sh.numbers, digits, o.gray, text, used));
+    // A sheet of the comment list: its text, and each number a link to the sheet of its page.
+    const annots: PdfRef[] = [];
+    if (sh.list) {
+      const laid = o.list?.(sh.list.id)?.sheets[sh.list.index];
+      if (!laid) throw new RpcError('print-sheets', 'The comment list is not laid out');
+      lines.push(drawListSheet(laid, text, used));
+      for (const link of laid.links) {
+        const target = pageNums[firstSheetOf.get(link.page) ?? -1];
+        if (target === undefined) continue;
+        const num = w.alloc();
+        w.put(
+          num,
+          D({
+            Type: N('Annot'),
+            Subtype: N('Link'),
+            Rect: link.rect.map((v) => Math.round(v * 100) / 100),
+            Border: [0, 0, 0],
+            Dest: [new PdfRef(target), N('Fit')],
+          }),
+        );
+        annots.push(new PdfRef(num));
+      }
+    }
+    if (used.size) res.set('Font', fontsOf(used));
     const contentNum = w.alloc();
     await w.putStream(contentNum, new Map(), encodeLatin1(lines.join('\n')));
-    const pageNum = w.alloc();
+    const pageNum = pageNums[i] ?? w.alloc();
     w.put(
       pageNum,
       D({
@@ -449,11 +487,20 @@ export async function buildSheetPdf(
         MediaBox: [0, 0, sh.width, sh.height],
         Resources: res,
         Contents: new PdfRef(contentNum),
+        ...(annots.length ? { Annots: annots } : {}),
         ...(o.gray ? { Group: D({ S: N('Transparency'), CS: N('DeviceRGB') }) } : {}),
       }),
     );
     kids.push(new PdfRef(pageNum));
     progress({ done: i + 1, total: sheets.length });
+  }
+  for (const [face, used] of text.usage) {
+    const ref = fontRefs.get(text.names.get(face) ?? '');
+    if (!ref || !used.size || !text.sub) continue;
+    const f = fontParts(face, used, ref.num, text.sub, { italic: false });
+    for (const part of f.parts)
+      if (part.data) await w.putStream(part.num, part.dict, part.data, true);
+      else w.put(part.num, part.dict);
   }
   w.put(pagesRoot, D({ Type: N('Pages'), Kids: kids, Count: kids.length }));
   // The catalog: the sheets; layers (as shown, from the print patch), language and output intents kept.
