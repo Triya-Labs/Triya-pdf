@@ -1,6 +1,7 @@
 // Print › Summarize comments in the Work worker (M16-12, D-97, ADR-039
 // Amendment 3): the numbers beside the comments on the sheets, and the
-// comment list that follows the document. The list is shaped in the shipped
+// comment list that follows the document: a table for a glance (number, page,
+// author, comment, status). The list is shaped in the shipped
 // font (HarfBuzz, as captions and tile labels are), wrapped to the paper and
 // cut into sheets here (rule 1); the cutting itself is pure code
 // (src/model/print/commentList.ts). The laid-out list is kept by the print
@@ -15,12 +16,10 @@ import { sheetFamily, type SheetText, type TextPlace } from './sheetLabels';
 const LINE = 1.4;
 const TITLE_SIZE = 14;
 const TITLE_GAP = 8;
-const META_SIZE = 9;
-const TEXT_SIZE = 9.5;
-const NUMBER_GAP = 10;
-const ENTRY_GAP = 9;
-const REPLY_GAP = 4;
-const REPLY_INDENT = 12;
+const SIZE = 9;
+const COLUMN_GAP = 10;
+const ROW_GAP = 9;
+const REPLY_INDENT = 10;
 const MAX_DEPTH = 4;
 const BLACK: Rgb = [0, 0, 0];
 const GREY: Rgb = [0.35, 0.35, 0.35];
@@ -44,8 +43,12 @@ interface Run {
   at: TextPlace;
 }
 
+/** A horizontal rule: from x0 to x1 at y, its grey level and width. */
+type Rule = [x0: number, y: number, x1: number, grey: number, width: number];
+
 export interface LaidListSheet {
   runs: Run[];
+  rules: Rule[];
   /** Each number's box on the sheet and the page (0-based) its comment is on. */
   links: { rect: [number, number, number, number]; page: number }[];
 }
@@ -56,19 +59,25 @@ export interface LaidList {
   sheets: LaidListSheet[];
 }
 
-interface ListPara extends Para {
-  x: number;
-  width: number;
-  size: number;
+/** One line of a cell: where it starts within the cell, and how it is drawn. */
+interface CellLine {
+  line: Line;
+  dx: number;
   color: Rgb;
-  all: Line[];
-  /** The comment's number, drawn beside this paragraph's first line. */
-  number?: { lines: Line[]; page: number };
+  faces: CommentFaces;
+}
+
+interface Row extends Para {
+  /** The cells in column order (number, page, author, comment, status). */
+  cells: CellLine[][];
+  page: number;
 }
 
 /**
- * Shapes, wraps and paginates the list. No comments: no sheets. `checkpoint`
- * is awaited between comments (rule 2).
+ * Shapes, wraps and paginates the table: a heading, the column headings on
+ * every sheet, one row per comment (number, page, author, comment with its
+ * replies under it, status). No comments: no sheets. `checkpoint` is awaited
+ * between comments (rule 2).
  */
 export async function layoutList(
   store: FaceStore,
@@ -78,107 +87,169 @@ export async function layoutList(
   const { width, height } = req;
   if (!req.entries.length) return { width, height, sheets: [] };
   const family = sheetFamily();
+  const c = req.columns;
   const body = req.entries
-    .flatMap((e) => [e.meta, e.text, ...e.replies.flatMap((r) => [r.meta, r.text])])
+    .flatMap((e) => [
+      e.where,
+      e.author,
+      e.status,
+      e.text,
+      ...e.replies.flatMap((r) => [r.meta, r.text]),
+    ])
     .join('\n');
-  const heads = [req.title, req.continued, ...req.entries.map((e) => e.number)].join('\n');
+  const heads = [
+    req.title,
+    req.continued,
+    c.number,
+    c.page,
+    c.author,
+    c.comment,
+    c.status,
+    ...req.entries.map((e) => e.number),
+  ].join('\n');
   const regular = await store.prepare(family, false, false, body);
   const bold = await store.prepare(family, true, false, heads);
-  const shape = (text: string, f: CommentFaces, size: number, w: number): Line[] =>
+  const shape = (text: string, f: CommentFaces, w: number, size = SIZE): Line[] =>
     layout(clean(text), f.primary, f.fallbacks, size, w);
+  const widest = (texts: readonly string[], f: CommentFaces): number =>
+    Math.max(0, ...texts.flatMap((t) => shape(t, f, 1e6).map((l) => l.width)));
 
-  // A paper too small for the margin still gets a column to write in.
+  // A paper too small for the margin still gets a table.
   const margin = Math.min(req.margin, width / 6, height / 6);
-  const numbers = req.entries.map((e) => shape(e.number, bold, META_SIZE, 1e6));
-  const numberW = Math.max(0, ...numbers.map((l) => l[0]?.width ?? 0)) + NUMBER_GAP;
-  const left = margin + numberW;
-  const bodyW = Math.max(40, width - margin - left);
+  const full = width - 2 * margin;
+  const hasStatus = req.entries.some((e) => e.status !== '');
+  // Narrow columns take what their words need, up to a share of the width; the comment gets the rest.
+  const fit = (label: string, texts: readonly string[], share: number): number =>
+    Math.min(Math.max(widest([label], bold), widest(texts, regular)), full * share);
+  const numberW = Math.max(
+    widest([c.number], bold),
+    widest(
+      req.entries.map((e) => e.number),
+      bold,
+    ),
+  );
+  const pageW = fit(
+    c.page,
+    req.entries.map((e) => e.where),
+    0.16,
+  );
+  const authorW = fit(
+    c.author,
+    req.entries.map((e) => e.author),
+    0.2,
+  );
+  const statusW = hasStatus
+    ? fit(
+        c.status,
+        req.entries.map((e) => e.status),
+        0.16,
+      )
+    : 0;
+  const gaps = COLUMN_GAP * (hasStatus ? 4 : 3);
+  const commentW = Math.max(40, full - numberW - pageW - authorW - statusW - gaps);
+  const widths = [numberW, pageW, authorW, commentW, ...(hasStatus ? [statusW] : [])];
+  const xs: number[] = [];
+  widths.reduce((x, w) => {
+    xs.push(x);
+    return x + w + COLUMN_GAP;
+  }, margin);
+  const right = (xs[xs.length - 1] ?? margin) + (widths[widths.length - 1] ?? 0);
 
-  const paras: ListPara[] = [];
-  const add = (
+  const lineH = SIZE * LINE;
+  const cell = (
     text: string,
-    kind: 'meta' | 'text',
-    indent: number,
-    before: number,
-    keepWithNext: boolean,
-  ): ListPara => {
-    const size = kind === 'meta' ? META_SIZE : TEXT_SIZE;
-    const w = Math.max(40, bodyW - indent);
-    const all = shape(text, regular, size, w);
-    const p: ListPara = {
-      lines: all.length,
-      lineHeight: size * LINE,
-      before,
-      keepWithNext,
-      x: left + indent,
-      width: w,
-      size,
-      color: kind === 'meta' ? GREY : BLACK,
-      all,
-    };
-    paras.push(p);
-    return p;
-  };
+    f: CommentFaces,
+    w: number,
+    color: Rgb = BLACK,
+    dx = 0,
+  ): CellLine[] =>
+    text === ''
+      ? []
+      : shape(text, f, Math.max(20, w - dx)).map((line) => ({ line, dx, color, faces: f }));
+  const rows: Row[] = [];
   for (const [i, e] of req.entries.entries()) {
     if (i % 20 === 0) await checkpoint();
-    const text = clean(e.text);
-    const head = add(e.meta, 'meta', 0, i === 0 ? 0 : ENTRY_GAP, text !== '');
-    head.number = { lines: numbers[i] ?? [], page: e.page };
-    if (text) add(text, 'text', 0, 1, false);
+    const comment = cell(clean(e.text), regular, commentW);
     for (const r of e.replies) {
-      const indent = REPLY_INDENT * (Math.min(MAX_DEPTH, Math.max(0, r.depth)) + 1);
-      const rt = clean(r.text);
-      add(r.meta, 'meta', indent, REPLY_GAP, rt !== '');
-      if (rt) add(rt, 'text', indent, 1, false);
+      const dx = REPLY_INDENT * (Math.min(MAX_DEPTH, Math.max(0, r.depth)) + 1);
+      comment.push(...cell(r.meta, regular, commentW, GREY, dx));
+      comment.push(...cell(clean(r.text), regular, commentW, BLACK, dx));
     }
+    const cells = [
+      cell(e.number, bold, 1e6),
+      cell(e.where, regular, pageW),
+      cell(e.author, regular, authorW),
+      comment,
+      ...(hasStatus ? [cell(e.status, regular, statusW)] : []),
+    ];
+    rows.push({
+      lines: Math.max(1, ...cells.map((x) => x.length)),
+      lineHeight: lineH,
+      before: ROW_GAP,
+      cells,
+      page: e.page,
+    });
   }
 
-  const titleH = TITLE_SIZE * LINE;
-  const areaTop = height - margin - titleH - TITLE_GAP;
-  const cut = paginate(paras, Math.max(TEXT_SIZE * LINE, areaTop - margin));
-  const title = (text: string): Run => ({
-    lines: shape(text, bold, TITLE_SIZE, 1e6).slice(0, 1),
-    faces: bold,
-    at: {
-      x: margin,
-      top: height - margin,
-      width: width - 2 * margin,
-      size: TITLE_SIZE,
-      lineHeight: LINE,
-      color: BLACK,
-    },
+  const headTop = height - margin - TITLE_SIZE * LINE - TITLE_GAP;
+  const headRule = headTop - lineH - 3;
+  const areaTop = headRule - ROW_GAP / 2;
+  const cut = paginate(rows, Math.max(lineH, areaTop - margin));
+  const run = (cl: CellLine, x: number, top: number, w: number): Run => ({
+    lines: [cl.line],
+    faces: cl.faces,
+    at: { x: x + cl.dx, top, width: w - cl.dx, size: SIZE, lineHeight: LINE, color: cl.color },
   });
+  const labels = [c.number, c.page, c.author, c.comment, ...(hasStatus ? [c.status] : [])];
   const sheets = cut.map((slices, k): LaidListSheet => {
-    const runs: Run[] = [title(k === 0 ? req.title : req.continued)];
+    const runs: Run[] = [
+      {
+        lines: shape(k === 0 ? req.title : req.continued, bold, 1e6, TITLE_SIZE).slice(0, 1),
+        faces: bold,
+        at: {
+          x: margin,
+          top: height - margin,
+          width: full,
+          size: TITLE_SIZE,
+          lineHeight: LINE,
+          color: BLACK,
+        },
+      },
+    ];
+    labels.forEach((label, j) => {
+      const line = shape(label, bold, 1e6)[0];
+      if (line)
+        runs.push(run({ line, dx: 0, color: BLACK, faces: bold }, xs[j] ?? margin, headTop, 1e4));
+    });
+    const rules: Rule[] = [[margin, headRule, right, 0.3, 0.6]];
     const links: LaidListSheet['links'] = [];
-    for (const s of slices) {
-      const p = paras[s.para];
-      if (!p) continue;
+    for (const [n, s] of slices.entries()) {
+      const row = rows[s.para];
+      if (!row) continue;
       const top = areaTop - s.y;
-      runs.push({
-        lines: p.all.slice(s.from, s.to),
-        faces: regular,
-        at: { x: p.x, top, width: p.width, size: p.size, lineHeight: LINE, color: p.color },
-      });
-      if (p.number && s.from === 0) {
-        const w = numberW - NUMBER_GAP;
-        runs.push({
-          lines: p.number.lines.slice(0, 1),
-          faces: bold,
-          at: { x: margin, top, width: w, size: META_SIZE, lineHeight: LINE, color: BLACK },
+      if (n > 0) rules.push([margin, top + ROW_GAP / 2, right, 0.8, 0.3]);
+      row.cells.forEach((lines, j) => {
+        lines.slice(s.from, s.to).forEach((cl, m) => {
+          runs.push(run(cl, xs[j] ?? margin, top - m * lineH, widths[j] ?? 0));
         });
-        links.push({ rect: [margin, top - p.lineHeight, margin + w, top], page: p.number.page });
-      }
+      });
+      if (s.from === 0)
+        links.push({ rect: [margin, top - lineH, margin + numberW, top], page: row.page });
     }
-    return { runs, links };
+    return { runs, rules, links };
   });
   return { width, height, sheets };
 }
 
 /** The content of one sheet of the list. */
 export function drawListSheet(sheet: LaidListSheet, text: SheetText, fonts: Set<string>): string {
-  return sheet.runs
-    .map((r) => text.draw(r.lines, r.faces, r.at, fonts))
+  return [
+    ...sheet.rules.map(
+      ([x0, y, x1, grey, w]) =>
+        `q ${f3(grey)} G ${f3(w)} w ${f3(x0)} ${f3(y)} m ${f3(x1)} ${f3(y)} l S Q`,
+    ),
+    ...sheet.runs.map((r) => text.draw(r.lines, r.faces, r.at, fonts)),
+  ]
     .filter((s) => s !== '')
     .join('\n');
 }

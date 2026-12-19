@@ -1,6 +1,8 @@
 // Print › Summarize comments (M16-12, D-97, ADR-039 Amendment 3). Pure code:
 // where each comment's number goes on the sheets, the size of the list's
-// sheets, and how the list's paragraphs are cut into sheets. The text itself
+// sheets, and how the table's rows are cut into sheets. The list is a table
+// for a glance (owner, 2026-12-19): the comments that have text, one row
+// each; no pictures. The text itself
 // is shaped in a shipped font, laid out and drawn in the Work worker
 // (src/workers/work/commentList.ts); its words come from the main thread
 // (rule 11).
@@ -92,21 +94,33 @@ export function withNumbers(
 export interface ListReply {
   /** 0: a reply to the comment; 1: a reply to that reply… */
   depth: number;
-  /** Who wrote it (and when), one line. */
+  /** Who wrote it (and when). */
   meta: string;
   text: string;
 }
 
-/** One comment of the list, its words already localized. */
+/** One row of the list, its words already localized. */
 export interface ListEntry {
   /** The number as printed ("12"). */
   number: string;
   /** The page it is on (0-based): the number links to the sheet that shows it. */
   page: number;
-  /** One line: the page or sheet number, the author, the status where set. */
-  meta: string;
+  /** The Page column: the page number, or the sheet number where one is set. */
+  where: string;
+  author: string;
+  /** The review status, '' where none is set. */
+  status: string;
   text: string;
   replies: ListReply[];
+}
+
+/** The column headings, localized. */
+export interface ListColumns {
+  number: string;
+  page: string;
+  author: string;
+  comment: string;
+  status: string;
 }
 
 /** What the Work worker lays out. */
@@ -118,6 +132,7 @@ export interface ListRequest {
   /** The heading of the first sheet ("Comments") and of the ones after it. */
   title: string;
   continued: string;
+  columns: ListColumns;
   entries: ListEntry[];
 }
 
@@ -160,18 +175,16 @@ export function listSheets(
   }));
 }
 
-/** A paragraph of the list as pagination sees it. */
+/** A row of the table as pagination sees it. */
 export interface Para {
-  /** How many lines it has, and each line's height in points. */
+  /** How many lines its tallest cell has, and each line's height in points. */
   lines: number;
   lineHeight: number;
   /** Space above it (dropped at the top of a sheet). */
   before: number;
-  /** A heading line: it stays on the sheet of the next paragraph's first line. */
-  keepWithNext?: boolean;
 }
 
-/** Lines `from` … `to` (exclusive) of paragraph `para`, starting `y` points under the top of the list's area. */
+/** Lines `from` … `to` (exclusive) of row `para`, starting `y` points under the top of the table's area. */
 export interface Slice {
   para: number;
   from: number;
@@ -180,9 +193,9 @@ export interface Slice {
 }
 
 /**
- * Cuts the paragraphs into sheets `height` points tall. A long paragraph
- * continues on the next sheet, line by line; a heading never ends a sheet. A
- * line taller than the sheet still gets a sheet of its own.
+ * Cuts the rows into sheets `height` points tall. A long row continues on
+ * the next sheet, line by line. A line taller than the sheet still gets a
+ * sheet of its own.
  */
 export function paginate(paras: readonly Para[], height: number): Slice[][] {
   const sheets: Slice[][] = [];
@@ -193,23 +206,13 @@ export function paginate(paras: readonly Para[], height: number): Slice[][] {
     cur = [];
     y = 0;
   };
-  // What must fit with a paragraph's first line: a heading holds on to what follows it.
-  const needOf = (i: number): number => {
-    const p = paras[i];
-    const n = paras[i + 1];
-    if (!p) return 0;
-    if (!p.keepWithNext || !n) return p.lineHeight;
-    return p.lines * p.lineHeight + n.before + needOf(i + 1);
-  };
   for (let i = 0; i < paras.length; i++) {
     const p = paras[i];
     if (!p || p.lines <= 0) continue;
-    const need = needOf(i);
     let from = 0;
     while (from < p.lines) {
       const gap = cur.length && from === 0 ? p.before : 0;
-      const first = from === 0 ? need : p.lineHeight;
-      if (cur.length && y + gap + first > height + 1e-6) {
+      if (cur.length && y + gap + p.lineHeight > height + 1e-6) {
         next();
         continue;
       }

@@ -91,42 +91,32 @@ describe("the list's paper", () => {
   });
 });
 
-describe('cutting the list into sheets', () => {
-  const head: Para = { lines: 1, lineHeight: 10, before: 8, keepWithNext: true };
-  const body = (lines: number): Para => ({ lines, lineHeight: 12, before: 2 });
+describe('cutting the table into sheets', () => {
+  const row = (lines: number): Para => ({ lines, lineHeight: 12, before: 8 });
 
-  it('comments follow each other with their gaps; no gap at the top of a sheet', () => {
-    const sheets = paginate([head, body(2), head, body(1)], 200);
-    expect(sheets).toEqual([
+  it('rows follow each other with their gaps; no gap at the top of a sheet', () => {
+    expect(paginate([row(1), row(3), row(1)], 200)).toEqual([
       [
         { para: 0, from: 0, to: 1, y: 0 },
-        { para: 1, from: 0, to: 2, y: 12 },
-        { para: 2, from: 0, to: 1, y: 44 },
-        { para: 3, from: 0, to: 1, y: 56 },
+        { para: 1, from: 0, to: 3, y: 20 },
+        { para: 2, from: 0, to: 1, y: 64 },
       ],
     ]);
   });
 
-  it('long text continues on the next sheet, line by line', () => {
-    const sheets = paginate([head, body(20)], 100);
-    // 100 pt: the heading (10), a gap (2), then 7 lines of 12 pt; 8 lines fill a sheet after that.
+  it('a long comment continues on the next sheet, line by line', () => {
+    const sheets = paginate([row(1), row(20), row(1)], 100);
+    // 100 pt: a row (12), a gap (8), then 6 lines of 12 pt; 8 lines fill a sheet after that.
     expect(sheets.map((s) => s.map((x) => [x.para, x.from, x.to]))).toEqual([
       [
         [0, 0, 1],
-        [1, 0, 7],
+        [1, 0, 6],
       ],
-      [[1, 7, 15]],
-      [[1, 15, 20]],
-    ]);
-    expect(sheets[1]?.[0]?.y).toBe(0);
-  });
-
-  it("a comment's heading never ends a sheet: it moves on with its first line of text", () => {
-    // 30 pt left after the first comment: the heading alone would fit, its text would not.
-    const sheets = paginate([head, body(5), head, body(3)], 100);
-    expect(sheets.map((s) => s.map((x) => x.para))).toEqual([
-      [0, 1],
-      [2, 3],
+      [[1, 6, 14]],
+      [
+        [1, 14, 20],
+        [2, 0, 1],
+      ],
     ]);
     expect(sheets[1]?.[0]?.y).toBe(0);
   });

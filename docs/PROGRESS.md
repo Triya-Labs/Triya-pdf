@@ -1,6 +1,6 @@
 # Triya PDF — Progress
 
-_Last updated: 2026-12-19 (M16-12: Print › Summarize comments. One tick under Print what, on only when markups print. Each comment that prints gets its number beside it on its sheet (the Comments pane's numbers, as Show Numbers on Page), and the comment list follows the document on the same paper: number, page (the sheet number where one is set), author, status where set, the text, and the replies under their comment. The list is set in Noto Sans (the subset that ships with the app, searchable), shaped, wrapped and cut into sheets in the Work worker; long text continues on the next sheet. Comments only, no measurements; a comment that does not print is neither numbered nor listed. Print and Save as PDF both carry it; in a saved PDF each number in the list is a link to the sheet of its page. Export Print-Ready PDF stays without it; D-97, ADR-039 Amendment 3.)_
+_Last updated: 2026-12-19 (M16-12: Print › Summarize comments. One tick under Print what, on only when markups print. Each comment that prints gets its number beside it on its sheet (the Comments pane's numbers, as Show Numbers on Page), and the comment list follows the document on the same paper as a table for a glance: number, page (the sheet number where one is set), author, comment with its replies under it, and status. Only comments with text are listed and numbered (owner, 2026-12-19); no pictures. The list is set in Noto Sans (the subset that ships with the app, searchable), shaped, wrapped and cut into sheets in the Work worker; long text continues on the next sheet. No measurements; a comment that does not print is neither numbered nor listed. Print and Save as PDF both carry it; in a saved PDF each number in the list is a link to the sheet of its page. Export Print-Ready PDF stays without it; D-97, ADR-039 Amendment 3.)_
 
 _Before: 2026-12-18 (M16-07: small changes in the overlay. Spike S40 on new corpus pairs 20 and 21 (a changed digit, decimal point and minus sign at 1.8, 2.5 and 3.5 mm, as text, as curves and re-plotted, two control sheets, and a scan): a second look at 300 dpi where the first look saw one-sided ink outlines all 72 seeds at Normal, the controls report nothing, every 1.2.0 entry of the 21 overlay pairs is unchanged with its key, and the §12 targets hold; Group nearby (Tight, Normal, Wide; default Normal) collates changes closer than about one text height into one outline and entry, live; ticks are kept by the parts, presets and the comparison file keep the setting, and a file saved before 1.3.0 opens ungrouped as saved; D-99, ADR-039 Amendment 4.) 2026-12-18 (M16-10: Signature and Date fields on the Form tab. A click on an empty Signature field opens Sign Document for it; the drawn, typed, uploaded or saved signature (or initials) is fitted into the field's own appearance (route b), Clear Signature on its menu; a field signed with a certificate is shown as it is and never changed; the "N digital signatures" bar no longer counts empty signature fields. A Date field takes one of four formats in Field Properties (Date format), checks a typed date against it and stores it as text in that format, refuses one it can't read with a short message, and has Triya's own keyboard calendar (the button or Alt+Down, month and day names from `Intl`); date fields made elsewhere with a readable format behave the same; the date field's two fixed marker scripts are never run; Duplicate copies both kinds; D-96, ADR-039 Amendment 1.)_
 
@@ -182,13 +182,15 @@ interop is in the M6 pack (CHECKLIST §M6 R1–R4). Rev 0 (M0–M4) is complete 
     tile that shows the comment, smaller with several pages a sheet (never under 4 pt).
   - The list follows the document on the same paper (the chosen paper upright, landscape when the
     job is; with Match page size the size of the last sheet), margins as set but never under
-    12 mm: per comment its number, "Page 3" or "Sheet P-101", author, status where set, then the
-    text, then each reply (author and date) under it, indented. Long text continues on the next
-    sheet; a comment's heading line never ends a sheet. Later sheets are headed "Comments
-    (continued)".
-  - Comments only: measurements are left out (their numbers stay as on screen, so the list can
-    skip numbers). A comment that does not print (Printable off, hidden, or on a markup layer the
-    job leaves out) is neither numbered nor listed.
+    12 mm. It is a table for a glance (owner, 2026-12-19): columns No., Page (the sheet number
+    where one is set), Author, Comment and Status (the column only when a status is set), the
+    column headings on every sheet, a thin rule between rows; replies sit under their comment in
+    its cell (author and date, then the text, indented). Long text continues on the next sheet.
+    Later sheets are headed "Comments (continued)". No pictures.
+  - Only comments with text, whatever their kind: a shape with no words (and no reply with
+    words) is left out, and so are measurements (their numbers stay as on screen, so the table
+    can skip numbers). A comment that does not print (Printable off, hidden, or on a markup layer
+    the job leaves out) is left out too. Only listed comments are numbered on the pages.
   - Save as PDF: each number in the list is a link (/Dest … /Fit) to the first sheet that shows
     its page. The text is Noto Sans from the app (regular and bold subsets, one each for the whole
     file, with /ActualText), never a system font.

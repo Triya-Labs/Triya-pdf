@@ -5,8 +5,10 @@
 // the list that follows the document. Shaping, wrapping and cutting the list
 // into sheets is the Work worker's (rule 1).
 //
-// Comments only: measurements have their own export and summary table
-// (D-76). A comment that does not print (Printable off, hidden, or on a
+// The list is a table for a glance (owner, 2026-12-19): only comments with
+// text in them, whatever their kind; a shape with no words is left out, and
+// there are no pictures. Measurements have their own export and summary
+// table (D-76). A comment that does not print (Printable off, hidden, or on a
 // markup layer the job leaves out) is not numbered and not listed, so paper
 // and list agree.
 import type { PdfAnnotationObject } from '@embedpdf/models';
@@ -77,23 +79,13 @@ export function commentSummary(
   const all = objectsOf(byUid);
   const kids = childrenOf(all);
   const noAuthor = t('annotate.noAuthor');
-  const separator = t('print.summary.separator');
   const entries: ListEntry[] = [];
   const marks = new Map<number, PageMark[]>();
   for (const c of onLayers(commentsFor(byUid), layers)) {
     if (c.measure || !on.has(c.page) || !prints(c.annot) || c.hidden) continue;
-    const number = format.number(c.number, 0);
-    const sheet = sheetNumber(names?.[c.page]);
-    const where = sheet
-      ? t('print.summary.sheet', { number: sheet })
-      : t('print.summary.page', { page: format.number(c.page + 1, 0) });
-    const status = c.status ? t(STATUS_KEYS[c.status]) : '';
-    entries.push({
-      number,
-      page: c.page,
-      meta: [where, c.author || noAuthor, status].filter((s) => s !== '').join(separator),
-      text: c.contents,
-      replies: buildThread(all, c.id, kids).replies.map(({ annot, depth }) => {
+    const replies = buildThread(all, c.id, kids)
+      .replies.filter(({ annot }) => (annot.contents ?? '').trim() !== '')
+      .map(({ annot, depth }) => {
         const who = (annot.author ?? '') === '' ? noAuthor : (annot.author ?? '');
         const when = annot.created ?? annot.modified;
         return {
@@ -101,7 +93,19 @@ export function commentSummary(
           meta: when ? t('print.summary.reply', { name: who, date: format.date(when) }) : who,
           text: annot.contents ?? '',
         };
-      }),
+      });
+    // A table for a glance: only comments with words in them (their own, or a reply's).
+    if (c.contents.trim() === '' && replies.length === 0) continue;
+    const number = format.number(c.number, 0);
+    const sheet = sheetNumber(names?.[c.page]);
+    entries.push({
+      number,
+      page: c.page,
+      where: sheet ?? format.number(c.page + 1, 0),
+      author: c.author || noAuthor,
+      status: c.status ? t(STATUS_KEYS[c.status]) : '',
+      text: c.contents,
+      replies,
     });
     const list = marks.get(c.page) ?? [];
     marks.set(c.page, list);

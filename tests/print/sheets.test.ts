@@ -117,7 +117,19 @@ async function sheetPdf(
       const size = listSheetSize(layout, sheets[sheets.length - 1]);
       list = await layoutList(
         faces,
-        { ...size, title: 'Comments', continued: 'Comments (continued)', ...o.summary },
+        {
+          ...size,
+          title: 'Comments',
+          continued: 'Comments (continued)',
+          columns: {
+            number: 'No.',
+            page: 'Page',
+            author: 'Author',
+            comment: 'Comment',
+            status: 'Status',
+          },
+          entries: o.summary.entries,
+        },
         () => Promise.resolve(),
       );
       sheets = [
@@ -504,12 +516,14 @@ describe('M16-12 Summarize comments', () => {
   const entries: ListEntry[] = Array.from({ length: 50 }, (_, i) => ({
     number: String(i + 1),
     page: i < 20 ? 0 : i < 35 ? 1 : 2,
-    meta: `Page ${String(i < 20 ? 1 : i < 35 ? 2 : 3)} · Asha Rao${i % 5 === 0 ? ' · Accepted' : ''}`,
+    where: String(i < 20 ? 1 : i < 35 ? 2 : 3),
+    author: i % 2 ? 'Asha Rao' : 'Björn Åkesson',
+    status: i % 5 === 0 ? 'Accepted' : '',
     text: i % 7 === 0 ? LONG.repeat(6) : `Check dimension ${String(i + 1)} against the model.`,
     replies:
       i % 4 === 0
         ? [
-            { depth: 0, meta: 'Björn Åkesson, 12/18/2026', text: 'Agreed, updated in rev C.' },
+            { depth: 0, meta: 'Bo Lindqvist, 12/18/2026', text: 'Agreed, updated in rev C.' },
             { depth: 1, meta: 'Asha Rao, 12/19/2026', text: 'Thanks.' },
           ]
         : [],
@@ -542,15 +556,18 @@ describe('M16-12 Summarize comments', () => {
     }
     const texts = await sheetTexts(out);
     expect(texts[0]).toContain('1');
+    // A table: the heading and the column headings on every sheet, then one row per comment.
     expect(texts[3]?.trim().startsWith('Comments')).toBe(true);
-    expect(texts[3]).toContain('Page 1 · Asha Rao · Accepted');
-    expect(texts[3]).toContain('54 m³/h');
-    expect(texts[3]).toContain('Björn Åkesson, 12/18/2026');
     expect(texts[4]?.trim().startsWith('Comments (continued)')).toBe(true);
+    for (const t of texts.slice(3))
+      for (const h of ['No.', 'Page', 'Author', 'Comment', 'Status']) expect(t).toContain(h);
+    expect(texts[3]).toContain('Björn Åkesson');
+    expect(texts[3]).toContain('Accepted');
+    expect(texts[3]).toContain('54 m³/h');
+    expect(texts[3]).toContain('Bo Lindqvist, 12/18/2026');
+    expect(texts[3]).toContain('Agreed, updated in rev C.');
     const all = texts.slice(3).join('\n');
-    // Every comment is there, in number order, to the last one.
-    for (const e of entries) expect(all).toContain(`${e.number} ${e.meta}`);
-    expect(all).toContain('Check dimension 48 against the model.');
+    for (const e of entries) if (e.text.startsWith('Check')) expect(all).toContain(e.text);
     // One regular and one bold subset for the whole file, no system font.
     const raw = text(out);
     expect(raw.match(/\/Subtype\s*\/Type0/g)).toHaveLength(2);

@@ -250,6 +250,13 @@ export function planOf(docId: string, o: PrintOptions): Plan {
         ...size,
         title: t('print.summary.title'),
         continued: t('print.summary.continued'),
+        columns: {
+          number: t('print.summary.col.number'),
+          page: t('print.summary.col.page'),
+          author: t('print.summary.col.author'),
+          comment: t('print.summary.col.comment'),
+          status: t('print.summary.col.status'),
+        },
         entries: summary.entries,
       },
     },

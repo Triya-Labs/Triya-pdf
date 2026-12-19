@@ -1713,9 +1713,13 @@
       "label": "Summarize comments",
       "title": "Comments",
       "continued": "Comments (continued)",
-      "page": "Page {{page}}",
-      "sheet": "Sheet {{number}}",
-      "separator": " · ",
+      "col": {
+        "number": "No.",
+        "page": "Page",
+        "author": "Author",
+        "comment": "Comment",
+        "status": "Status"
+      },
       "reply": "{{name}}, {{date}}"
     },
     "tile": {

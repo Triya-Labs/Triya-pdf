@@ -93,8 +93,9 @@ export const PRINT_REVIEW_LONG =
  * Print summary fixture (M16-12): three A4 pages (the third shown landscape
  * by /Rotate 90) with 50 rectangles by two reviewers, as a drawing review
  * leaves them. Every seventh comment is long, every fourth has a reply and a
- * reply to that reply, comment 1 is Accepted, and one more rectangle on page
- * 1 is not printable (/F 0), so it is neither numbered on paper nor listed.
+ * reply to that reply, comment 1 is Accepted. One more rectangle on page 1 is
+ * not printable (/F 0) and one on page 2 has no text: neither is numbered on
+ * paper or listed, so the printed numbers skip 21 and 37 and end at 52.
  */
 export function printReviewPdf(): Uint8Array {
   const objs: PdfObject[] = [];
@@ -175,6 +176,12 @@ export function printReviewPdf(): Uint8Array {
     0,
     [450, 100, 530, 150],
     '/NM (pr-screen-only) /T (Ana de Vries) /Contents (Screen only) /CreationDate (D:20261218110000Z) /F 0',
+    '0 0.6 0',
+  );
+  square(
+    1,
+    [450, 100, 530, 150],
+    '/NM (pr-no-text) /T (Bo Lindqvist) /CreationDate (D:20261218120000Z) /F 4',
     '0 0.6 0',
   );
   for (const [p, pg] of pages.entries()) {

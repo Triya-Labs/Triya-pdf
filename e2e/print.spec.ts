@@ -564,13 +564,13 @@ test('Summarize comments: numbers beside the comments, the list after the docume
   const tick = d.getByRole('checkbox', { name: 'Summarize comments' });
   await expect(tick).not.toBeChecked();
   await tick.check();
-  // 50 comments with replies and long text: the list takes four more sheets of the same paper.
-  await expect(count).toHaveText('3 pages will print on 7 sheets.');
+  // 50 comments with replies and long text: the list takes three more sheets of the same paper.
+  await expect(count).toHaveText('3 pages will print on 6 sheets.');
   await d.getByRole('button', { name: 'Last sheet' }).click();
-  await expect(d.getByTestId('print-preview-caption')).toHaveText(/^Sheet 7 of 7 · A4/);
-  await expect(d.getByRole('img', { name: 'Sheet 7 of 7 as it will print' })).toHaveAttribute(
+  await expect(d.getByTestId('print-preview-caption')).toHaveText(/^Sheet 6 of 6 · A4/);
+  await expect(d.getByRole('img', { name: 'Sheet 6 of 6 as it will print' })).toHaveAttribute(
     'data-sheet',
-    '6',
+    '5',
   );
   // Only when markups are printed.
   const what = d.getByRole('combobox', { name: 'Content' });
@@ -580,7 +580,7 @@ test('Summarize comments: numbers beside the comments, the list after the docume
   await expect(count).toHaveText('3 pages will print on 3 sheets.');
   await what.selectOption({ label: 'Document and markups' });
   await expect(tick).toBeChecked();
-  await expect(count).toHaveText('3 pages will print on 7 sheets.');
+  await expect(count).toHaveText('3 pages will print on 6 sheets.');
   const { violations } = await new AxeBuilder({ page }).include('[role="dialog"]').analyze();
   expect(violations.map((v) => v.id)).toEqual([]);
 
@@ -589,29 +589,36 @@ test('Summarize comments: numbers beside the comments, the list after the docume
   expect(q?.check).toBe(0);
   const qdf = q?.qdf ?? '';
   const boxes = mediaBoxes(qdf);
-  expect(boxes).toHaveLength(7);
+  expect(boxes).toHaveLength(6);
   // The list is on the document's paper, upright.
   expect(boxes.slice(3).every((b) => Math.round(b[2] ?? 0) === 595)).toBe(true);
   expect(qdf).toContain(actualText('Comments'));
   expect(qdf).toContain(actualText('Comments (continued)'));
-  // Number, page, author and status; the text; replies under their comment.
-  expect(qdf).toContain(actualText('Page 1 · Bo Lindqvist · Accepted'));
+  // A table: column headings, then number, page, author, comment and status; replies under their comment.
+  for (const h of ['No.', 'Page', 'Author', 'Comment', 'Status'])
+    expect(qdf).toContain(actualText(h));
+  expect(qdf).toContain(actualText('Bo Lindqvist'));
+  expect(qdf).toContain(actualText('Accepted'));
   expect(qdf).toContain(actualText(PRINT_REVIEW_LONG.slice(0, 40)).slice(0, -1));
+  expect(qdf).toContain(actualText('Bo Lindqvist, Dec 18, 2026'));
   expect(qdf).toContain(actualText('Agreed, updated in rev C.'));
-  expect(qdf).toContain(actualText('Page 3 · Ana de Vries'));
   expect(qdf).toContain(actualText('Check dimension 48 against the model.'));
-  // The comment that does not print is not listed; each of the 50 numbers links to its sheet.
+  // Only comments with text that print: the screen-only rectangle (21) and the one without
+  // text (37) are neither numbered nor listed; each of the 50 numbers links to its sheet.
   expect(qdf).not.toContain(actualText('Screen only'));
+  expect(qdf).not.toContain(actualText('21'));
+  expect(qdf).not.toContain(actualText('37'));
+  expect(qdf).toContain(actualText('52'));
   expect(qdf.match(/\/Subtype \/Link/g)).toHaveLength(50);
   expect(qdf).toMatch(/\/BaseFont \/[A-Z]{6}\+NotoSans/);
   expect(qdf).not.toContain('Helvetica');
 
-  // The tick is kept; Print sends the same seven sheets.
+  // The tick is kept; Print sends the same six sheets.
   await page.getByTestId('document-view').focus();
   await page.keyboard.press('Control+P');
   await expect(tick).toBeChecked();
-  await expect(count).toHaveText('3 pages will print on 7 sheets.');
+  await expect(count).toHaveText('3 pages will print on 6 sheets.');
   await printButton(d).click();
   await expect.poll(() => printCalls(page)).toBe(1);
-  expect((await printDocument(page)).sheets).toHaveLength(7);
+  expect((await printDocument(page)).sheets).toHaveLength(6);
 });

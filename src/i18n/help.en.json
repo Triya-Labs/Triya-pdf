@@ -2374,7 +2374,7 @@
           "list": [
             "Large drawings print sharpest through the browser's PDF viewer, which the dialog offers.",
             "Under <b>Page handling</b>, <b>Tile</b> splits a page larger than the paper over several sheets at the scale you choose, with an overlap, cut marks and a label such as \"Page 5, row 2, column 3\" in each margin; the preview shows where each tile sits on its page. <b>Multiple</b> puts 2, 4, 6, 9 or 16 pages on each sheet, across or down, with an optional thin border.",
-            "Tick <b>Summarize comments</b> to print each comment's number beside it and, after the document, the list of comments on the same paper: number, page or sheet number, author, status, the text and the replies. Measurements are not in the list. In a file made with <b>Save as PDF</b>, each number in the list is a link to its page.",
+            "Tick <b>Summarize comments</b> to print each comment's number beside it and, after the document, a table of the comments on the same paper: number, page or sheet number, author, the comment with its replies, and status. The table lists comments that have text; shapes without text and measurements are left out. In a file made with <b>Save as PDF</b>, each number in the list is a link to its page.",
             "A drawing with [layers](#drawing-layers) prints as you see it, and the dialog says how many layers are hidden. Tick <b>Use the file's default layers</b> to print as the file sets them. Markups on hidden layers stay out too.",
             "<b>File</b> › <b>Export Print-Ready PDF</b> saves a copy with comments and form values made part of the pages."
           ]
